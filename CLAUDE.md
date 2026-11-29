@@ -15,6 +15,9 @@
 ## Active Technologies
 - Python 3.12 (backend), TypeScript 5.9 on Node 22 LTS (frontend) + FastAPI, Pydantic 2, SQLAlchemy 2 async + aiosqlite, Alembic, httpx, aiosmtplib, argon2-cffi, uvicorn; React 19, Vite 7, TanStack Query, React Router, Radix UI, Tailwind 4, lucide-react, react-intl, openapi-typescript (001-movie-triage-mvp)
 - SQLite file in `/config` (WAL mode); no other datastore (001-movie-triage-mvp)
+- Same stack; Plex Media Server HTTP API and Sonarr API v3 over httpx, no new dependency (002-plex-match-check)
+- Same SQLite file; tables match_check, plex_correction, match_scan (002-plex-match-check)
 
 ## Recent Changes
+- 002-plex-match-check: Plex match check for movies (Radarr) and series (Sonarr); constitution 1.1.0 allows Plex match changes under Principle I
 - 001-movie-triage-mvp: Added Python 3.12 (backend), TypeScript 5.9 on Node 22 LTS (frontend) + FastAPI, Pydantic 2, SQLAlchemy 2 async + aiosqlite, Alembic, httpx, aiosmtplib, argon2-cffi, uvicorn; React 19, Vite 7, TanStack Query, React Router, Radix UI, Tailwind 4, lucide-react, react-intl, openapi-typescript

@@ -35,19 +35,23 @@ Each gate cites its principle in `.specify/memory/constitution.md`. Mark ✅, or
 entry in Complexity Tracking.
 
 - [ ] **I. Safe automation** — no move below the confidence threshold; doubt holds the movie
-      and notifies; nothing deleted; every move reversible from the UI; manual decision wins.
+      and notifies; nothing deleted, no file touched; only Radarr root folders and Plex matches
+      change; every move and Plex match change traceable and reversible from the UI; Plex
+      changes automatic only when certain and in the automatic mode, never by scans, never again
+      after an undo; manual decision wins.
 - [ ] **II. Configurable categories** — no category, folder, or taxonomy hard-coded; presets
       only; past decisions keep the category definition they were made with.
 - [ ] **III. Explainable decisions** — signals, weights, AI verdict/reasoning, confidence, and
       outcome stored and shown; facts vs. AI inference distinguishable.
 - [ ] **IV. Rules first, AI second** — deterministic rules evaluated first; AI failure or
       timeout falls back to rules, else hold; no cloud AI unless configured.
-- [ ] **V. Source of truth** — Radarr/TMDB authoritative; idempotent, restart-safe processing;
+- [ ] **V. Source of truth** — Radarr/Sonarr/TMDB/Plex authoritative; idempotent, restart-safe processing;
       movies outside the intake folder untouched.
-- [ ] **VI. Resilience** — dependency outages cause no wrong move; retries with backoff;
+- [ ] **VI. Resilience** — dependency outages cause no wrong move, no wrong Plex change, no false
+      problem report; retries with backoff;
       failures surfaced; dependency health visible.
 - [ ] **VII. Security** — authenticated UI; secrets never reach the browser; signed,
-      single-use, expiring email links; server-side authorization of moves.
+      single-use, expiring email links; server-side authorization of moves and Plex changes.
 - [ ] **VIII. Test-first** — acceptance criteria testable; adapters + fakes for every external
       service; outages, idempotency, and authorization covered; ruff/mypy/Biome clean.
 - [ ] **IX. UX & accessibility** — complete on mobile and desktop; EN/FR; keyboard, touch,

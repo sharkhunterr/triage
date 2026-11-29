@@ -1,0 +1,45 @@
+# Contract: allowed calls to external services — Plex match check
+
+Every call goes through an adapter with a fake in tests (Constitution VIII). Anything not listed
+here is forbidden.
+
+## Plex Media Server (header `X-Plex-Token`, `Accept: application/json`)
+
+| Call | Purpose |
+|---|---|
+| `GET /identity` | connection test, server id for web links |
+| `GET /library/sections` | list libraries (`type`, `agent`, `Location`) |
+| `GET /library/sections/{id}/all?includeGuids=1` + `X-Plex-Container-Start/Size` | library index (ids, guid, Media/Part files, Location) |
+| `GET /library/metadata/{ratingKey}?includeGuids=1` | one item, post-check after a correction |
+| `GET /library/metadata/{ratingKey}/matches?manual=1&title=<imdb-…\|tmdb-…\|tvdb-…>&agent=<agent>` | candidates for a correction |
+| `PUT /library/metadata/{ratingKey}/match?guid=…&name=…&year=…` | **write** — correction or undo (only after FR-018/FR-019 checks) |
+| `PUT /library/metadata/{ratingKey}/unmatch` | **write** — undo when the previous state was unmatched |
+
+Never: deleting items, emptying trash, scanning or refreshing libraries, editing metadata fields,
+changing library settings.
+
+## Sonarr API v3 (header `X-Api-Key`)
+
+| Call | Purpose |
+|---|---|
+| `GET /api/v3/system/status` | connection test |
+| `GET /api/v3/rootfolder` | root folders for scans |
+| `GET /api/v3/series` · `/api/v3/series/{id}` | ids (`tvdbId`, `tmdbId`, `imdbId`), `path`, `rootFolderPath`, title, year |
+| `GET /api/v3/history/since?date=…&eventType=downloadFolderImported` | import fallback when no webhook |
+| `GET /api/v3/config/naming` | prevention tip (R6) |
+
+Read-only: Triage never writes to Sonarr.
+
+## Radarr API v3 (existing adapter, additions)
+
+| Call | Purpose |
+|---|---|
+| `GET /api/v3/history/since?date=…&eventType=downloadFolderImported` | import fallback |
+| `GET /api/v3/config/naming` | prevention tip |
+
+Existing calls (movies, root folders, editor move) unchanged; the match check never moves movies.
+
+## Overseerr / Jellyseerr (existing adapter)
+
+`request_for(tmdb_id)` reused to fill the chain's request step (movies); for series, the request
+lookup uses the series' TMDB id when Sonarr provides it. Read-only.

@@ -1,6 +1,35 @@
 <!--
 SYNC IMPACT REPORT
 ==================
+Version change: 1.0.0 → 1.1.0 (2026-11-29)
+Bump rationale: MINOR — guidance materially expanded for feature 002 (Plex match check, GitLab
+#35). Triage now reads Sonarr and Plex and MAY change one more thing, an item's Plex match,
+under the same guarantees as moves. No principle removed or redefined incompatibly.
+
+Modified principles:
+  I.    Human Authority & Safe Automation — allowed changes are now "a movie's root folder in
+        Radarr" AND "an item's match in Plex"; Plex match changes traceable, reversible,
+        automatic only when certain and only in the automatic correction mode, never by scans,
+        never re-applied automatically after an undo; nothing in Sonarr or the request portal.
+  V.    Source of Truth — Sonarr owns series, Plex owns its libraries and matches.
+  VI.   Resilience — Sonarr and Plex added; outages must not cause false problem reports.
+  VII.  Security — Sonarr key and Plex token are secrets; Plex match changes authorized
+        server-side.
+  VIII. Test-First — Sonarr and Plex behind adapters with fakes.
+Added sections: none (preamble paragraph on the match check; Technology Constraints lists the
+Sonarr and Plex integrations).
+Removed sections: none.
+
+Templates requiring updates:
+  ✅ .specify/templates/plan-template.md — Constitution Check gates I, V, VI and VII extended to
+     Plex match changes, Sonarr and Plex.
+  ✅ .specify/templates/spec-template.md — reviewed; no change required.
+  ✅ .specify/templates/tasks-template.md — reviewed; no change required.
+  ✅ CLAUDE.md — reviewed; Git and language rules unchanged.
+
+Deferred items / TODOs: None.
+
+Previous report (1.0.0, 2026-11-08):
 Version change: (unfilled template) → 1.0.0
 Bump rationale: Initial ratification. The previous file was the unpopulated Spec Kit
 template (all [PLACEHOLDER] tokens). This is the first concrete constitution for Triage,
@@ -44,6 +73,11 @@ the user's own categories (for example *Films* and *Dessins Animés*), asks a lo
 the metadata alone is not conclusive, and either moves the movie to the matching root folder
 or holds it in the intake folder and notifies the user.
 
+Triage also checks that Plex matched each newly added movie (Radarr) or series (Sonarr) to the
+title that was requested and downloaded, lists the wrong matches, and — within the limits of
+Principle I — corrects them. Movie sorting stays movies-only; the match check covers movies and
+series.
+
 This Constitution defines the non-negotiable principles that every specification, plan,
 task, and implementation MUST obey. It governs **how** Triage is built; **what** it does is
 defined by the feature specifications under `specs/`.
@@ -57,14 +91,22 @@ Triage automates the obvious and leaves the doubtful to a human.
 - A movie MUST NOT be moved unless the decision reaches the configured confidence threshold.
 - A movie below the threshold MUST stay in the intake folder, be marked as awaiting review,
   and the user MUST be notified.
-- Triage MUST NEVER delete media files, remove a movie from Radarr, or change anything other
-  than a movie's root folder (and the file move Radarr performs for it).
-- Every move MUST be traceable and MUST be reversible from the interface (move back, or move
-  to another category).
+- Triage MUST NEVER delete, move, rename, or re-import media files itself, and MUST NEVER
+  remove an item from Radarr or Sonarr. It MAY change exactly two things: a movie's root folder
+  in Radarr (and the file move Radarr performs for it), and the match of an item in Plex (which
+  title Plex associates with the files). It MUST NOT change anything in Sonarr or in the request
+  portal.
+- Every move and every Plex match change MUST be traceable (previous state, new state, actor,
+  date) and MUST be reversible from the interface (move back or to another category; put back
+  the previous Plex match).
+- A Plex match MAY be changed automatically only when the target is certain — the same external
+  identifier on both sides — and only if the user chose the automatic correction mode; otherwise
+  only on the user's explicit action. Scans MUST NEVER change anything by themselves.
+- An item whose automatic change the user undid MUST NOT be changed automatically again.
 - A manual decision by the user MUST always take precedence over an automatic one.
 
-*Rationale: a wrong move is worse than no move — the user then has to notice it and fix it
-by hand, which is exactly the chore Triage exists to remove.*
+*Rationale: a wrong move or a wrong correction is worse than none — the user then has to notice
+it and fix it by hand, which is exactly the chore Triage exists to remove.*
 
 ### II. Configurable Categories
 
@@ -113,7 +155,8 @@ failure or a source of silent wrong moves.*
 
 ### V. Source of Truth
 
-- Radarr owns movies, files, and root folders; TMDB owns metadata.
+- Radarr owns movies, files, and root folders; Sonarr owns series; TMDB owns metadata; Plex owns
+  its libraries and matches. The match check compares them and never replaces them.
 - Triage MUST store only its own settings, decisions, history, and pending reviews.
 - Processing MUST be idempotent and restart-safe: re-reading the same movie MUST NOT produce
   a second move or a duplicate notification.
@@ -125,8 +168,8 @@ never fight a human or another tool over where a movie lives.*
 
 ### VI. Resilience & Degraded Mode
 
-- An outage or slow response of Radarr, TMDB, Ollama, or the mail server MUST NOT cause a
-  wrong move.
+- An outage or slow response of Radarr, Sonarr, Plex, TMDB, Ollama, or the mail server MUST NOT
+  cause a wrong move, a wrong Plex match change, or a false problem report (checks wait instead).
 - Failed operations MUST be retried with backoff, and permanently failing items MUST surface
   in the interface instead of being dropped.
 - The health of each dependency MUST be visible in the interface, distinct from the state of
@@ -137,20 +180,22 @@ never fight a human or another tool over where a movie lives.*
 ### VII. Security
 
 - The interface MUST require authentication, even on a LAN.
-- Secrets (Radarr API key, TMDB key, SMTP password, signing key) MUST stay server-side and
+- Secrets (Radarr and Sonarr API keys, Plex token, TMDB key, SMTP password, signing key) MUST
+  stay server-side and
   MUST NEVER be sent to the browser; settings screens show whether a secret is set, not its
   value.
 - One-click decision links in emails MUST be signed, single-use, and expiring.
-- Every action that moves a movie MUST be authorized server-side.
+- Every action that moves a movie or changes a Plex match MUST be authorized server-side.
 
-*Rationale: Triage holds an API key able to move a whole library; it must not leak it or let
-an unauthenticated request use it.*
+*Rationale: Triage holds keys able to move a whole library and rewrite a media server's matches;
+it must not leak them or let an unauthenticated request use them.*
 
 ### VIII. Test-First & Quality
 
 - Acceptance criteria MUST be verifiable by automated tests; a criterion that cannot be
   tested is incomplete and MUST be revised before implementation.
-- Every external service (Radarr, TMDB, Ollama, SMTP, Overseerr) MUST sit behind an adapter
+- Every external service (Radarr, Sonarr, Plex, TMDB, Ollama, SMTP, Overseerr) MUST sit behind
+  an adapter
   with a fake used in tests; no test MAY depend on a live external service.
 - Tests MUST cover nominal decisions, ambiguity, dependency outages, idempotency, and
   authorization.
@@ -203,7 +248,9 @@ Aligned with Portalab's stack, scaled down to a single-service app.
   Playwright with axe for end-to-end and accessibility checks.
 - **Integrations**: Radarr API v3 (root folders, movie editor), TMDB API v3, Ollama HTTP API,
   SMTP for email; Overseerr/Jellyseerr is optional (webhook) — Radarr remains the source of
-  what is in the intake folder.
+  what is in the intake folder. For the match check: Sonarr API v3 (series, root folders) and
+  the Plex Media Server HTTP API (libraries, items and their external identifiers, match
+  changes); both optional.
 - **Delivery**: one Docker image serving the API and the built frontend, running as
   `PUID`/`PGID`; GitLab CI with validate, test, build, and publish stages; images published
   to Docker Hub.
@@ -248,4 +295,4 @@ governs specifications, plans, tasks, and implementations.
 - Every specification and plan review MUST verify compliance with the applicable principles.
 - Complexity or deviation MUST be justified in writing, or the change MUST be simplified.
 
-**Version**: 1.0.0 | **Ratified**: 2026-11-08 | **Last Amended**: 2026-11-08
+**Version**: 1.1.0 | **Ratified**: 2026-11-08 | **Last Amended**: 2026-11-29
