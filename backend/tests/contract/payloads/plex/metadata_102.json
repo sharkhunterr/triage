@@ -1,0 +1,77 @@
+{
+  "MediaContainer": {
+    "size": 1,
+    "allowSync": true,
+    "identifier": "com.plexapp.plugins.library",
+    "librarySectionID": 1,
+    "librarySectionTitle": "Films",
+    "librarySectionUUID": "0b6f7a8e-1111-4c2d-9e3f-aaaaaaaaaaaa",
+    "Metadata": [
+      {
+        "ratingKey": "102",
+        "key": "/library/metadata/102",
+        "guid": "plex://movie/5d7768284de0ee001fcc8a6f",
+        "studio": "Studio",
+        "type": "movie",
+        "title": "The Thing",
+        "librarySectionTitle": "Films",
+        "librarySectionID": 1,
+        "librarySectionKey": "/library/sections/1",
+        "contentRating": "PG-13",
+        "summary": "…",
+        "year": 1982,
+        "thumb": "/library/metadata/102/thumb/1732000000",
+        "duration": 9000000,
+        "addedAt": 1732000000,
+        "updatedAt": 1732000000,
+        "Media": [
+          {
+            "id": 1002,
+            "duration": 9000000,
+            "bitrate": 20000,
+            "width": 3840,
+            "height": 1600,
+            "aspectRatio": 2.35,
+            "audioChannels": 6,
+            "audioCodec": "eac3",
+            "videoCodec": "hevc",
+            "videoResolution": "4k",
+            "container": "mkv",
+            "videoFrameRate": "24p",
+            "Part": [
+              {
+                "id": 2002,
+                "key": "/library/parts/2002/1732000000/file.mkv",
+                "duration": 9000000,
+                "file": "/data/movies/The Thing (2011)/The Thing (2011).mkv",
+                "size": 8000000000,
+                "container": "mkv",
+                "videoProfile": "main 10"
+              }
+            ]
+          }
+        ],
+        "Guid": [
+          {
+            "id": "imdb://tt0084787"
+          },
+          {
+            "id": "tmdb://1091"
+          }
+        ],
+        "Genre": [
+          {
+            "id": 1,
+            "tag": "Horreur"
+          }
+        ],
+        "Country": [
+          {
+            "id": 2,
+            "tag": "United States of America"
+          }
+        ]
+      }
+    ]
+  }
+}

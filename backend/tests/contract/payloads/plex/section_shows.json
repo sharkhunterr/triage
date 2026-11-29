@@ -1,0 +1,135 @@
+{
+  "MediaContainer": {
+    "size": 4,
+    "totalSize": 4,
+    "offset": 0,
+    "allowSync": true,
+    "identifier": "com.plexapp.plugins.library",
+    "librarySectionID": 2,
+    "librarySectionTitle": "Séries",
+    "librarySectionUUID": "0b6f7a8e-2222-4c2d-9e3f-bbbbbbbbbbbb",
+    "title1": "Séries",
+    "title2": "All Shows",
+    "viewGroup": "show",
+    "Metadata": [
+      {
+        "ratingKey": "201",
+        "key": "/library/metadata/201/children",
+        "guid": "plex://show/5d9c086c46115600200aa2fe",
+        "type": "show",
+        "title": "The Office (US)",
+        "librarySectionTitle": "Séries",
+        "librarySectionID": 2,
+        "librarySectionKey": "/library/sections/2",
+        "summary": "…",
+        "index": 1,
+        "year": 2005,
+        "thumb": "/library/metadata/201/thumb/1732000000",
+        "leafCount": 20,
+        "viewedLeafCount": 0,
+        "childCount": 2,
+        "addedAt": 1732000000,
+        "updatedAt": 1732000000,
+        "Location": [
+          {
+            "path": "/data/tv/The Office (US)"
+          }
+        ],
+        "Guid": [
+          {
+            "id": "imdb://tt0386676"
+          },
+          {
+            "id": "tmdb://2316"
+          },
+          {
+            "id": "tvdb://73244"
+          }
+        ]
+      },
+      {
+        "ratingKey": "202",
+        "key": "/library/metadata/202/children",
+        "guid": "plex://show/5d9c08544eefaa001f5daa34",
+        "type": "show",
+        "title": "Shameless",
+        "librarySectionTitle": "Séries",
+        "librarySectionID": 2,
+        "librarySectionKey": "/library/sections/2",
+        "summary": "…",
+        "index": 1,
+        "year": 2004,
+        "thumb": "/library/metadata/202/thumb/1732000000",
+        "leafCount": 20,
+        "viewedLeafCount": 0,
+        "childCount": 2,
+        "addedAt": 1732000000,
+        "updatedAt": 1732000000,
+        "Location": [
+          {
+            "path": "/data/tv/Shameless (US)"
+          }
+        ],
+        "Guid": [
+          {
+            "id": "imdb://tt0377260"
+          },
+          {
+            "id": "tmdb://1906"
+          },
+          {
+            "id": "tvdb://78733"
+          }
+        ]
+      },
+      {
+        "ratingKey": "203",
+        "key": "/library/metadata/203/children",
+        "guid": "com.plexapp.agents.thetvdb://81189?lang=en",
+        "type": "show",
+        "title": "Breaking Bad",
+        "librarySectionTitle": "Séries",
+        "librarySectionID": 2,
+        "librarySectionKey": "/library/sections/2",
+        "summary": "…",
+        "index": 1,
+        "year": 2008,
+        "thumb": "/library/metadata/203/thumb/1732000000",
+        "leafCount": 20,
+        "viewedLeafCount": 0,
+        "childCount": 2,
+        "addedAt": 1732000000,
+        "updatedAt": 1732000000,
+        "Location": [
+          {
+            "path": "/data/tv/Breaking Bad"
+          }
+        ]
+      },
+      {
+        "ratingKey": "204",
+        "key": "/library/metadata/204/children",
+        "guid": "local://204",
+        "type": "show",
+        "title": "Chez Mamie",
+        "librarySectionTitle": "Séries",
+        "librarySectionID": 2,
+        "librarySectionKey": "/library/sections/2",
+        "summary": "…",
+        "index": 1,
+        "year": null,
+        "thumb": "/library/metadata/204/thumb/1732000000",
+        "leafCount": 20,
+        "viewedLeafCount": 0,
+        "childCount": 2,
+        "addedAt": 1732000000,
+        "updatedAt": 1732000000,
+        "Location": [
+          {
+            "path": "/data/tv/Chez Mamie"
+          }
+        ]
+      }
+    ]
+  }
+}

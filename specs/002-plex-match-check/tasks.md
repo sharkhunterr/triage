@@ -19,9 +19,9 @@ T005–T006; no test calls a live service.
 
 **Purpose**: recorded payloads and migration skeleton; no new dependency (plan.md).
 
-- [ ] T001 [P] Record anonymised Plex payloads (`/identity`, `/library/sections`, a movie section page and a show section page with `includeGuids=1` — matched `plex://` items with imdb/tmdb/tvdb Guid tags, one `local://` unmatched item, one movie with two Parts in two folders, one folder holding two items —, `/library/metadata/{key}?includeGuids=1`, `/matches?manual=1` with one and with several candidates) in backend/tests/contract/payloads/plex/
-- [ ] T002 [P] Record anonymised Sonarr v3 payloads (`system/status`, `rootfolder`, `series` list with tvdbId/tmdbId/imdbId/path, `history/since` import events, `config/naming`) and Radarr additions (`history/since`, `config/naming`) in backend/tests/contract/payloads/sonarr/ and backend/tests/contract/payloads/radarr/
-- [ ] T003 [P] Record sample Radarr and Sonarr webhook bodies (`Download` with `isUpgrade` false/true, `Test`) in backend/tests/contract/payloads/webhooks/
+- [X] T001 [P] Record anonymised Plex payloads (`/identity`, `/library/sections`, a movie section page and a show section page with `includeGuids=1` — matched `plex://` items with imdb/tmdb/tvdb Guid tags, one `local://` unmatched item, one movie with two Parts in two folders, one folder holding two items —, `/library/metadata/{key}?includeGuids=1`, `/matches?manual=1` with one and with several candidates) in backend/tests/contract/payloads/plex/
+- [X] T002 [P] Record anonymised Sonarr v3 payloads (`system/status`, `rootfolder`, `series` list with tvdbId/tmdbId/imdbId/path, `history/since` import events, `config/naming`) and Radarr additions (`history/since`, `config/naming`) in backend/tests/contract/payloads/sonarr/ and backend/tests/contract/payloads/radarr/
+- [X] T003 [P] Record sample Radarr and Sonarr webhook bodies (`Download` with `isUpgrade` false/true, `Test`) in backend/tests/contract/payloads/webhooks/
 
 ---
 

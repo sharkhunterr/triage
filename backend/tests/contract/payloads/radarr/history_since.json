@@ -1,0 +1,58 @@
+[
+  {
+    "movieId": 12,
+    "sourceTitle": "Dune.2021.2160p.UHD.BluRay",
+    "languages": [
+      {
+        "id": 1,
+        "name": "English"
+      }
+    ],
+    "quality": {
+      "quality": {
+        "id": 19,
+        "name": "Bluray-2160p"
+      }
+    },
+    "customFormats": [],
+    "customFormatScore": 0,
+    "qualityCutoffNotMet": false,
+    "date": "2026-11-08T11:40:00Z",
+    "downloadId": "0123456789ABCDEF",
+    "eventType": "downloadFolderImported",
+    "data": {
+      "droppedPath": "/downloads/Dune.2021.mkv",
+      "importedPath": "/movies/Dune (2021)/Dune (2021).mkv",
+      "downloadClient": "qBittorrent"
+    },
+    "id": 501
+  },
+  {
+    "movieId": 14,
+    "sourceTitle": "The.Thing.2011.1080p.BluRay",
+    "languages": [
+      {
+        "id": 1,
+        "name": "English"
+      }
+    ],
+    "quality": {
+      "quality": {
+        "id": 7,
+        "name": "Bluray-1080p"
+      }
+    },
+    "customFormats": [],
+    "customFormatScore": 0,
+    "qualityCutoffNotMet": false,
+    "date": "2026-11-08T11:45:00Z",
+    "downloadId": "FEDCBA9876543210",
+    "eventType": "downloadFolderImported",
+    "data": {
+      "droppedPath": "/downloads/The.Thing.2011.mkv",
+      "importedPath": "/movies/The Thing (2011)/The Thing (2011).mkv",
+      "downloadClient": "qBittorrent"
+    },
+    "id": 502
+  }
+]

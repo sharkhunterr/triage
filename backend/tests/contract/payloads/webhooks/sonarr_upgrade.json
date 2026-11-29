@@ -1,0 +1,88 @@
+{
+  "series": {
+    "id": 1,
+    "title": "The Office (US)",
+    "titleSlug": "the-office-us",
+    "path": "/tv/The Office (US)",
+    "tvdbId": 73244,
+    "tvMazeId": 526,
+    "tmdbId": 2316,
+    "imdbId": "tt0386676",
+    "type": "standard",
+    "year": 2005,
+    "genres": [
+      "Comedy"
+    ],
+    "images": [],
+    "tags": [],
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    }
+  },
+  "episodes": [
+    {
+      "id": 1001,
+      "episodeNumber": 1,
+      "seasonNumber": 1,
+      "title": "Pilot",
+      "overview": "…",
+      "airDate": "2005-03-24",
+      "airDateUtc": "2005-03-25T02:30:00Z",
+      "seriesId": 1,
+      "tvdbId": 110413
+    }
+  ],
+  "episodeFile": {
+    "id": 3002,
+    "relativePath": "Season 01/The Office (US) - S01E01E02 - Pilot.mkv",
+    "path": "/tv/The Office (US)/Season 01/The Office (US) - S01E01E02 - Pilot.mkv",
+    "quality": "Bluray-1080p",
+    "qualityVersion": 1,
+    "releaseGroup": "GRP",
+    "sceneName": "The.Office.US.S01E01E02.1080p.WEB-DL",
+    "size": 1500000000,
+    "dateAdded": "2026-11-08T11:50:00Z",
+    "languages": [
+      {
+        "id": 1,
+        "name": "English"
+      }
+    ]
+  },
+  "isUpgrade": true,
+  "deletedFiles": [
+    {
+      "id": 3001,
+      "relativePath": "Season 01/The Office (US) - S01E01E02 - Pilot.mkv",
+      "path": "/tv/The Office (US)/Season 01/The Office (US) - S01E01E02 - Pilot.mkv",
+      "quality": "WEBDL-1080p",
+      "qualityVersion": 1,
+      "releaseGroup": "GRP",
+      "sceneName": "The.Office.US.S01E01E02.1080p.WEB-DL",
+      "size": 1500000000,
+      "dateAdded": "2026-11-08T11:50:00Z",
+      "languages": [
+        {
+          "id": 1,
+          "name": "English"
+        }
+      ]
+    }
+  ],
+  "downloadClient": "qBittorrent",
+  "downloadClientType": "qBittorrent",
+  "downloadId": "ABCDEF0123456789",
+  "customFormatInfo": {
+    "customFormats": [],
+    "customFormatScore": 0
+  },
+  "release": {
+    "releaseTitle": "The.Office.US.S01E01E02.1080p.WEB-DL",
+    "indexer": "Indexer",
+    "size": 1500000000
+  },
+  "eventType": "Download",
+  "instanceName": "Sonarr",
+  "applicationUrl": ""
+}

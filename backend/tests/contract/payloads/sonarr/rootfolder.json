@@ -1,0 +1,16 @@
+[
+  {
+    "id": 1,
+    "path": "/tv",
+    "accessible": true,
+    "freeSpace": 4200000000000,
+    "unmappedFolders": []
+  },
+  {
+    "id": 2,
+    "path": "/anime/",
+    "accessible": false,
+    "freeSpace": 0,
+    "unmappedFolders": []
+  }
+]

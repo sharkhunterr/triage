@@ -1,0 +1,19 @@
+{
+  "MediaContainer": {
+    "size": 1,
+    "identifier": "com.plexapp.plugins.library",
+    "mediaTagPrefix": "/system/bundle/media/flags/",
+    "SearchResult": [
+      {
+        "thumb": "https://metadata-static.plex.tv/x/poster.jpg",
+        "type": "movie",
+        "guid": "plex://movie/5d776c24eb5d26001f1df40e",
+        "name": "The Thing",
+        "year": 2011,
+        "summary": "…",
+        "lifespanEnded": false,
+        "score": 100
+      }
+    ]
+  }
+}

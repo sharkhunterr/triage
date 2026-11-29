@@ -1,0 +1,80 @@
+{
+  "MediaContainer": {
+    "size": 3,
+    "allowSync": false,
+    "title1": "Plex Library",
+    "Directory": [
+      {
+        "allowSync": true,
+        "art": "/:/resources/movie-fanart.jpg",
+        "composite": "/library/sections/1/composite/1732000000",
+        "filters": true,
+        "refreshing": false,
+        "thumb": "/:/resources/movie.png",
+        "key": "1",
+        "type": "movie",
+        "title": "Films",
+        "agent": "tv.plex.agents.movie",
+        "scanner": "Plex Movie",
+        "language": "fr-FR",
+        "uuid": "0b6f7a8e-1111-4c2d-9e3f-aaaaaaaaaaaa",
+        "updatedAt": 1732000000,
+        "createdAt": 1700000000,
+        "scannedAt": 1732000000,
+        "content": true,
+        "directory": true,
+        "hidden": 0,
+        "Location": [
+          {
+            "id": 1,
+            "path": "/data/movies"
+          }
+        ]
+      },
+      {
+        "allowSync": true,
+        "key": "2",
+        "type": "show",
+        "title": "Séries",
+        "agent": "tv.plex.agents.series",
+        "scanner": "Plex TV Series",
+        "language": "fr-FR",
+        "uuid": "0b6f7a8e-2222-4c2d-9e3f-bbbbbbbbbbbb",
+        "updatedAt": 1732000000,
+        "createdAt": 1700000000,
+        "scannedAt": 1732000000,
+        "content": true,
+        "directory": true,
+        "hidden": 0,
+        "Location": [
+          {
+            "id": 2,
+            "path": "/data/tv"
+          }
+        ]
+      },
+      {
+        "allowSync": false,
+        "key": "3",
+        "type": "artist",
+        "title": "Musique",
+        "agent": "tv.plex.agents.music",
+        "scanner": "Plex Music",
+        "language": "fr-FR",
+        "uuid": "0b6f7a8e-3333-4c2d-9e3f-cccccccccccc",
+        "updatedAt": 1732000000,
+        "createdAt": 1700000000,
+        "scannedAt": 1732000000,
+        "content": true,
+        "directory": true,
+        "hidden": 0,
+        "Location": [
+          {
+            "id": 3,
+            "path": "/data/music"
+          }
+        ]
+      }
+    ]
+  }
+}

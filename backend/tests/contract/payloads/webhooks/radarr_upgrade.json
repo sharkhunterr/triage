@@ -1,0 +1,83 @@
+{
+  "movie": {
+    "id": 14,
+    "title": "The Thing",
+    "year": 2011,
+    "releaseDate": "2011-10-14",
+    "folderPath": "/movies/The Thing (2011)",
+    "tmdbId": 60935,
+    "imdbId": "tt0905372",
+    "overview": "…",
+    "genres": [
+      "Horror",
+      "Mystery",
+      "Science Fiction"
+    ],
+    "images": [],
+    "tags": [],
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    }
+  },
+  "remoteMovie": {
+    "tmdbId": 60935,
+    "imdbId": "tt0905372",
+    "title": "The Thing",
+    "year": 2011
+  },
+  "movieFile": {
+    "id": 78,
+    "relativePath": "The Thing (2011).mkv",
+    "path": "/movies/The Thing (2011)/The Thing (2011).mkv",
+    "quality": "Bluray-2160p",
+    "qualityVersion": 1,
+    "releaseGroup": "GRP",
+    "sceneName": "The.Thing.2011.1080p.BluRay.x264-GRP",
+    "indexerFlags": "0",
+    "size": 9000000000,
+    "dateAdded": "2026-11-08T11:45:00Z",
+    "languages": [
+      {
+        "id": 1,
+        "name": "English"
+      }
+    ]
+  },
+  "isUpgrade": true,
+  "deletedFiles": [
+    {
+      "id": 77,
+      "relativePath": "The Thing (2011).mkv",
+      "path": "/movies/The Thing (2011)/The Thing (2011).mkv",
+      "quality": "Bluray-1080p",
+      "qualityVersion": 1,
+      "releaseGroup": "GRP",
+      "sceneName": "The.Thing.2011.1080p.BluRay.x264-GRP",
+      "indexerFlags": "0",
+      "size": 9000000000,
+      "dateAdded": "2026-11-08T11:45:00Z",
+      "languages": [
+        {
+          "id": 1,
+          "name": "English"
+        }
+      ]
+    }
+  ],
+  "downloadClient": "qBittorrent",
+  "downloadClientType": "qBittorrent",
+  "downloadId": "FEDCBA9876543210",
+  "customFormatInfo": {
+    "customFormats": [],
+    "customFormatScore": 0
+  },
+  "release": {
+    "releaseTitle": "The.Thing.2011.1080p.BluRay.x264-GRP",
+    "indexer": "Indexer",
+    "size": 9000000000
+  },
+  "eventType": "Download",
+  "instanceName": "Radarr",
+  "applicationUrl": ""
+}

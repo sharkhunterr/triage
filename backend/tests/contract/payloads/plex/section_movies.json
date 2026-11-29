@@ -1,0 +1,404 @@
+{
+  "MediaContainer": {
+    "size": 7,
+    "totalSize": 7,
+    "offset": 0,
+    "allowSync": true,
+    "art": "/:/resources/movie-fanart.jpg",
+    "identifier": "com.plexapp.plugins.library",
+    "librarySectionID": 1,
+    "librarySectionTitle": "Films",
+    "librarySectionUUID": "0b6f7a8e-1111-4c2d-9e3f-aaaaaaaaaaaa",
+    "mediaTagPrefix": "/system/bundle/media/flags/",
+    "mediaTagVersion": 1732000000,
+    "thumb": "/:/resources/movie.png",
+    "title1": "Films",
+    "title2": "All Films",
+    "viewGroup": "movie",
+    "Metadata": [
+      {
+        "ratingKey": "101",
+        "key": "/library/metadata/101",
+        "guid": "plex://movie/5d776b59ad5437001f79c6f8",
+        "studio": "Studio",
+        "type": "movie",
+        "title": "Dune",
+        "librarySectionTitle": "Films",
+        "librarySectionID": 1,
+        "librarySectionKey": "/library/sections/1",
+        "contentRating": "PG-13",
+        "summary": "…",
+        "year": 2021,
+        "thumb": "/library/metadata/101/thumb/1732000000",
+        "duration": 9000000,
+        "addedAt": 1732000000,
+        "updatedAt": 1732000000,
+        "Media": [
+          {
+            "id": 1001,
+            "duration": 9000000,
+            "bitrate": 20000,
+            "width": 3840,
+            "height": 1600,
+            "aspectRatio": 2.35,
+            "audioChannels": 6,
+            "audioCodec": "eac3",
+            "videoCodec": "hevc",
+            "videoResolution": "4k",
+            "container": "mkv",
+            "videoFrameRate": "24p",
+            "Part": [
+              {
+                "id": 2001,
+                "key": "/library/parts/2001/1732000000/file.mkv",
+                "duration": 9000000,
+                "file": "/data/movies/Dune (2021)/Dune (2021) - 2160p.mkv",
+                "size": 8000000000,
+                "container": "mkv",
+                "videoProfile": "main 10"
+              }
+            ]
+          }
+        ],
+        "Guid": [
+          {
+            "id": "imdb://tt1160419"
+          },
+          {
+            "id": "tmdb://438631"
+          },
+          {
+            "id": "tvdb://13383"
+          }
+        ]
+      },
+      {
+        "ratingKey": "102",
+        "key": "/library/metadata/102",
+        "guid": "plex://movie/5d7768284de0ee001fcc8a6f",
+        "studio": "Studio",
+        "type": "movie",
+        "title": "The Thing",
+        "librarySectionTitle": "Films",
+        "librarySectionID": 1,
+        "librarySectionKey": "/library/sections/1",
+        "contentRating": "PG-13",
+        "summary": "…",
+        "year": 1982,
+        "thumb": "/library/metadata/102/thumb/1732000000",
+        "duration": 9000000,
+        "addedAt": 1732000000,
+        "updatedAt": 1732000000,
+        "Media": [
+          {
+            "id": 1002,
+            "duration": 9000000,
+            "bitrate": 20000,
+            "width": 3840,
+            "height": 1600,
+            "aspectRatio": 2.35,
+            "audioChannels": 6,
+            "audioCodec": "eac3",
+            "videoCodec": "hevc",
+            "videoResolution": "4k",
+            "container": "mkv",
+            "videoFrameRate": "24p",
+            "Part": [
+              {
+                "id": 2002,
+                "key": "/library/parts/2002/1732000000/file.mkv",
+                "duration": 9000000,
+                "file": "/data/movies/The Thing (2011)/The Thing (2011).mkv",
+                "size": 8000000000,
+                "container": "mkv",
+                "videoProfile": "main 10"
+              }
+            ]
+          }
+        ],
+        "Guid": [
+          {
+            "id": "imdb://tt0084787"
+          },
+          {
+            "id": "tmdb://1091"
+          }
+        ]
+      },
+      {
+        "ratingKey": "103",
+        "key": "/library/metadata/103",
+        "guid": "local://103",
+        "studio": "Studio",
+        "type": "movie",
+        "title": "Les Choristes 2004",
+        "librarySectionTitle": "Films",
+        "librarySectionID": 1,
+        "librarySectionKey": "/library/sections/1",
+        "contentRating": "PG-13",
+        "summary": "…",
+        "year": null,
+        "thumb": "/library/metadata/103/thumb/1732000000",
+        "duration": 9000000,
+        "addedAt": 1732000000,
+        "updatedAt": 1732000000,
+        "Media": [
+          {
+            "id": 1003,
+            "duration": 9000000,
+            "bitrate": 20000,
+            "width": 3840,
+            "height": 1600,
+            "aspectRatio": 2.35,
+            "audioChannels": 6,
+            "audioCodec": "eac3",
+            "videoCodec": "hevc",
+            "videoResolution": "4k",
+            "container": "mkv",
+            "videoFrameRate": "24p",
+            "Part": [
+              {
+                "id": 2003,
+                "key": "/library/parts/2003/1732000000/file.mkv",
+                "duration": 9000000,
+                "file": "/data/movies/Les Choristes (2004)/Les.Choristes.2004.1080p.mkv",
+                "size": 8000000000,
+                "container": "mkv",
+                "videoProfile": "main 10"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "ratingKey": "104",
+        "key": "/library/metadata/104",
+        "guid": "plex://movie/5d776d3e594b2b001e6e8b04",
+        "studio": "Studio",
+        "type": "movie",
+        "title": "Halloween",
+        "librarySectionTitle": "Films",
+        "librarySectionID": 1,
+        "librarySectionKey": "/library/sections/1",
+        "contentRating": "PG-13",
+        "summary": "…",
+        "year": 2018,
+        "thumb": "/library/metadata/104/thumb/1732000000",
+        "duration": 9000000,
+        "addedAt": 1732000000,
+        "updatedAt": 1732000000,
+        "Media": [
+          {
+            "id": 1004,
+            "duration": 9000000,
+            "bitrate": 20000,
+            "width": 3840,
+            "height": 1600,
+            "aspectRatio": 2.35,
+            "audioChannels": 6,
+            "audioCodec": "eac3",
+            "videoCodec": "hevc",
+            "videoResolution": "4k",
+            "container": "mkv",
+            "videoFrameRate": "24p",
+            "Part": [
+              {
+                "id": 2004,
+                "key": "/library/parts/2004/1732000000/file.mkv",
+                "duration": 9000000,
+                "file": "/data/movies/Halloween (2018)/Halloween (2018).mkv",
+                "size": 8000000000,
+                "container": "mkv",
+                "videoProfile": "main 10"
+              }
+            ]
+          },
+          {
+            "id": 1005,
+            "duration": 9000000,
+            "bitrate": 20000,
+            "width": 3840,
+            "height": 1600,
+            "aspectRatio": 2.35,
+            "audioChannels": 6,
+            "audioCodec": "eac3",
+            "videoCodec": "hevc",
+            "videoResolution": "4k",
+            "container": "mkv",
+            "videoFrameRate": "24p",
+            "Part": [
+              {
+                "id": 2005,
+                "key": "/library/parts/2005/1732000000/file.mkv",
+                "duration": 9000000,
+                "file": "/data/movies/Halloween (2007)/Halloween (2007).mkv",
+                "size": 8000000000,
+                "container": "mkv",
+                "videoProfile": "main 10"
+              }
+            ]
+          }
+        ],
+        "Guid": [
+          {
+            "id": "imdb://tt1502407"
+          },
+          {
+            "id": "tmdb://424139"
+          }
+        ]
+      },
+      {
+        "ratingKey": "105",
+        "key": "/library/metadata/105",
+        "guid": "plex://movie/5d7768254eb7c6001f7f4c63",
+        "studio": "Studio",
+        "type": "movie",
+        "title": "Kill Bill : Volume 1",
+        "librarySectionTitle": "Films",
+        "librarySectionID": 1,
+        "librarySectionKey": "/library/sections/1",
+        "contentRating": "PG-13",
+        "summary": "…",
+        "year": 2003,
+        "thumb": "/library/metadata/105/thumb/1732000000",
+        "duration": 9000000,
+        "addedAt": 1732000000,
+        "updatedAt": 1732000000,
+        "Media": [
+          {
+            "id": 1006,
+            "duration": 9000000,
+            "bitrate": 20000,
+            "width": 3840,
+            "height": 1600,
+            "aspectRatio": 2.35,
+            "audioChannels": 6,
+            "audioCodec": "eac3",
+            "videoCodec": "hevc",
+            "videoResolution": "4k",
+            "container": "mkv",
+            "videoFrameRate": "24p",
+            "Part": [
+              {
+                "id": 2006,
+                "key": "/library/parts/2006/1732000000/file.mkv",
+                "duration": 9000000,
+                "file": "/data/movies/Kill Bill (2003)/Kill Bill Vol 1.mkv",
+                "size": 8000000000,
+                "container": "mkv",
+                "videoProfile": "main 10"
+              }
+            ]
+          }
+        ],
+        "Guid": [
+          {
+            "id": "imdb://tt0266697"
+          },
+          {
+            "id": "tmdb://24"
+          }
+        ]
+      },
+      {
+        "ratingKey": "106",
+        "key": "/library/metadata/106",
+        "guid": "plex://movie/5d7768254eb7c6001f7f4c6c",
+        "studio": "Studio",
+        "type": "movie",
+        "title": "Kill Bill : Volume 2",
+        "librarySectionTitle": "Films",
+        "librarySectionID": 1,
+        "librarySectionKey": "/library/sections/1",
+        "contentRating": "PG-13",
+        "summary": "…",
+        "year": 2004,
+        "thumb": "/library/metadata/106/thumb/1732000000",
+        "duration": 9000000,
+        "addedAt": 1732000000,
+        "updatedAt": 1732000000,
+        "Media": [
+          {
+            "id": 1007,
+            "duration": 9000000,
+            "bitrate": 20000,
+            "width": 3840,
+            "height": 1600,
+            "aspectRatio": 2.35,
+            "audioChannels": 6,
+            "audioCodec": "eac3",
+            "videoCodec": "hevc",
+            "videoResolution": "4k",
+            "container": "mkv",
+            "videoFrameRate": "24p",
+            "Part": [
+              {
+                "id": 2007,
+                "key": "/library/parts/2007/1732000000/file.mkv",
+                "duration": 9000000,
+                "file": "/data/movies/Kill Bill (2003)/Kill Bill Vol 2.mkv",
+                "size": 8000000000,
+                "container": "mkv",
+                "videoProfile": "main 10"
+              }
+            ]
+          }
+        ],
+        "Guid": [
+          {
+            "id": "imdb://tt0378194"
+          },
+          {
+            "id": "tmdb://393"
+          }
+        ]
+      },
+      {
+        "ratingKey": "107",
+        "key": "/library/metadata/107",
+        "guid": "com.plexapp.agents.imdb://tt0111161?lang=en",
+        "studio": "Studio",
+        "type": "movie",
+        "title": "The Shawshank Redemption",
+        "librarySectionTitle": "Films",
+        "librarySectionID": 1,
+        "librarySectionKey": "/library/sections/1",
+        "contentRating": "PG-13",
+        "summary": "…",
+        "year": 1994,
+        "thumb": "/library/metadata/107/thumb/1732000000",
+        "duration": 9000000,
+        "addedAt": 1732000000,
+        "updatedAt": 1732000000,
+        "Media": [
+          {
+            "id": 1008,
+            "duration": 9000000,
+            "bitrate": 20000,
+            "width": 3840,
+            "height": 1600,
+            "aspectRatio": 2.35,
+            "audioChannels": 6,
+            "audioCodec": "eac3",
+            "videoCodec": "hevc",
+            "videoResolution": "4k",
+            "container": "mkv",
+            "videoFrameRate": "24p",
+            "Part": [
+              {
+                "id": 2008,
+                "key": "/library/parts/2008/1732000000/file.mkv",
+                "duration": 9000000,
+                "file": "/data/movies/The Shawshank Redemption (1994)/Shawshank.mkv",
+                "size": 8000000000,
+                "container": "mkv",
+                "videoProfile": "main 10"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

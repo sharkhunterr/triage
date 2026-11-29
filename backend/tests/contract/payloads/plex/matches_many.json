@@ -1,0 +1,38 @@
+{
+  "MediaContainer": {
+    "size": 3,
+    "identifier": "com.plexapp.plugins.library",
+    "SearchResult": [
+      {
+        "thumb": "https://metadata-static.plex.tv/x/poster.jpg",
+        "type": "movie",
+        "guid": "plex://movie/5d776c24eb5d26001f1df40e",
+        "name": "The Thing",
+        "year": 2011,
+        "summary": "…",
+        "lifespanEnded": false,
+        "score": 100
+      },
+      {
+        "thumb": "https://metadata-static.plex.tv/x/poster.jpg",
+        "type": "movie",
+        "guid": "plex://movie/5d7768284de0ee001fcc8a6f",
+        "name": "The Thing",
+        "year": 1982,
+        "summary": "…",
+        "lifespanEnded": false,
+        "score": 92
+      },
+      {
+        "thumb": "https://metadata-static.plex.tv/x/poster.jpg",
+        "type": "movie",
+        "guid": "plex://movie/5d776b2b7a53e9001e6f1b3c",
+        "name": "The Thing from Another World",
+        "year": 1951,
+        "summary": "…",
+        "lifespanEnded": false,
+        "score": 71
+      }
+    ]
+  }
+}

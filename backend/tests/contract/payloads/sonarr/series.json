@@ -1,0 +1,166 @@
+[
+  {
+    "id": 1,
+    "title": "The Office (US)",
+    "sortTitle": "the office (us)",
+    "status": "ended",
+    "ended": true,
+    "overview": "…",
+    "network": "NBC",
+    "airTime": "21:00",
+    "images": [],
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "seasons": [
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      }
+    ],
+    "year": 2005,
+    "path": "/tv/The Office (US)",
+    "qualityProfileId": 1,
+    "seasonFolder": true,
+    "monitored": true,
+    "useSceneNumbering": false,
+    "runtime": 22,
+    "tvdbId": 73244,
+    "tvRageId": 0,
+    "tvMazeId": 0,
+    "tmdbId": 2316,
+    "firstAired": "2005-03-24T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "theoffice(us)",
+    "titleSlug": "the-office-(us)",
+    "rootFolderPath": "/tv/",
+    "genres": [
+      "Comedy"
+    ],
+    "tags": [],
+    "added": "2026-11-01T10:00:00Z",
+    "ratings": {
+      "votes": 100,
+      "value": 8.5
+    },
+    "statistics": {
+      "seasonCount": 1,
+      "episodeFileCount": 6,
+      "episodeCount": 6,
+      "totalEpisodeCount": 6,
+      "sizeOnDisk": 6000000000,
+      "percentOfEpisodes": 100.0
+    },
+    "imdbId": "tt0386676"
+  },
+  {
+    "id": 2,
+    "title": "Shameless (US)",
+    "sortTitle": "shameless (us)",
+    "status": "ended",
+    "ended": true,
+    "overview": "…",
+    "network": "NBC",
+    "airTime": "21:00",
+    "images": [],
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "seasons": [
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      }
+    ],
+    "year": 2011,
+    "path": "/tv/Shameless (US)",
+    "qualityProfileId": 1,
+    "seasonFolder": true,
+    "monitored": true,
+    "useSceneNumbering": false,
+    "runtime": 22,
+    "tvdbId": 161511,
+    "tvRageId": 0,
+    "tvMazeId": 0,
+    "tmdbId": 34307,
+    "firstAired": "2011-03-24T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "shameless(us)",
+    "titleSlug": "shameless-(us)",
+    "rootFolderPath": "/tv/",
+    "genres": [
+      "Comedy"
+    ],
+    "tags": [],
+    "added": "2026-11-01T10:00:00Z",
+    "ratings": {
+      "votes": 100,
+      "value": 8.5
+    },
+    "statistics": {
+      "seasonCount": 1,
+      "episodeFileCount": 6,
+      "episodeCount": 6,
+      "totalEpisodeCount": 6,
+      "sizeOnDisk": 6000000000,
+      "percentOfEpisodes": 100.0
+    },
+    "imdbId": "tt1586680"
+  },
+  {
+    "id": 3,
+    "title": "Breaking Bad",
+    "sortTitle": "breaking bad",
+    "status": "ended",
+    "ended": true,
+    "overview": "…",
+    "network": "NBC",
+    "airTime": "21:00",
+    "images": [],
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "seasons": [
+      {
+        "seasonNumber": 1,
+        "monitored": true
+      }
+    ],
+    "year": 2008,
+    "path": "/tv/Breaking Bad",
+    "qualityProfileId": 1,
+    "seasonFolder": true,
+    "monitored": true,
+    "useSceneNumbering": false,
+    "runtime": 22,
+    "tvdbId": 81189,
+    "tvRageId": 0,
+    "tvMazeId": 0,
+    "tmdbId": 0,
+    "firstAired": "2008-03-24T00:00:00Z",
+    "seriesType": "standard",
+    "cleanTitle": "breakingbad",
+    "titleSlug": "breaking-bad",
+    "rootFolderPath": "/tv",
+    "genres": [
+      "Comedy"
+    ],
+    "tags": [],
+    "added": "2026-11-01T10:00:00Z",
+    "ratings": {
+      "votes": 100,
+      "value": 8.5
+    },
+    "statistics": {
+      "seasonCount": 1,
+      "episodeFileCount": 6,
+      "episodeCount": 6,
+      "totalEpisodeCount": 6,
+      "sizeOnDisk": 6000000000,
+      "percentOfEpisodes": 100.0
+    }
+  }
+]
