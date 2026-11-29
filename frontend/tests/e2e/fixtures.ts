@@ -41,7 +41,7 @@ export async function expectAccessible(page: Page) {
 const SPACE: Record<string, { tab: string; pages?: string }> = {
   Review: { tab: 'Sorting', pages: 'Movie sorting: pages' },
   Check: { tab: 'Sorting', pages: 'Movie sorting: pages' },
-  History: { tab: 'Sorting', pages: 'Movie sorting: pages' },
+  History: { tab: 'Activity', pages: 'Activity: pages' },
   Categories: { tab: 'Sorting', pages: 'Movie sorting: pages' },
   Plex: { tab: 'Plex' },
   Naming: { tab: 'Plex', pages: 'Plex: pages' },
@@ -55,14 +55,19 @@ export async function go(page: Page, label: string) {
   // The grouped sidebar on desktop; on a phone, the bottom bar's space, then the page's tab
   // (or the "More" page).
   const main = page.getByRole('navigation', { name: 'Main navigation' })
+  const space = SPACE[label]
   if (await page.locator('aside').isVisible()) {
+    // History lives behind Activity's tabs on every width
+    const viaTab = space?.tab === 'Activity'
     await main
-      .getByRole('link', { name: SIDEBAR[label] ?? label })
+      .getByRole('link', { name: viaTab ? 'Activity' : (SIDEBAR[label] ?? label) })
       .first()
       .click()
+    if (viaTab && space.pages) {
+      await page.getByRole('navigation', { name: space.pages }).getByRole('link', { name: label }).click()
+    }
     return
   }
-  const space = SPACE[label]
   await main.getByRole('link', { name: space?.tab ?? label }).click()
   if (space?.tab === 'More') {
     await page.getByRole('main').getByRole('link', { name: label }).click()

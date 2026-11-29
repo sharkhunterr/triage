@@ -767,5 +767,6 @@
   "settings.tab.notifications": "Notifications",
   "settings.general": "Triage's address",
   "settings.generalHint": "The address Triage is reached at: used in the links of the emails and the webhook addresses.",
-  "settings.intakeSection": "Intake folders"
+  "settings.intakeSection": "Intake folders",
+  "nav.activityNow": "Now"
 }

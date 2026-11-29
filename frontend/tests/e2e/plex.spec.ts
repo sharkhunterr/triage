@@ -60,13 +60,18 @@ test('the Plex tab in French', async ({ page }) => {
   await expectAccessible(page)
 })
 
-test('the navigation groups the sorting and the Plex pages', async ({ page }) => {
+test('the navigation groups the sorting, the Plex and the activity pages', async ({ page }) => {
   await signIn(page)
   await go(page, 'Naming')
   await expect(page.getByRole('heading', { name: 'Folder naming' })).toBeVisible()
   await expectAccessible(page)
   await go(page, 'Check')
   await expect(page.getByRole('heading', { name: 'Check', exact: true })).toBeVisible()
+  await go(page, 'History')
+  await expect(
+    page.getByRole('navigation', { name: 'Activity: pages' }).getByRole('link', { name: 'Now' }),
+  ).toBeVisible()
+  await expectAccessible(page)
   await go(page, 'Status')
   await expect(page.getByRole('heading', { name: 'Status' })).toBeVisible()
 })

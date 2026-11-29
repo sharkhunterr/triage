@@ -767,5 +767,6 @@
   "settings.tab.notifications": "Notifications",
   "settings.general": "Adresse de Triage",
   "settings.generalHint": "L'adresse à laquelle on joint Triage : elle sert aux liens des emails et aux adresses des webhooks.",
-  "settings.intakeSection": "Dossiers d'entrée"
+  "settings.intakeSection": "Dossiers d'entrée",
+  "nav.activityNow": "En cours"
 }

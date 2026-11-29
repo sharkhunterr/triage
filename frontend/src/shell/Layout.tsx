@@ -7,7 +7,7 @@ import { usePlexSummary } from '../api/plex'
 import { cx } from '../design-system'
 import { ActivityIndicator } from '../features/activity/ActivityIndicator'
 import { type Locale, useLocale, useT } from '../i18n'
-import { type BadgeKind, HOME, inMore, type NavItem, SPACES, SYSTEM, spaceOf } from './nav'
+import { ACTIVITY, type BadgeKind, HOME, inMore, type NavItem, SPACES, SYSTEM, spaceOf, under } from './nav'
 import { TabLinks } from './TabLinks'
 import { useTheme } from './theme'
 
@@ -95,14 +95,17 @@ export function Preferences() {
 
 function SideLink({ item, counts }: { item: NavItem; counts: Record<CountKind, number> }) {
   const t = useT()
+  const { pathname } = useLocation()
+  const also = item.also?.some((path) => under(pathname, path)) ?? false
   return (
     <NavLink
       to={item.to}
       end={item.end}
+      aria-current={also ? 'page' : undefined}
       className={({ isActive }) =>
         cx(
           'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-          isActive ? 'bg-accent/12 text-accent' : 'text-muted hover:bg-surface-2 hover:text-text',
+          isActive || also ? 'bg-accent/12 text-accent' : 'text-muted hover:bg-surface-2 hover:text-text',
         )
       }
     >
@@ -160,14 +163,15 @@ function BarLink({
   )
 }
 
-/** On a phone, the pages of the current space as tabs above the page (the sidebar lists them on a desktop). */
+/** The pages of the current space as tabs above the page: on a phone, or at every width for a space
+ * the sidebar shows as one link. */
 function SpaceTabs({ counts }: { counts: Record<CountKind, number> }) {
   const t = useT()
   const space = spaceOf(useLocation().pathname)
   if (!space) return null
   return (
     <TabLinks
-      className="mb-4 lg:hidden"
+      className={cx('mb-4', !space.tabsAlways && 'lg:hidden')}
       label={t('nav.sectionNav', { name: t(space.key) })}
       items={space.items.map((item) => ({
         to: item.to,
@@ -259,7 +263,7 @@ export function Layout() {
           to="/activity"
           label={t('nav.activity')}
           icon={ListTree}
-          active={pathname.startsWith('/activity')}
+          active={current?.id === ACTIVITY.id}
         />
         <BarLink to="/more" label={t('nav.more')} icon={MoreHorizontal} active={inMore(pathname)} />
       </nav>
