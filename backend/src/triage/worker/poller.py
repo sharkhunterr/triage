@@ -5,11 +5,13 @@ import logging
 
 from sqlalchemy import select
 
+from triage.adapters.types import ServiceError
 from triage.core import clock
 from triage.core.settings import normalize_folder, same_folder
 from triage.domain import arrivals
 from triage.models import Arrival, MovieRef
 from triage.worker import queue
+from triage.worker.match import poll_imports
 from triage.worker.requests import look_up_requests
 from triage.worker.runner import JobContext
 
@@ -17,6 +19,21 @@ log = logging.getLogger(__name__)
 
 
 async def poll(ctx: JobContext) -> None:
+    """The intake folders first, then the imports the Plex match check has to look at — the second
+    also when Radarr is down, for Sonarr's sake."""
+    failure: ServiceError | None = None
+    try:
+        await _poll_intake(ctx)
+    except ServiceError as exc:
+        await ctx.db.rollback()
+        failure = exc
+    await poll_imports(ctx)
+    if failure is not None:
+        await ctx.db.commit()
+        raise failure
+
+
+async def _poll_intake(ctx: JobContext) -> None:
     radarr = ctx.adapters.radarr
     intake = ctx.settings.radarr.intake_root_folders
     if radarr is None or not intake:

@@ -1,4 +1,4 @@
-"""JSON logs, each line carrying the movie / decision / work item being processed."""
+"""JSON logs, each line carrying the movie / decision / work item / Plex match check being processed."""
 
 import json
 import logging
@@ -9,11 +9,13 @@ from typing import Any
 radarr_id_var: ContextVar[int | None] = ContextVar("radarr_id", default=None)
 decision_id_var: ContextVar[int | None] = ContextVar("decision_id", default=None)
 work_item_id_var: ContextVar[int | None] = ContextVar("work_item_id", default=None)
+match_check_id_var: ContextVar[int | None] = ContextVar("match_check_id", default=None)
 
 _CONTEXT = (
     ("radarr_id", radarr_id_var),
     ("decision_id", decision_id_var),
     ("work_item_id", work_item_id_var),
+    ("match_check_id", match_check_id_var),
 )
 _STANDARD = set(logging.LogRecord("", 0, "", 0, "", (), None).__dict__) | {"message", "asctime"}
 

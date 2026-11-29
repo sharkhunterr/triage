@@ -145,7 +145,7 @@ def test_the_request_is_compared_apart_from_the_outcome():
     asked_else = RequestRef(tmdb_id=841, requested_by="Alice")
     correct = check(movie(tmdb=438631), DUNE, request=asked_else)
     assert (correct.kind, correct.request_mismatch) == (mc.CORRECT, True)
-    assert correct.facts["request"] == {"tmdb_id": 841, "requested_by": "Alice"}
+    assert correct.facts["request"] == {"tmdb_id": 841, "title": None, "requested_by": "Alice"}
 
     wrong_plex = plex_movie("102", "Dune", 1984, "/data/movies/Dune (2021)", tmdb=841)
     same = check(movie(tmdb=438631), wrong_plex, request=RequestRef(tmdb_id=438631))

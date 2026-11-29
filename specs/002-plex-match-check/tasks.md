@@ -78,22 +78,22 @@ correct and not listed; same for a series (one line per series).
 
 ### Tests for User Story 1
 
-- [ ] T021 [P] [US1] Write integration tests for webhooks `/webhooks/radarr` and `/webhooks/sonarr` (secret required, `Download` enqueues one `match_check`, burst de-duplication per series, `Test` and unknown events ignored) in backend/tests/integration/test_match_webhooks.py
-- [ ] T022 [P] [US1] Write integration tests for the `match_check` job (Plex has the item → outcome recorded; Plex not yet → re-scheduled at increasing delays until the window ends → `not_in_plex`; Plex unreachable → stays waiting, no outcome; new check supersedes the previous and closes it when correct; request mismatch recorded) in backend/tests/integration/test_match_job.py
-- [ ] T023 [P] [US1] Write integration tests for the import fallback poller (history since on Radarr and Sonarr enqueues checks once, nothing when the feature is off) in backend/tests/integration/test_match_poller.py
-- [ ] T024 [P] [US1] Write integration tests for `GET /plex/checks` (filters, pagination 12–96, correct only counted), `GET /plex/checks/{id}` (chain, facts, `plex_web_url`, allowed actions per mode), `POST …/recheck`, `POST …/ignore`, `GET /plex/summary` in backend/tests/integration/test_plex_api.py
+- [X] T021 [P] [US1] Write integration tests for webhooks `/webhooks/radarr` and `/webhooks/sonarr` (secret required, `Download` enqueues one `match_check`, burst de-duplication per series, `Test` and unknown events ignored) in backend/tests/integration/test_match_webhooks.py
+- [X] T022 [P] [US1] Write integration tests for the `match_check` job (Plex has the item → outcome recorded; Plex not yet → re-scheduled at increasing delays until the window ends → `not_in_plex`; Plex unreachable → stays waiting, no outcome; new check supersedes the previous and closes it when correct; request mismatch recorded) in backend/tests/integration/test_match_job.py
+- [X] T023 [P] [US1] Write integration tests for the import fallback poller (history since on Radarr and Sonarr enqueues checks once, nothing when the feature is off) in backend/tests/integration/test_match_poller.py
+- [X] T024 [P] [US1] Write integration tests for `GET /plex/checks` (filters, pagination 12–96, correct only counted), `GET /plex/checks/{id}` (chain, facts, `plex_web_url`, allowed actions per mode), `POST …/recheck`, `POST …/ignore`, `GET /plex/summary` in backend/tests/integration/test_plex_api.py
 
 ### Implementation for User Story 1
 
-- [ ] T025 [US1] Implement Radarr/Sonarr webhook endpoints (secret check, event filter, enqueue with 10-min burst key) in backend/src/triage/api/webhooks.py
-- [ ] T026 [US1] Implement the `match_check` job (load manager item + request via Seerr adapter, library index cached 5 min, compare, persist `MatchCheck` with supersession and inherited `auto_fix_blocked`, re-schedule at 2/5/10/20/40… min within `wait_window_min`, daily re-check of `not_in_plex`, wait on outage) in backend/src/triage/worker/match.py and register the job kind in backend/src/triage/worker/jobs.py
-- [ ] T027 [US1] Add the import fallback (history since last poll, per manager) to backend/src/triage/worker/poller.py, active only when the match check is enabled
-- [ ] T028 [US1] Implement read endpoints and actions `GET /plex/checks`, `GET /plex/checks/{id}`, `POST /plex/checks/{id}/recheck`, `POST /plex/checks/{id}/ignore`, `GET /plex/summary` in backend/src/triage/api/plex.py (JSON logs with `match_check_id`)
-- [ ] T029 [US1] Regenerate the API client and build the Plex tab (problems first, filters by outcome and movies/series, pagination like the review queue, empty states "no problem found" / "connect Plex to start") and the navigation entry in frontend/src/features/plex/ and frontend/src/shell/
-- [ ] T030 [US1] Build the check detail sheet (expected vs Plex title with years, outcome explained in plain words, facts table, "Open in Plex", re-check, ignore) in frontend/src/features/plex/
-- [ ] T031 [P] [US1] Add the open Plex problems card to the dashboard in frontend/src/features/dashboard/
-- [ ] T032 [P] [US1] Add US1 strings (outcomes, help texts, empty/error states) to frontend/src/i18n/en.json and fr.json
-- [ ] T033 [US1] Write the e2e test (Plex tab lists a wrong match and opens its sheet; axe at 360 and 1280 px, EN and FR) in frontend/tests/e2e/plex.spec.ts
+- [X] T025 [US1] Implement Radarr/Sonarr webhook endpoints (secret check, event filter, enqueue with 10-min burst key) in backend/src/triage/api/webhooks.py
+- [X] T026 [US1] Implement the `match_check` job (load manager item + request via Seerr adapter, library index cached 5 min, compare, persist `MatchCheck` with supersession and inherited `auto_fix_blocked`, re-schedule at 2/5/10/20/40… min within `wait_window_min`, daily re-check of `not_in_plex`, wait on outage) in backend/src/triage/worker/match.py and register the job kind in backend/src/triage/worker/jobs.py
+- [X] T027 [US1] Add the import fallback (history since last poll, per manager) to backend/src/triage/worker/poller.py, active only when the match check is enabled
+- [X] T028 [US1] Implement read endpoints and actions `GET /plex/checks`, `GET /plex/checks/{id}`, `POST /plex/checks/{id}/recheck`, `POST /plex/checks/{id}/ignore`, `GET /plex/summary` in backend/src/triage/api/plex.py (JSON logs with `match_check_id`)
+- [X] T029 [US1] Regenerate the API client and build the Plex tab (problems first, filters by outcome and movies/series, pagination like the review queue, empty states "no problem found" / "connect Plex to start") and the navigation entry in frontend/src/features/plex/ and frontend/src/shell/
+- [X] T030 [US1] Build the check detail sheet (expected vs Plex title with years, outcome explained in plain words, facts table, "Open in Plex", re-check, ignore) in frontend/src/features/plex/
+- [X] T031 [P] [US1] Add the open Plex problems card to the dashboard in frontend/src/features/dashboard/
+- [X] T032 [P] [US1] Add US1 strings (outcomes, help texts, empty/error states) to frontend/src/i18n/en.json and fr.json
+- [X] T033 [US1] Write the e2e test (Plex tab lists a wrong match and opens its sheet; axe at 360 and 1280 px, EN and FR) in frontend/tests/e2e/plex.spec.ts
 
 **Checkpoint**: wrong matches on new arrivals are visible in Triage without opening Plex.
 

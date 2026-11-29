@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CircleCheck, CircleDashed, CircleX, RefreshCw, RotateCcw, TriangleAlert } from 'lucide-react'
 import { api, type Schemas } from '../../api/client'
+import { usePlexSummary } from '../../api/plex'
 import { Badge, Button, Card, ErrorState, PageHeader, Spinner, useToast } from '../../design-system'
 import { useT } from '../../i18n'
 
@@ -30,6 +31,7 @@ export function StatusPage() {
       setTimeout(() => queryClient.invalidateQueries(), 2_000)
     },
   })
+  const plex = usePlexSummary().data
   const retry = useMutation({
     mutationFn: (id: number) => api(`/work-items/${id}/retry`, { method: 'POST' }),
     onSuccess: () => queryClient.invalidateQueries(),
@@ -84,6 +86,12 @@ export function StatusPage() {
             <dd>{when(data.last_poll_at)}</dd>
             <dt className="text-muted">{t('status.nextPoll')}</dt>
             <dd>{when(data.next_poll_at)}</dd>
+            {plex?.plex_configured ? (
+              <>
+                <dt className="text-muted">{t('status.lastMatchCheck')}</dt>
+                <dd>{plex.enabled ? when(plex.last_check_at) : t('status.matchCheckOff')}</dd>
+              </>
+            ) : null}
             <dt className="text-muted">{t('status.queue')}</dt>
             <dd>
               {t('status.queueCounts', { pending: data.queue.pending ?? 0, failed: data.queue.failed ?? 0 })}

@@ -19,8 +19,11 @@ class FakeSeerr:
         status: str = "approved",
         requested_by: str = "Alice",
         requested_at: datetime | None = None,
+        radarr_id: int | None = None,
     ) -> None:
-        self.requests[tmdb_id] = SeerrRequest(request_id, tmdb_id, status, requested_by, requested_at)
+        self.requests[tmdb_id] = SeerrRequest(
+            request_id, tmdb_id, status, requested_by, requested_at, radarr_id
+        )
 
     async def check(self) -> ServiceCheck:
         return ServiceCheck(not self.down, "Seerr 2.7.0")

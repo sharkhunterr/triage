@@ -73,9 +73,10 @@ class RequestRef:
 
     tmdb_id: int
     requested_by: str | None = None
+    title: str | None = None  # the requested title, when TMDB tells it (shown on a mismatch)
 
     def as_dict(self) -> dict[str, Any]:
-        return {"tmdb_id": self.tmdb_id, "requested_by": self.requested_by}
+        return {"tmdb_id": self.tmdb_id, "title": self.title, "requested_by": self.requested_by}
 
 
 def item_dict(item: PlexItem) -> dict[str, Any]:

@@ -1,4 +1,5 @@
-"""Demo mode (``TRIAGE_DEMO=1``): Triage runs against an in-memory Radarr/TMDB library.
+"""Demo mode (``TRIAGE_DEMO=1``): Triage runs against an in-memory Radarr/TMDB library, and a
+Plex and a Sonarr for the Plex match check.
 
 Used by the end-to-end tests and to try Triage without connecting anything. Nothing here
 reaches the network.
@@ -12,16 +13,26 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from triage.adapters.types import (
     Adapters,
     EmailMessage,
+    ExternalIds,
     ImportEvent,
     NamingConfig,
+    PlexCandidate,
+    PlexItem,
+    PlexLibrary,
     RadarrMovie,
     RootFolder,
     SeerrRequest,
     ServiceCheck,
     ServiceError,
+    SonarrSeries,
     TmdbDetails,
 )
-from triage.core.settings import AppSettings, load_settings, save_settings
+from triage.core.settings import (
+    AppSettings,
+    PathMapping,
+    load_settings,
+    save_settings,
+)
 
 INTAKE = "/movies/Nouveaux"
 FILMS = "/movies/Films"
@@ -140,6 +151,7 @@ class DemoRadarr:
                 studio=s.companies[0] if s.companies else None,
                 overview=s.overview,
                 added=ADDED - timedelta(days=s.id, hours=s.id * 3),
+                path=f"{s.folder}/{s.title} ({s.year})",
             )
             for s in SAMPLES
         }
@@ -218,12 +230,121 @@ class DemoMailer:
         self.sent.append(message)
 
 
+# The Plex match check in demo mode: Plex sees Radarr's /movies as /data/movies and Sonarr's /tv as
+# /data/tv. Heat is matched to another film, Perfect Blue is unmatched, Roger Rabbit is not in Plex
+# yet, The Office (US) is matched to the UK series; everything else is right.
+PLEX_MOVIES = PlexLibrary("1", "Films", "movie", "tv.plex.agents.movie", ("/data/movies",))
+PLEX_SHOWS = PlexLibrary("2", "Séries", "show", "tv.plex.agents.series", ("/data/tv",))
+SERIES = (
+    SonarrSeries(1, "The Office (US)", 2005, 73244, 2316, "tt0386676", "/tv/The Office (US)", "/tv"),
+    SonarrSeries(2, "Breaking Bad", 2008, 81189, 1396, "tt0903747", "/tv/Breaking Bad", "/tv"),
+)
+
+
+class DemoSonarr:
+    async def check(self) -> ServiceCheck:
+        return ServiceCheck(True, "Sonarr (demo)")
+
+    async def root_folders(self) -> list[RootFolder]:
+        return [RootFolder("/tv")]
+
+    async def series_list(self) -> list[SonarrSeries]:
+        return list(SERIES)
+
+    async def series(self, series_id: int) -> SonarrSeries | None:
+        return next((s for s in SERIES if s.id == series_id), None)
+
+    async def history_since(self, since: datetime) -> list[ImportEvent]:
+        return []
+
+    async def naming_config(self) -> NamingConfig:
+        return NamingConfig("{Series TitleYear}")
+
+
+class DemoPlex:
+    """Read-only in the demo too: a correction would change nothing here."""
+
+    def __init__(self, library: dict[int, RadarrMovie]) -> None:
+        self.items: dict[str, PlexItem] = {}
+        for movie in library.values():
+            if movie.id == 4 or not movie.path:
+                continue  # Roger Rabbit: Plex has not picked it up yet
+            folder = movie.path.replace("/movies", "/data/movies", 1)
+            rating_key = str(100 + movie.id)
+            if movie.id == 2:
+                item = PlexItem(
+                    rating_key, "1", "movie", "Heat", 1986, f"plex://movie/demo{movie.id}",
+                    ExternalIds(tmdb=42020, imdb="tt0093164"), (folder,),
+                )  # fmt: skip
+            elif movie.id == 3:
+                item = PlexItem(
+                    rating_key,
+                    "1",
+                    "movie",
+                    "Perfect.Blue.1997",
+                    None,
+                    f"local://{rating_key}",
+                    ExternalIds(),
+                    (folder,),
+                )
+            else:
+                ids = ExternalIds(tmdb=movie.tmdb_id)
+                item = PlexItem(
+                    rating_key,
+                    "1",
+                    "movie",
+                    movie.title,
+                    movie.year,
+                    f"plex://movie/demo{movie.id}",
+                    ids,
+                    (folder,),
+                )
+            self.items[rating_key] = item
+        self.items["201"] = PlexItem(
+            "201", "2", "show", "The Office", 2001, "plex://show/demo-uk",
+            ExternalIds(tmdb=2996, imdb="tt0290978", tvdb=78107), ("/data/tv/The Office (US)",),
+        )  # fmt: skip
+        self.items["202"] = PlexItem(
+            "202", "2", "show", "Breaking Bad", 2008, "plex://show/demo-bb",
+            ExternalIds(tmdb=1396, tvdb=81189), ("/data/tv/Breaking Bad",),
+        )  # fmt: skip
+
+    async def check(self) -> ServiceCheck:
+        return ServiceCheck(True, "Plex (demo)")
+
+    async def server_id(self) -> str:
+        return "demo"
+
+    async def libraries(self) -> list[PlexLibrary]:
+        return [PLEX_MOVIES, PLEX_SHOWS]
+
+    async def library_items(self, library_id: str) -> list[PlexItem]:
+        return [i for i in self.items.values() if i.library_id == library_id]
+
+    async def item(self, rating_key: str) -> PlexItem | None:
+        return self.items.get(rating_key)
+
+    async def matches(self, rating_key: str, title: str, agent: str) -> list[PlexCandidate]:
+        return []
+
+    async def match(self, rating_key: str, guid: str, name: str, year: int | None) -> None:
+        raise ServiceError("Plex", "the demo changes nothing", retryable=False)
+
+    async def unmatch(self, rating_key: str) -> None:
+        raise ServiceError("Plex", "the demo changes nothing", retryable=False)
+
+    def web_url(self, rating_key: str, server_id: str) -> str:
+        return f"http://plex.demo/web/index.html#!/server/{server_id}/details?key=%2Flibrary%2Fmetadata%2F{rating_key}"
+
+
 class Demo:
     def __init__(self) -> None:
         self.radarr = DemoRadarr()
         self.seerr = DemoSeerr(self.radarr.library)
         self.tmdb = DemoTmdb()
         self.mailer = DemoMailer()
+        self.sonarr = DemoSonarr()
+        self.plex = DemoPlex(self.radarr.library)
 
     def factory(self, settings: AppSettings) -> Adapters:
         return Adapters(
@@ -231,6 +352,8 @@ class Demo:
             tmdb=self.tmdb,
             seerr=self.seerr,
             mailer=self.mailer if settings.email_enabled else None,
+            sonarr=self.sonarr if settings.sonarr_configured else None,
+            plex=self.plex if settings.plex_configured else None,
         )
 
 
@@ -243,5 +366,32 @@ async def seed_settings(session_factory: async_sessionmaker[AsyncSession]) -> No
         settings.radarr.api_key = "demo"
         settings.radarr.intake_root_folders = [INTAKE]
         settings.tmdb.api_key = "demo"
+        settings.plex.url, settings.plex.token = "http://plex.demo", "demo"
+        settings.sonarr.url, settings.sonarr.api_key = "http://sonarr.demo", "demo"
+        settings.path_mappings = [
+            PathMapping(plex_prefix="/data/movies", manager_prefix="/movies"),
+            PathMapping(plex_prefix="/data/tv", manager_prefix="/tv"),
+        ]
+        settings.match_check.enabled = True
         await save_settings(db, settings)
+        await db.commit()
+
+
+async def seed_match_checks(session_factory: async_sessionmaker[AsyncSession]) -> None:
+    """The demo's Plex tab is not empty: every demo movie and series is checked once at start."""
+    from sqlalchemy import exists, select
+
+    from triage.models import MatchCheck, WorkItem
+    from triage.worker.match import KIND, enqueue_check
+
+    async with session_factory() as db:
+        if await db.scalar(select(exists().where(MatchCheck.id.is_not(None)))) or await db.scalar(
+            select(exists().where(WorkItem.kind == KIND))
+        ):
+            return
+        settings = await load_settings(db)
+        for sample in SAMPLES:
+            await enqueue_check(db, settings, "movie", sample.id, "recheck")
+        for series in SERIES:
+            await enqueue_check(db, settings, "series", series.id, "recheck")
         await db.commit()

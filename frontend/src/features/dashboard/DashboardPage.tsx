@@ -7,6 +7,7 @@ import {
   CircleX,
   Clock,
   Library,
+  MonitorPlay,
   PartyPopper,
   Server,
   TrendingDown,
@@ -18,6 +19,7 @@ import { useIntl } from 'react-intl'
 import { Link } from 'react-router'
 import { api, type Schemas } from '../../api/client'
 import { useDashboard } from '../../api/decisions'
+import { usePlexSummary } from '../../api/plex'
 import { Card, cx, EmptyState, ErrorState, PageHeader, Spinner } from '../../design-system'
 import { useT } from '../../i18n'
 import { categoryColor } from '../categories/colors'
@@ -380,6 +382,40 @@ function Libraries({ libraries }: { libraries: Dashboard['libraries'] }) {
   )
 }
 
+/** The open Plex problems (FR-015), one tap from the Plex tab — once Plex is connected. */
+function PlexProblems() {
+  const t = useT()
+  const summary = usePlexSummary().data
+  if (!summary?.plex_configured) return null
+  const problems = summary.open_problems
+  return (
+    <Link to="/plex" className="rounded-card focus-visible:outline-2">
+      <Card
+        className={cx(
+          'flex items-center gap-4 transition-colors hover:bg-surface-2',
+          problems > 0 && 'border-danger/40 bg-danger/5',
+        )}
+      >
+        <div className={cx('rounded-full p-3', problems > 0 ? 'bg-danger/15' : 'bg-success/15')}>
+          <MonitorPlay className={cx('size-5', problems > 0 ? 'text-danger' : 'text-success')} aria-hidden />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-medium text-muted">{t('dashboard.plexTitle')}</p>
+          <p className="font-semibold">
+            {problems > 0 ? t('dashboard.plexProblems', { count: problems }) : t('dashboard.plexNone')}
+          </p>
+          <p className="text-xs text-muted">
+            {summary.enabled
+              ? t('dashboard.plexWaiting', { count: summary.waiting })
+              : t('dashboard.plexOff')}
+          </p>
+        </div>
+        <ArrowRight className="size-4 shrink-0 text-muted" aria-hidden />
+      </Card>
+    </Link>
+  )
+}
+
 /** The connected services at a glance; the details on the status page. */
 function Services() {
   const t = useT()
@@ -517,6 +553,7 @@ export function DashboardPage() {
       <div className="flex flex-col gap-4">
         <SetupChecklist radarr={data.radarr_configured} categories={data.categories} />
         <Waiting data={data} />
+        <PlexProblems />
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Kpi
             label={t('dashboard.thisWeek')}

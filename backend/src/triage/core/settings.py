@@ -89,26 +89,34 @@ class WikiSettings(BaseModel):
     enabled: bool = False
 
 
+def _http_url(value: str) -> str:
+    """A service address: empty, or http(s) — it is also shown as a link (Open in Plex)."""
+    value = value.strip().rstrip("/")
+    if value and not value.lower().startswith(("http://", "https://")):
+        raise ValueError("must start with http:// or https://")
+    return value
+
+
 class SonarrSettings(BaseModel):
-    url: str = ""
+    url: str = Field("", max_length=500)
     api_key: str = ""
 
     @field_validator("url")
     @classmethod
     def _strip(cls, value: str) -> str:
-        return value.strip().rstrip("/")
+        return _http_url(value)
 
 
 class PlexSettings(BaseModel):
-    url: str = ""
+    url: str = Field("", max_length=500)
     token: str = ""
     # the libraries the match check reads (ids of Plex sections); none chosen: every movie and show library
-    libraries: list[str] = Field(default_factory=list)
+    libraries: list[str] = Field(default_factory=list, max_length=100)
 
     @field_validator("url")
     @classmethod
     def _strip(cls, value: str) -> str:
-        return value.strip().rstrip("/")
+        return _http_url(value)
 
     @field_validator("libraries")
     @classmethod

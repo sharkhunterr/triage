@@ -203,3 +203,23 @@ async def test_new_endpoints_need_the_owner_and_the_csrf_header(owner: AsyncClie
     ):
         response = await owner.request(method, path, json={"manager": "radarr"})
         assert response.status_code == 401, path
+
+
+async def test_service_addresses_must_be_http(owner: AsyncClient):
+    """The Plex address becomes the "Open in Plex" link: never a javascript: or file: URL."""
+    for bad in ("javascript:alert(1)", "file:///etc/passwd", "plex.lan:32400"):
+        for section in ("plex", "sonarr"):
+            response = await owner.patch("/api/v1/settings", json={section: {"url": bad}})
+            assert response.status_code == 422, (section, bad)
+    ok = await owner.patch(
+        "/api/v1/settings", json={"plex": {"url": "https://plex.lan:32400/"}, "sonarr": {"url": ""}}
+    )
+    assert ok.json()["plex"]["url"] == "https://plex.lan:32400"
+
+
+async def test_the_preview_path_is_bounded(owner: AsyncClient, env: Env):
+    connect(env)
+    response = await owner.post(
+        "/api/v1/plex/path-preview", json={"manager": "radarr", "path": "/" + "a" * 2000}
+    )
+    assert response.status_code == 422

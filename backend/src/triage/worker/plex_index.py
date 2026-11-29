@@ -3,18 +3,36 @@ cached index for five minutes; a scan or a preview reads a fresh one."""
 
 from datetime import datetime, timedelta
 
-from triage.adapters.types import Plex, PlexLibrary
+from triage.adapters.types import Plex, PlexLibrary, ServiceError
 from triage.core import clock
 from triage.core.settings import AppSettings
 from triage.domain.match_check import LibraryIndex
 
 MAX_AGE = timedelta(minutes=5)
 
+SERVER_ID_AGE = timedelta(minutes=10)
+
 _cache: dict[tuple[str, tuple[str, ...], str], tuple[datetime, LibraryIndex]] = {}
+_server_ids: dict[str, tuple[datetime, str]] = {}
 
 
 def clear_cache() -> None:
     _cache.clear()
+    _server_ids.clear()
+
+
+async def server_id(plex: Plex, settings: AppSettings) -> str | None:
+    """The Plex server's id, for the "Open in Plex" links; none while Plex does not answer."""
+    now = clock.now()
+    cached = _server_ids.get(settings.plex.url)
+    if cached is not None and now - cached[0] < SERVER_ID_AGE:
+        return cached[1]
+    try:
+        machine = await plex.server_id()
+    except ServiceError:
+        return None
+    _server_ids[settings.plex.url] = (now, machine)
+    return machine
 
 
 async def watched_libraries(plex: Plex, settings: AppSettings, plex_type: str) -> list[PlexLibrary]:

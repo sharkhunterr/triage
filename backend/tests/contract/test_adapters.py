@@ -265,6 +265,7 @@ async def test_seerr_finds_the_request_of_a_movie_read_only():
     assert (request.id, request.status, request.requested_by) == (41, "approved", "Alice")
     assert await seerr.request_for(12345) is None
     assert request.requested_at == datetime(2026, 11, 8, 10, 0, tzinfo=UTC)
+    assert request.radarr_id == 12  # media.externalServiceId: the Radarr movie it was sent to
 
 
 async def test_seerr_reads_every_movie_request_in_one_pass():

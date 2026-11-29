@@ -370,6 +370,195 @@
         "title": "CategoryRef",
         "type": "object"
       },
+      "CheckDetail": {
+        "properties": {
+          "actions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Actions",
+            "type": "array"
+          },
+          "auto_fix_blocked": {
+            "title": "Auto Fix Blocked",
+            "type": "boolean"
+          },
+          "checked_at": {
+            "format": "date-time",
+            "title": "Checked At",
+            "type": "string"
+          },
+          "corrections": {
+            "items": {
+              "$ref": "#/components/schemas/CorrectionOut"
+            },
+            "title": "Corrections",
+            "type": "array"
+          },
+          "expected": {
+            "$ref": "#/components/schemas/ExpectedOut"
+          },
+          "facts": {
+            "additionalProperties": true,
+            "title": "Facts",
+            "type": "object"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "manager_folder": {
+            "title": "Manager Folder",
+            "type": "string"
+          },
+          "manager_id": {
+            "title": "Manager Id",
+            "type": "integer"
+          },
+          "mapping": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MappingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          },
+          "plex": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlexSideOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plex_count": {
+            "title": "Plex Count",
+            "type": "integer"
+          },
+          "plex_folder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plex Folder"
+          },
+          "plex_items": {
+            "items": {
+              "$ref": "#/components/schemas/PlexItemOut"
+            },
+            "title": "Plex Items",
+            "type": "array"
+          },
+          "plex_web_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plex Web Url"
+          },
+          "problem": {
+            "title": "Problem",
+            "type": "boolean"
+          },
+          "request": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequestOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "request_mismatch": {
+            "title": "Request Mismatch",
+            "type": "boolean"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "superseded_by": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Superseded By"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "trigger": {
+            "title": "Trigger",
+            "type": "string"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "manager_id",
+          "title",
+          "year",
+          "outcome",
+          "request_mismatch",
+          "problem",
+          "state",
+          "trigger",
+          "checked_at",
+          "expected",
+          "plex",
+          "plex_count",
+          "plex_web_url",
+          "manager_folder",
+          "plex_folder",
+          "mapping",
+          "request",
+          "plex_items",
+          "facts",
+          "corrections",
+          "actions",
+          "auto_fix_blocked",
+          "superseded_by"
+        ],
+        "title": "CheckDetail",
+        "type": "object"
+      },
       "CheckOut": {
         "properties": {
           "detail": {
@@ -415,6 +604,148 @@
           "latency_ms"
         ],
         "title": "CheckOut",
+        "type": "object"
+      },
+      "CheckSummary": {
+        "properties": {
+          "checked_at": {
+            "format": "date-time",
+            "title": "Checked At",
+            "type": "string"
+          },
+          "expected": {
+            "$ref": "#/components/schemas/ExpectedOut"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "manager_id": {
+            "title": "Manager Id",
+            "type": "integer"
+          },
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          },
+          "plex": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlexSideOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plex_count": {
+            "title": "Plex Count",
+            "type": "integer"
+          },
+          "plex_web_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plex Web Url"
+          },
+          "problem": {
+            "title": "Problem",
+            "type": "boolean"
+          },
+          "request_mismatch": {
+            "title": "Request Mismatch",
+            "type": "boolean"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "trigger": {
+            "title": "Trigger",
+            "type": "string"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "manager_id",
+          "title",
+          "year",
+          "outcome",
+          "request_mismatch",
+          "problem",
+          "state",
+          "trigger",
+          "checked_at",
+          "expected",
+          "plex",
+          "plex_count",
+          "plex_web_url"
+        ],
+        "title": "CheckSummary",
+        "type": "object"
+      },
+      "ChecksPage": {
+        "properties": {
+          "counts_by_outcome": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts By Outcome",
+            "type": "object"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CheckSummary"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "size",
+          "counts_by_outcome"
+        ],
+        "title": "ChecksPage",
         "type": "object"
       },
       "ChoiceBody": {
@@ -468,6 +799,101 @@
           "added"
         ],
         "title": "Completed",
+        "type": "object"
+      },
+      "CorrectionOut": {
+        "properties": {
+          "actor": {
+            "title": "Actor",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "new_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Title"
+          },
+          "new_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Year"
+          },
+          "previous_title": {
+            "title": "Previous Title",
+            "type": "string"
+          },
+          "previous_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Year"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "undone_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undone At"
+          }
+        },
+        "required": [
+          "id",
+          "actor",
+          "state",
+          "previous_title",
+          "previous_year",
+          "new_title",
+          "new_year",
+          "error",
+          "created_at",
+          "undone_at"
+        ],
+        "title": "CorrectionOut",
         "type": "object"
       },
       "Counts": {
@@ -1234,6 +1660,35 @@
         "title": "EntryOut",
         "type": "object"
       },
+      "ExpectedOut": {
+        "properties": {
+          "ids": {
+            "$ref": "#/components/schemas/IdsOut"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "title",
+          "year",
+          "ids"
+        ],
+        "title": "ExpectedOut",
+        "type": "object"
+      },
       "FailedItem": {
         "properties": {
           "attempts": {
@@ -1292,6 +1747,65 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "IdsOut": {
+        "properties": {
+          "imdb": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imdb"
+          },
+          "tmdb": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tmdb"
+          },
+          "tvdb": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tvdb"
+          }
+        },
+        "title": "IdsOut",
+        "type": "object"
+      },
+      "ImportWebhookOut": {
+        "properties": {
+          "result": {
+            "enum": [
+              "queued",
+              "duplicate",
+              "test",
+              "ignored",
+              "disabled"
+            ],
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "ImportWebhookOut",
         "type": "object"
       },
       "LibraryOut": {
@@ -1576,6 +2090,75 @@
         "title": "PathMapping",
         "type": "object"
       },
+      "PlexItemOut": {
+        "properties": {
+          "folders": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Folders",
+            "type": "array"
+          },
+          "guid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guid"
+          },
+          "ids": {
+            "$ref": "#/components/schemas/IdsOut"
+          },
+          "library_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Library Id"
+          },
+          "rating_key": {
+            "title": "Rating Key",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "rating_key",
+          "ids",
+          "folders"
+        ],
+        "title": "PlexItemOut",
+        "type": "object"
+      },
       "PlexLibraryCheck": {
         "properties": {
           "agent": {
@@ -1635,6 +2218,109 @@
           "watched"
         ],
         "title": "PlexLibraryOut",
+        "type": "object"
+      },
+      "PlexSideOut": {
+        "properties": {
+          "guid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guid"
+          },
+          "library_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Library Id"
+          },
+          "rating_key": {
+            "title": "Rating Key",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "rating_key"
+        ],
+        "title": "PlexSideOut",
+        "type": "object"
+      },
+      "PlexSummary": {
+        "properties": {
+          "correction_mode": {
+            "title": "Correction Mode",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "last_check_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Check At"
+          },
+          "open_problems": {
+            "title": "Open Problems",
+            "type": "integer"
+          },
+          "plex_configured": {
+            "title": "Plex Configured",
+            "type": "boolean"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "plex_configured",
+          "correction_mode",
+          "open_problems",
+          "waiting",
+          "last_check_at"
+        ],
+        "title": "PlexSummary",
         "type": "object"
       },
       "PresetCategoryOut": {
@@ -1719,6 +2405,7 @@
           "path": {
             "anyOf": [
               {
+                "maxLength": 1000,
                 "type": "string"
               },
               {
@@ -1733,6 +2420,7 @@
                 "items": {
                   "$ref": "#/components/schemas/PathMapping"
                 },
+                "maxItems": 50,
                 "type": "array"
               },
               {
@@ -1849,6 +2537,19 @@
         "title": "PreviewOut",
         "type": "object"
       },
+      "Queued": {
+        "properties": {
+          "queued": {
+            "title": "Queued",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "queued"
+        ],
+        "title": "Queued",
+        "type": "object"
+      },
       "QueuedOut": {
         "properties": {
           "count": {
@@ -1959,6 +2660,41 @@
           "ids"
         ],
         "title": "ReorderBody",
+        "type": "object"
+      },
+      "RequestOut": {
+        "properties": {
+          "requested_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested By"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "tmdb_id": {
+            "title": "Tmdb Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tmdb_id"
+        ],
+        "title": "RequestOut",
         "type": "object"
       },
       "RevertBody": {
@@ -3883,6 +4619,259 @@
         ]
       }
     },
+    "/api/v1/plex/checks": {
+      "get": {
+        "description": "The current check of each movie and series, problems first, a page at a time.",
+        "operationId": "list_checks_api_v1_plex_checks_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "outcome",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "correct",
+                      "wrong_match",
+                      "unmatched",
+                      "not_in_plex",
+                      "folder_not_found",
+                      "merged",
+                      "split",
+                      "cannot_verify",
+                      "waiting",
+                      "request_mismatch"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Outcome"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "movie",
+                    "series"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "default": "open",
+              "enum": [
+                "open",
+                "fixed",
+                "closed",
+                "ignored"
+              ],
+              "title": "State",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 24,
+              "maximum": 96,
+              "minimum": 12,
+              "title": "Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChecksPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Checks",
+        "tags": [
+          "plex"
+        ]
+      }
+    },
+    "/api/v1/plex/checks/{check_id}": {
+      "get": {
+        "description": "A check with its whole chain: request, Radarr/Sonarr item, Plex item(s), and the facts.",
+        "operationId": "get_check_api_v1_plex_checks__check_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "check_id",
+            "required": true,
+            "schema": {
+              "title": "Check Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Check",
+        "tags": [
+          "plex"
+        ]
+      }
+    },
+    "/api/v1/plex/checks/{check_id}/ignore": {
+      "post": {
+        "description": "The owner dismisses an open problem: it leaves the list, its facts are kept.",
+        "operationId": "ignore_api_v1_plex_checks__check_id__ignore_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "check_id",
+            "required": true,
+            "schema": {
+              "title": "Check Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ignore",
+        "tags": [
+          "plex"
+        ]
+      }
+    },
+    "/api/v1/plex/checks/{check_id}/recheck": {
+      "post": {
+        "description": "Check this movie or series again now (FR-012), reading Plex afresh.",
+        "operationId": "recheck_api_v1_plex_checks__check_id__recheck_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "check_id",
+            "required": true,
+            "schema": {
+              "title": "Check Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Queued"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Recheck",
+        "tags": [
+          "plex"
+        ]
+      }
+    },
     "/api/v1/plex/libraries": {
       "get": {
         "operationId": "plex_libraries_api_v1_plex_libraries_get",
@@ -3945,6 +4934,28 @@
           }
         },
         "summary": "Path Preview",
+        "tags": [
+          "plex"
+        ]
+      }
+    },
+    "/api/v1/plex/summary": {
+      "get": {
+        "description": "The dashboard's count of open Plex problems (FR-015) and the status page's last check.",
+        "operationId": "summary_api_v1_plex_summary_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlexSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Summary",
         "tags": [
           "plex"
         ]
@@ -4803,6 +5814,62 @@
         ]
       }
     },
+    "/api/v1/webhooks/radarr": {
+      "post": {
+        "description": "Radarr \u2192 Settings \u2192 Connect \u2192 Webhook, events On Import and On Upgrade.",
+        "operationId": "radarr_webhook_api_v1_webhooks_radarr_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "secret",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 256,
+              "title": "Secret",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Payload",
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportWebhookOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Radarr Webhook",
+        "tags": [
+          "webhooks"
+        ]
+      }
+    },
     "/api/v1/webhooks/seerr": {
       "post": {
         "operationId": "seerr_webhook_api_v1_webhooks_seerr_post",
@@ -4850,6 +5917,62 @@
           }
         },
         "summary": "Seerr Webhook",
+        "tags": [
+          "webhooks"
+        ]
+      }
+    },
+    "/api/v1/webhooks/sonarr": {
+      "post": {
+        "description": "Sonarr \u2192 Settings \u2192 Connect \u2192 Webhook, events On Import and On Upgrade: one check per series.",
+        "operationId": "sonarr_webhook_api_v1_webhooks_sonarr_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "secret",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 256,
+              "title": "Secret",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Payload",
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportWebhookOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sonarr Webhook",
         "tags": [
           "webhooks"
         ]

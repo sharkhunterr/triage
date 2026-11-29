@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   ListTree,
   LogOut,
+  MonitorPlay,
   Moon,
   Settings,
   Shapes,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react'
 import { NavLink, Outlet } from 'react-router'
 import { api, type Schemas } from '../api/client'
+import { usePlexSummary } from '../api/plex'
 import { cx } from '../design-system'
 import { ActivityIndicator } from '../features/activity/ActivityIndicator'
 import { type Locale, useLocale, useT } from '../i18n'
@@ -27,6 +29,7 @@ const NAV = [
   { to: '/activity', key: 'nav.activity', icon: ListTree, mobile: true },
   { to: '/history', key: 'nav.history', icon: History, mobile: true },
   { to: '/scans', key: 'nav.scans', icon: FolderSearch, mobile: true, badge: 'check' },
+  { to: '/plex', key: 'nav.plex', icon: MonitorPlay, mobile: true, badge: 'plex' },
   { to: '/categories', key: 'nav.categories', icon: Shapes, mobile: true },
   { to: '/status', key: 'nav.status', icon: Activity, mobile: false },
   { to: '/settings', key: 'nav.settings', icon: Settings, mobile: true },
@@ -41,8 +44,18 @@ function useWaitingCounts() {
   }).data
 }
 
-/** How many movies wait behind a tab: the review queue, or the checks' gaps and doubts. */
-function Badge({ kind, count, compact }: { kind: 'review' | 'check'; count: number; compact: boolean }) {
+const BADGE_LABEL = { review: 'nav.reviewCount', check: 'nav.checkCount', plex: 'nav.plexCount' } as const
+
+/** How many wait behind a tab: the review queue, the checks' gaps and doubts, the Plex problems. */
+function Badge({
+  kind,
+  count,
+  compact,
+}: {
+  kind: keyof typeof BADGE_LABEL
+  count: number
+  compact: boolean
+}) {
   const t = useT()
   if (!count) return null
   return (
@@ -53,9 +66,7 @@ function Badge({ kind, count, compact }: { kind: 'review' | 'check'; count: numb
       )}
     >
       <span aria-hidden>{count}</span>
-      <span className="sr-only">
-        {t(kind === 'review' ? 'nav.reviewCount' : 'nav.checkCount', { count })}
-      </span>
+      <span className="sr-only">{t(BADGE_LABEL[kind], { count })}</span>
     </span>
   )
 }
@@ -63,6 +74,8 @@ function Badge({ kind, count, compact }: { kind: 'review' | 'check'; count: numb
 export function Layout() {
   const t = useT()
   const waiting = useWaitingCounts()
+  const plex = usePlexSummary().data
+  const counts = { review: waiting?.review ?? 0, check: waiting?.check ?? 0, plex: plex?.open_problems ?? 0 }
   const { locale, setLocale } = useLocale()
   const { theme, setTheme } = useTheme()
   const queryClient = useQueryClient()
@@ -91,9 +104,7 @@ export function Layout() {
       <span className={compact ? 'max-w-full truncate' : undefined}>
         {t(compact && 'short' in item ? item.short : item.key)}
       </span>
-      {'badge' in item ? (
-        <Badge kind={item.badge} count={waiting?.[item.badge] ?? 0} compact={compact} />
-      ) : null}
+      {'badge' in item ? <Badge kind={item.badge} count={counts[item.badge]} compact={compact} /> : null}
     </NavLink>
   )
 

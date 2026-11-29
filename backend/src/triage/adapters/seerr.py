@@ -30,6 +30,7 @@ def parse_request(data: dict[str, Any]) -> SeerrRequest | None:
         status=STATUSES.get(status, str(status)) if isinstance(status, int) else str(status),
         requested_by=user.get("displayName") or user.get("username") or user.get("email"),
         requested_at=parse_time(data.get("createdAt")),
+        radarr_id=service_id if isinstance(service_id := media.get("externalServiceId"), int) else None,
     )
 
 

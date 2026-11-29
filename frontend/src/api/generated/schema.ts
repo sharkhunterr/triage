@@ -470,6 +470,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plex/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Checks
+         * @description The current check of each movie and series, problems first, a page at a time.
+         */
+        get: operations["list_checks_api_v1_plex_checks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plex/checks/{check_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Check
+         * @description A check with its whole chain: request, Radarr/Sonarr item, Plex item(s), and the facts.
+         */
+        get: operations["get_check_api_v1_plex_checks__check_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plex/checks/{check_id}/ignore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ignore
+         * @description The owner dismisses an open problem: it leaves the list, its facts are kept.
+         */
+        post: operations["ignore_api_v1_plex_checks__check_id__ignore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plex/checks/{check_id}/recheck": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Recheck
+         * @description Check this movie or series again now (FR-012), reading Plex afresh.
+         */
+        post: operations["recheck_api_v1_plex_checks__check_id__recheck_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plex/libraries": {
         parameters: {
             query?: never;
@@ -501,6 +581,26 @@ export interface paths {
          * @description A Radarr/Sonarr folder translated to Plex and back, and the Plex item found there, if any.
          */
         post: operations["path_preview_api_v1_plex_path_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plex/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Summary
+         * @description The dashboard's count of open Plex problems (FR-015) and the status page's last check.
+         */
+        get: operations["summary_api_v1_plex_summary_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -890,6 +990,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/webhooks/radarr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Radarr Webhook
+         * @description Radarr → Settings → Connect → Webhook, events On Import and On Upgrade.
+         */
+        post: operations["radarr_webhook_api_v1_webhooks_radarr_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/webhooks/seerr": {
         parameters: {
             query?: never;
@@ -901,6 +1021,26 @@ export interface paths {
         put?: never;
         /** Seerr Webhook */
         post: operations["seerr_webhook_api_v1_webhooks_seerr_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/webhooks/sonarr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sonarr Webhook
+         * @description Sonarr → Settings → Connect → Webhook, events On Import and On Upgrade: one check per series.
+         */
+        post: operations["sonarr_webhook_api_v1_webhooks_sonarr_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1041,6 +1181,60 @@ export interface components {
             /** Root Folder Path */
             root_folder_path: string | null;
         };
+        /** CheckDetail */
+        CheckDetail: {
+            /** Actions */
+            actions: string[];
+            /** Auto Fix Blocked */
+            auto_fix_blocked: boolean;
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            /** Corrections */
+            corrections: components["schemas"]["CorrectionOut"][];
+            expected: components["schemas"]["ExpectedOut"];
+            /** Facts */
+            facts: {
+                [key: string]: unknown;
+            };
+            /** Id */
+            id: number;
+            /** Kind */
+            kind: string;
+            /** Manager Folder */
+            manager_folder: string;
+            /** Manager Id */
+            manager_id: number;
+            mapping: components["schemas"]["MappingOut"] | null;
+            /** Outcome */
+            outcome: string;
+            plex: components["schemas"]["PlexSideOut"] | null;
+            /** Plex Count */
+            plex_count: number;
+            /** Plex Folder */
+            plex_folder: string | null;
+            /** Plex Items */
+            plex_items: components["schemas"]["PlexItemOut"][];
+            /** Plex Web Url */
+            plex_web_url: string | null;
+            /** Problem */
+            problem: boolean;
+            request: components["schemas"]["RequestOut"] | null;
+            /** Request Mismatch */
+            request_mismatch: boolean;
+            /** State */
+            state: string;
+            /** Superseded By */
+            superseded_by: number | null;
+            /** Title */
+            title: string;
+            /** Trigger */
+            trigger: string;
+            /** Year */
+            year: number | null;
+        };
         /** CheckOut */
         CheckOut: {
             /** Detail */
@@ -1065,6 +1259,55 @@ export interface components {
              */
             root_folders: string[];
         };
+        /** CheckSummary */
+        CheckSummary: {
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            expected: components["schemas"]["ExpectedOut"];
+            /** Id */
+            id: number;
+            /** Kind */
+            kind: string;
+            /** Manager Id */
+            manager_id: number;
+            /** Outcome */
+            outcome: string;
+            plex: components["schemas"]["PlexSideOut"] | null;
+            /** Plex Count */
+            plex_count: number;
+            /** Plex Web Url */
+            plex_web_url: string | null;
+            /** Problem */
+            problem: boolean;
+            /** Request Mismatch */
+            request_mismatch: boolean;
+            /** State */
+            state: string;
+            /** Title */
+            title: string;
+            /** Trigger */
+            trigger: string;
+            /** Year */
+            year: number | null;
+        };
+        /** ChecksPage */
+        ChecksPage: {
+            /** Counts By Outcome */
+            counts_by_outcome: {
+                [key: string]: number;
+            };
+            /** Items */
+            items: components["schemas"]["CheckSummary"][];
+            /** Page */
+            page: number;
+            /** Size */
+            size: number;
+            /** Total */
+            total: number;
+        };
         /** ChoiceBody */
         ChoiceBody: {
             /** Category Id */
@@ -1078,6 +1321,32 @@ export interface components {
         Completed: {
             /** Added */
             added: number;
+        };
+        /** CorrectionOut */
+        CorrectionOut: {
+            /** Actor */
+            actor: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Error */
+            error: string | null;
+            /** Id */
+            id: number;
+            /** New Title */
+            new_title: string | null;
+            /** New Year */
+            new_year: number | null;
+            /** Previous Title */
+            previous_title: string;
+            /** Previous Year */
+            previous_year: number | null;
+            /** State */
+            state: string;
+            /** Undone At */
+            undone_at: string | null;
         };
         /** Counts */
         Counts: {
@@ -1312,6 +1581,14 @@ export interface components {
             /** Title */
             title: string | null;
         };
+        /** ExpectedOut */
+        ExpectedOut: {
+            ids: components["schemas"]["IdsOut"];
+            /** Title */
+            title: string;
+            /** Year */
+            year: number | null;
+        };
         /** FailedItem */
         FailedItem: {
             /** Attempts */
@@ -1336,6 +1613,23 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** IdsOut */
+        IdsOut: {
+            /** Imdb */
+            imdb?: string | null;
+            /** Tmdb */
+            tmdb?: number | null;
+            /** Tvdb */
+            tvdb?: number | null;
+        };
+        /** ImportWebhookOut */
+        ImportWebhookOut: {
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "queued" | "duplicate" | "test" | "ignored" | "disabled";
         };
         /** LibraryOut */
         LibraryOut: {
@@ -1431,6 +1725,22 @@ export interface components {
             /** Plex Prefix */
             plex_prefix: string;
         };
+        /** PlexItemOut */
+        PlexItemOut: {
+            /** Folders */
+            folders: string[];
+            /** Guid */
+            guid?: string | null;
+            ids: components["schemas"]["IdsOut"];
+            /** Library Id */
+            library_id?: string | null;
+            /** Rating Key */
+            rating_key: string;
+            /** Title */
+            title?: string | null;
+            /** Year */
+            year?: number | null;
+        };
         /** PlexLibraryCheck */
         PlexLibraryCheck: {
             /** Agent */
@@ -1454,6 +1764,34 @@ export interface components {
             type: string;
             /** Watched */
             watched: boolean;
+        };
+        /** PlexSideOut */
+        PlexSideOut: {
+            /** Guid */
+            guid?: string | null;
+            /** Library Id */
+            library_id?: string | null;
+            /** Rating Key */
+            rating_key: string;
+            /** Title */
+            title?: string | null;
+            /** Year */
+            year?: number | null;
+        };
+        /** PlexSummary */
+        PlexSummary: {
+            /** Correction Mode */
+            correction_mode: string;
+            /** Enabled */
+            enabled: boolean;
+            /** Last Check At */
+            last_check_at: string | null;
+            /** Open Problems */
+            open_problems: number;
+            /** Plex Configured */
+            plex_configured: boolean;
+            /** Waiting */
+            waiting: number;
         };
         /** PresetCategoryOut */
         PresetCategoryOut: {
@@ -1521,6 +1859,11 @@ export interface components {
             /** Plex Path */
             plex_path: string | null;
         };
+        /** Queued */
+        Queued: {
+            /** Queued */
+            queued: boolean;
+        };
         /** QueuedOut */
         QueuedOut: {
             /** Count */
@@ -1563,6 +1906,15 @@ export interface components {
         ReorderBody: {
             /** Ids */
             ids: number[];
+        };
+        /** RequestOut */
+        RequestOut: {
+            /** Requested By */
+            requested_by?: string | null;
+            /** Title */
+            title?: string | null;
+            /** Tmdb Id */
+            tmdb_id: number;
         };
         /** RevertBody */
         RevertBody: {
@@ -2680,6 +3032,134 @@ export interface operations {
             };
         };
     };
+    list_checks_api_v1_plex_checks_get: {
+        parameters: {
+            query?: {
+                outcome?: ("correct" | "wrong_match" | "unmatched" | "not_in_plex" | "folder_not_found" | "merged" | "split" | "cannot_verify" | "waiting" | "request_mismatch")[] | null;
+                kind?: ("movie" | "series") | null;
+                state?: "open" | "fixed" | "closed" | "ignored";
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChecksPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_check_api_v1_plex_checks__check_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                check_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ignore_api_v1_plex_checks__check_id__ignore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                check_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recheck_api_v1_plex_checks__check_id__recheck_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                check_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Queued"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     plex_libraries_api_v1_plex_libraries_get: {
         parameters: {
             query?: never;
@@ -2729,6 +3209,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    summary_api_v1_plex_summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlexSummary"];
                 };
             };
         };
@@ -3363,6 +3863,43 @@ export interface operations {
             };
         };
     };
+    radarr_webhook_api_v1_webhooks_radarr_post: {
+        parameters: {
+            query?: {
+                secret?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportWebhookOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     seerr_webhook_api_v1_webhooks_seerr_post: {
         parameters: {
             query?: never;
@@ -3387,6 +3924,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sonarr_webhook_api_v1_webhooks_sonarr_post: {
+        parameters: {
+            query?: {
+                secret?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportWebhookOut"];
                 };
             };
             /** @description Validation Error */

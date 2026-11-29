@@ -156,6 +156,7 @@ class SeerrRequest:
     status: str
     requested_by: str | None = None
     requested_at: datetime | None = None
+    radarr_id: int | None = None  # the Radarr movie the portal sent it to (``media.externalServiceId``)
 
 
 @dataclass(frozen=True)

@@ -98,9 +98,10 @@ def create_app(
         configure_logging(config.log_level)
         state = await startup(app, config, adapter_factory, start_worker=start_worker)
         if config.demo:
-            from triage.demo import seed_settings
+            from triage.demo import seed_match_checks, seed_settings
 
             await seed_settings(state.session_factory)
+            await seed_match_checks(state.session_factory)
         try:
             yield
         finally:

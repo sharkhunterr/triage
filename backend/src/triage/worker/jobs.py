@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from triage.adapters.factory import AdapterFactory
 from triage.worker.classify import classify_job
 from triage.worker.email import notify_held, send_email_job
+from triage.worker.match import match_check_job
 from triage.worker.move import move_given_up, move_job
 from triage.worker.poller import poll
 from triage.worker.requests import seerr_requests_job
@@ -26,6 +27,7 @@ def build_worker(
         "verify_request": verify_request_job,
         "refresh_titles": refresh_titles_job,
         "seerr_requests": seerr_requests_job,
+        "match_check": match_check_job,  # the Plex match check (feature 002)
     }
     return Worker(
         session_factory,
