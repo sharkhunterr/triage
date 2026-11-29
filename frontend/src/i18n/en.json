@@ -769,5 +769,18 @@
   "nav.activityNow": "Now",
   "nav.space.plexShort": "Matching",
   "settings.display": "Display and account",
-  "settings.displayHint": "Language and theme of this browser, and signing out."
+  "settings.displayHint": "Language and theme of this browser, and signing out.",
+  "activity.queue.match_check": "Plex match checks",
+  "activity.step.manager": "Radarr / Sonarr",
+  "activity.step.plex": "Plex",
+  "activity.outcome.correct": "correct match",
+  "activity.outcome.wrong_match": "wrong match in Plex",
+  "activity.outcome.unmatched": "unmatched in Plex",
+  "activity.outcome.not_in_plex": "not in Plex yet",
+  "activity.outcome.folder_not_found": "folder not found in Plex",
+  "activity.outcome.merged": "merged in Plex",
+  "activity.outcome.split": "split in Plex",
+  "activity.outcome.cannot_verify": "cannot verify",
+  "activity.outcome.waiting": "waiting for Plex",
+  "activity.step.requests": "Seerr requests"
 }

@@ -769,5 +769,18 @@
   "nav.activityNow": "En cours",
   "nav.space.plexShort": "Corresp.",
   "settings.display": "Affichage et compte",
-  "settings.displayHint": "Langue et thème de ce navigateur, et déconnexion."
+  "settings.displayHint": "Langue et thème de ce navigateur, et déconnexion.",
+  "activity.queue.match_check": "Vérifications des associations Plex",
+  "activity.step.manager": "Radarr / Sonarr",
+  "activity.step.plex": "Plex",
+  "activity.outcome.correct": "association correcte",
+  "activity.outcome.wrong_match": "mauvaise association dans Plex",
+  "activity.outcome.unmatched": "non associé dans Plex",
+  "activity.outcome.not_in_plex": "pas encore dans Plex",
+  "activity.outcome.folder_not_found": "dossier introuvable dans Plex",
+  "activity.outcome.merged": "fusionné dans Plex",
+  "activity.outcome.split": "scindé dans Plex",
+  "activity.outcome.cannot_verify": "vérification impossible",
+  "activity.outcome.waiting": "en attente de Plex",
+  "activity.step.requests": "Demandes Seerr"
 }

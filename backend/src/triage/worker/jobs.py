@@ -14,25 +14,27 @@ from triage.worker.scan import scan_movie_job, scan_start_job
 from triage.worker.titles import refresh_titles_job
 from triage.worker.verify_request import verify_request_job
 
+# Every kind of work item and its handler (the activity page names each one: work.<kind>).
+HANDLERS: dict[str, Handler] = {
+    "classify": classify_job,
+    "move": move_job,
+    "send_email": send_email_job,
+    "scan_start": scan_start_job,
+    "scan_movie": scan_movie_job,
+    "verify_request": verify_request_job,
+    "refresh_titles": refresh_titles_job,
+    "seerr_requests": seerr_requests_job,
+    "match_check": match_check_job,  # the Plex match check (feature 002)
+}
+
 
 def build_worker(
     session_factory: async_sessionmaker[AsyncSession], adapter_factory: AdapterFactory
 ) -> Worker:
-    handlers: dict[str, Handler] = {
-        "classify": classify_job,
-        "move": move_job,
-        "send_email": send_email_job,
-        "scan_start": scan_start_job,
-        "scan_movie": scan_movie_job,
-        "verify_request": verify_request_job,
-        "refresh_titles": refresh_titles_job,
-        "seerr_requests": seerr_requests_job,
-        "match_check": match_check_job,  # the Plex match check (feature 002)
-    }
     return Worker(
         session_factory,
         adapter_factory,
-        handlers,
+        dict(HANDLERS),
         poll=poll,
         after_drain=notify_held,
         give_up={"move": move_given_up},
