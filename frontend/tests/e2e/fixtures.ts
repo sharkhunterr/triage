@@ -37,13 +37,43 @@ export async function expectAccessible(page: Page) {
   expect(serious.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
 }
 
+/** The space a page belongs to on a phone (its bottom-bar tab), and the "More" page. */
+const SPACE: Record<string, { tab: string; pages?: string }> = {
+  Review: { tab: 'Sorting', pages: 'Movie sorting: pages' },
+  Check: { tab: 'Sorting', pages: 'Movie sorting: pages' },
+  History: { tab: 'Sorting', pages: 'Movie sorting: pages' },
+  Categories: { tab: 'Sorting', pages: 'Movie sorting: pages' },
+  Plex: { tab: 'Plex' },
+  Naming: { tab: 'Plex', pages: 'Plex: pages' },
+  Settings: { tab: 'More' },
+  Status: { tab: 'More' },
+}
+/** The sidebar's name of a page, where it differs. */
+const SIDEBAR: Record<string, string> = { Plex: 'Matches' }
+
 export async function go(page: Page, label: string) {
-  // The sidebar on desktop, the bottom tab bar on mobile; Status is reached from links there.
-  await page
-    .getByRole('navigation', { name: 'Main navigation' })
-    .getByRole('link', { name: label })
-    .first()
-    .click()
+  // The grouped sidebar on desktop; on a phone, the bottom bar's space, then the page's tab
+  // (or the "More" page).
+  const main = page.getByRole('navigation', { name: 'Main navigation' })
+  if (await page.locator('aside').isVisible()) {
+    await main
+      .getByRole('link', { name: SIDEBAR[label] ?? label })
+      .first()
+      .click()
+    return
+  }
+  const space = SPACE[label]
+  await main.getByRole('link', { name: space?.tab ?? label }).click()
+  if (space?.tab === 'More') {
+    await page.getByRole('main').getByRole('link', { name: label }).click()
+  } else if (space?.pages) {
+    await page.getByRole('navigation', { name: space.pages }).getByRole('link', { name: label }).click()
+  }
+}
+
+/** One tab of the settings. */
+export async function settingsTab(page: Page, label: string) {
+  await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('link', { name: label }).click()
 }
 
 export const test = base

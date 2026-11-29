@@ -7,6 +7,7 @@ import { CategoriesPage } from './features/categories/CategoriesPage'
 import { DashboardPage } from './features/dashboard/DashboardPage'
 import { DecisionPage } from './features/decisions/DecisionPage'
 import { HistoryPage } from './features/decisions/HistoryPage'
+import { NamingPage } from './features/plex/NamingPage'
 import { PlexPage } from './features/plex/PlexPage'
 import { ReviewPage } from './features/review/ReviewPage'
 import { ScansPage } from './features/scans/ScansPage'
@@ -16,6 +17,7 @@ import { StatusPage } from './features/status/StatusPage'
 import { I18nProvider } from './i18n'
 import { AuthGate } from './shell/AuthGate'
 import { Layout } from './shell/Layout'
+import { MorePage } from './shell/MorePage'
 import { ThemeProvider } from './shell/theme'
 import { WizardGate } from './shell/WizardGate'
 
@@ -47,8 +49,11 @@ export function App() {
                       <Route path="decisions/:id" element={<DecisionPage />} />
                       <Route path="scans" element={<ScansPage />} />
                       <Route path="plex" element={<PlexPage />} />
+                      <Route path="plex/naming" element={<NamingPage />} />
                       <Route path="categories" element={<CategoriesPage />} />
                       <Route path="settings" element={<SettingsPage />} />
+                      <Route path="settings/:tab" element={<SettingsPage />} />
+                      <Route path="more" element={<MorePage />} />
                       <Route path="status" element={<StatusPage />} />
                       <Route path="activity" element={<ActivityPage />} />
                       <Route path="*" element={<Navigate to="/" replace />} />

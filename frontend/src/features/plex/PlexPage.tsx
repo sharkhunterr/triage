@@ -117,7 +117,7 @@ export function PlexPage() {
           description={t('plex.connectText')}
           action={
             <Link
-              to="/settings#plex-match-check"
+              to="/settings/connections"
               className="mt-2 inline-flex h-10 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-accent-contrast"
             >
               <SettingsIcon className="size-4" aria-hidden /> {t('plex.connectAction')}
@@ -151,7 +151,7 @@ export function PlexPage() {
             <p className="font-medium">{t('plex.offTitle')}</p>
             <p className="text-muted">
               {t('plex.offText')}{' '}
-              <Link to="/settings#plex-match-check" className="text-accent underline">
+              <Link to="/settings/plex" className="text-accent underline">
                 {t('plex.connectAction')}
               </Link>
             </p>

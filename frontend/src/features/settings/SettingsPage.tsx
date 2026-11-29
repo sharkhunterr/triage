@@ -1,6 +1,6 @@
 import { Copy, KeyRound, Wand2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
+import { type ReactNode, useEffect, useState } from 'react'
+import { Link, Navigate, useLocation, useParams } from 'react-router'
 import { useRootFolders } from '../../api/categories'
 import {
   type SettingsPatch,
@@ -23,18 +23,26 @@ import {
   useToast,
 } from '../../design-system'
 import { useT } from '../../i18n'
+import { TabLinks } from '../../shell/TabLinks'
 import { RefreshFolders } from '../categories/RefreshFolders'
 import { ModeSwitch } from './ModeSwitch'
 import { MatchCheckSection, PathMappingsSection, PlexSection, SonarrSection } from './PlexSettings'
 import { ModelPicker, SecretInput, Section, TmdbLanguage, useModelChoices, useSection } from './parts'
 
+const TABS = ['general', 'connections', 'sorting', 'plex', 'notifications'] as const
+type Tab = (typeof TABS)[number]
+const isTab = (value: string | undefined): value is Tab => TABS.includes(value as Tab)
+
 export function SettingsPage() {
   const t = useT()
+  const params = useParams()
+  const { hash } = useLocation()
   const toast = useToast()
   const settings = useSettings()
   const save = useSaveSettings()
   const view = settings.data
-  const radarr = useSection(view, 'radarr', ['url', 'api_key', 'intake_root_folders'])
+  const radarr = useSection(view, 'radarr', ['url', 'api_key'])
+  const intake = useSection(view, 'radarr', ['intake_root_folders'])
   const tmdb = useSection(view, 'tmdb', ['api_key', 'language'])
   const ollama = useSection(view, 'ollama', ['url', 'model', 'timeout_s', 'ask', 'thinking', 'instructions'])
   const seerr = useSection(view, 'seerr', ['url', 'api_key'])
@@ -77,6 +85,11 @@ export function SettingsPage() {
     return patch
   }
 
+  // the Plex links of before the tabs (#plex-match-check), and unknown tabs
+  if (hash === '#plex-match-check') return <Navigate to="/settings/plex" replace />
+  if (params.tab !== undefined && !isTab(params.tab)) return <Navigate to="/settings" replace />
+  const tab: Tab = isTab(params.tab) ? params.tab : 'general'
+
   if (settings.isPending) return <Spinner label={t('common.loading')} />
   if (settings.isError || !view)
     return (
@@ -87,19 +100,35 @@ export function SettingsPage() {
       />
     )
 
-  const intake = (radarr.values.intake_root_folders as string[] | undefined) ?? []
+  const intakeFolders = (intake.values.intake_root_folders as string[] | undefined) ?? []
   const toggleIntake = (path: string) =>
-    radarr.set(
+    intake.set(
       'intake_root_folders',
-      intake.includes(path) ? intake.filter((p) => p !== path) : [...intake, path],
+      intakeFolders.includes(path) ? intakeFolders.filter((p) => p !== path) : [...intakeFolders, path],
     )
 
-  return (
-    <>
-      <PageHeader title={t('settings.title')} description={t('settings.subtitle')} />
+  const panels: Record<Tab, ReactNode> = {
+    general: (
       <div className="flex flex-col gap-4">
         <ModeSwitch mode={view.sorting.mode} />
-
+        <Section
+          title={t('settings.general')}
+          description={t('settings.generalHint')}
+          saving={save.isPending}
+          onSave={() => persist({ base_url: baseUrl })}
+        >
+          <Field label={t('settings.baseUrl')} hint={t('settings.baseUrlHint')}>
+            {(id, desc) => (
+              <Input
+                id={id}
+                type="url"
+                aria-describedby={desc}
+                value={baseUrl}
+                onChange={(e) => setBaseUrl(e.target.value)}
+              />
+            )}
+          </Field>
+        </Section>
         <Card className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold">{t('wizard.reopen')}</h2>
@@ -113,7 +142,10 @@ export function SettingsPage() {
             {t('wizard.title')}
           </Link>
         </Card>
-
+      </div>
+    ),
+    connections: (
+      <div className="flex flex-col gap-4">
         <Section
           title={t('settings.radarr')}
           description={t('settings.radarrHint')}
@@ -144,27 +176,9 @@ export function SettingsPage() {
               />
             )}
           </Field>
-          <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1 text-sm font-medium">{t('settings.intake')}</legend>
-            <p className="text-xs text-muted">{t('settings.intakeHint')}</p>
-            {folders.isError && <p className="text-sm text-warning">{t('settings.saveRadarrFirst')}</p>}
-            {folders.data?.map((folder) => (
-              <label key={folder.path} className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={intake.includes(folder.path)}
-                  onChange={() => toggleIntake(folder.path)}
-                />
-                <code>{folder.path}</code>
-                {!folder.accessible && <Badge tone="warning">{t('categories.inaccessible')}</Badge>}
-              </label>
-            ))}
-            <div>
-              <RefreshFolders />
-            </div>
-          </fieldset>
         </Section>
-
+        <SonarrSection view={view} saving={save.isPending} persist={persist} />
+        <PlexSection view={view} saving={save.isPending} persist={persist} />
         <Section
           title={t('settings.tmdb')}
           description={t('settings.tmdbHint')}
@@ -188,7 +202,68 @@ export function SettingsPage() {
             onChange={(v) => tmdb.set('language', v)}
           />
         </Section>
-
+        <Section
+          title={t('settings.seerr')}
+          description={t('settings.seerrHint')}
+          service="seerr"
+          saving={save.isPending}
+          testPatch={() => seerr.patch(['api_key'])}
+          onSave={() => persist(seerr.patch(['api_key']))}
+        >
+          <Field label={t('settings.url')}>
+            {(id) => (
+              <Input
+                id={id}
+                type="url"
+                placeholder="http://jellyseerr:5055"
+                value={String(seerr.values.url ?? '')}
+                onChange={(e) => seerr.set('url', e.target.value)}
+              />
+            )}
+          </Field>
+          <Field label={t('settings.apiKey')}>
+            {(id) => (
+              <SecretInput
+                id={id}
+                set={view.seerr.api_key.set}
+                value={String(seerr.values.api_key ?? '')}
+                onChange={(v) => seerr.set('api_key', v)}
+              />
+            )}
+          </Field>
+          <div className="rounded-lg border border-border p-3 text-sm">
+            <p className="font-medium">{t('settings.webhook')}</p>
+            <p className="mt-1 text-xs text-muted">{t('settings.webhookHint')}</p>
+            <p className="mt-2 flex items-center gap-2 break-all">
+              <code>{view.webhook_url}</code>
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-label={t('settings.copy')}
+                onClick={() => navigator.clipboard?.writeText(view.webhook_url)}
+              >
+                <Copy className="size-4" aria-hidden />
+              </Button>
+            </p>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                icon={<KeyRound className="size-4" aria-hidden />}
+                loading={webhook.isPending}
+                onClick={() => webhook.mutate()}
+              >
+                {view.seerr.webhook_secret.set
+                  ? t('settings.webhookRegenerate')
+                  : t('settings.webhookGenerate')}
+              </Button>
+              {webhook.data && (
+                <p className="text-xs">
+                  {t('settings.webhookSecretOnce')} <code className="break-all">{webhook.data.secret}</code>
+                </p>
+              )}
+            </div>
+          </div>
+        </Section>
         <Card className="flex flex-col gap-3">
           <div>
             <h2 className="text-lg font-semibold">{t('settings.wiki')}</h2>
@@ -200,7 +275,96 @@ export function SettingsPage() {
             onCheckedChange={(enabled) => persist({ wiki: { enabled } })}
           />
         </Card>
-
+      </div>
+    ),
+    sorting: (
+      <div className="flex flex-col gap-4">
+        <Section
+          title={t('settings.intakeSection')}
+          description={t('settings.intakeHint')}
+          saving={save.isPending}
+          onSave={() => persist(intake.patch())}
+        >
+          <fieldset className="flex flex-col gap-2">
+            <legend className="sr-only">{t('settings.intake')}</legend>
+            {folders.isError && <p className="text-sm text-warning">{t('settings.saveRadarrFirst')}</p>}
+            {folders.data?.map((folder) => (
+              <label key={folder.path} className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={intakeFolders.includes(folder.path)}
+                  onChange={() => toggleIntake(folder.path)}
+                />
+                <code>{folder.path}</code>
+                {!folder.accessible && <Badge tone="warning">{t('categories.inaccessible')}</Badge>}
+              </label>
+            ))}
+            <div>
+              <RefreshFolders />
+            </div>
+          </fieldset>
+        </Section>
+        <Section
+          title={t('settings.sorting')}
+          description={t('settings.sortingHint')}
+          saving={save.isPending}
+          onSave={() => persist(sorting.patch())}
+        >
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label={t('settings.threshold')} hint={t('settings.thresholdHint')}>
+              {(id, desc) => (
+                <Input
+                  id={id}
+                  type="number"
+                  min={50}
+                  max={100}
+                  aria-describedby={desc}
+                  value={Math.round(Number(sorting.values.threshold ?? 0.8) * 100)}
+                  onChange={(e) => sorting.set('threshold', Number(e.target.value) / 100)}
+                />
+              )}
+            </Field>
+            <Field label={t('settings.margin')} hint={t('settings.marginHint')}>
+              {(id, desc) => (
+                <Input
+                  id={id}
+                  type="number"
+                  min={0}
+                  max={100}
+                  aria-describedby={desc}
+                  value={Number(sorting.values.margin ?? 20)}
+                  onChange={(e) => sorting.set('margin', Number(e.target.value))}
+                />
+              )}
+            </Field>
+            <Field label={t('settings.aiWeight')} hint={t('settings.aiWeightHint')}>
+              {(id, desc) => (
+                <Input
+                  id={id}
+                  type="number"
+                  min={0}
+                  max={100}
+                  aria-describedby={desc}
+                  value={Number(sorting.values.ai_weight ?? 60)}
+                  onChange={(e) => sorting.set('ai_weight', Number(e.target.value))}
+                />
+              )}
+            </Field>
+            <Field label={t('settings.interval')} hint={t('settings.intervalHint')}>
+              {(id, desc) => (
+                <Input
+                  id={id}
+                  type="number"
+                  min={1}
+                  max={1440}
+                  aria-describedby={desc}
+                  value={Math.round(Number(sorting.values.poll_interval_s ?? 300) / 60)}
+                  onChange={(e) => sorting.set('poll_interval_s', Number(e.target.value) * 60)}
+                />
+              )}
+            </Field>
+          </div>
+        </Section>
         <Section
           title={t('settings.ai')}
           description={t('settings.aiHint')}
@@ -297,69 +461,17 @@ export function SettingsPage() {
             )}
           </Field>
         </Section>
-
-        <Section
-          title={t('settings.sorting')}
-          description={t('settings.sortingHint')}
-          saving={save.isPending}
-          onSave={() => persist(sorting.patch())}
-        >
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={t('settings.threshold')} hint={t('settings.thresholdHint')}>
-              {(id, desc) => (
-                <Input
-                  id={id}
-                  type="number"
-                  min={50}
-                  max={100}
-                  aria-describedby={desc}
-                  value={Math.round(Number(sorting.values.threshold ?? 0.8) * 100)}
-                  onChange={(e) => sorting.set('threshold', Number(e.target.value) / 100)}
-                />
-              )}
-            </Field>
-            <Field label={t('settings.margin')} hint={t('settings.marginHint')}>
-              {(id, desc) => (
-                <Input
-                  id={id}
-                  type="number"
-                  min={0}
-                  max={100}
-                  aria-describedby={desc}
-                  value={Number(sorting.values.margin ?? 20)}
-                  onChange={(e) => sorting.set('margin', Number(e.target.value))}
-                />
-              )}
-            </Field>
-            <Field label={t('settings.aiWeight')} hint={t('settings.aiWeightHint')}>
-              {(id, desc) => (
-                <Input
-                  id={id}
-                  type="number"
-                  min={0}
-                  max={100}
-                  aria-describedby={desc}
-                  value={Number(sorting.values.ai_weight ?? 60)}
-                  onChange={(e) => sorting.set('ai_weight', Number(e.target.value))}
-                />
-              )}
-            </Field>
-            <Field label={t('settings.interval')} hint={t('settings.intervalHint')}>
-              {(id, desc) => (
-                <Input
-                  id={id}
-                  type="number"
-                  min={1}
-                  max={1440}
-                  aria-describedby={desc}
-                  value={Math.round(Number(sorting.values.poll_interval_s ?? 300) / 60)}
-                  onChange={(e) => sorting.set('poll_interval_s', Number(e.target.value) * 60)}
-                />
-              )}
-            </Field>
-          </div>
-        </Section>
-
+      </div>
+    ),
+    plex: (
+      <div className="flex flex-col gap-4">
+        <p className="text-sm text-muted">{t('settings.plexGroupHint')}</p>
+        <PathMappingsSection view={view} saving={save.isPending} persist={persist} />
+        <MatchCheckSection view={view} saving={save.isPending} persist={persist} />
+      </div>
+    ),
+    notifications: (
+      <div className="flex flex-col gap-4">
         <Section
           title={t('settings.email')}
           description={t('settings.emailHint')}
@@ -369,8 +481,9 @@ export function SettingsPage() {
           onSave={() =>
             persist({
               ...smtp.patch(['password']),
-              base_url: baseUrl,
-              sorting: { link_validity_days: Number(sorting.values.link_validity_days ?? 7) },
+              sorting: {
+                link_validity_days: Number(sorting.values.link_validity_days ?? 7),
+              },
             })
           }
         >
@@ -448,17 +561,6 @@ export function SettingsPage() {
                 />
               )}
             </Field>
-            <Field label={t('settings.baseUrl')} hint={t('settings.baseUrlHint')}>
-              {(id, desc) => (
-                <Input
-                  id={id}
-                  type="url"
-                  aria-describedby={desc}
-                  value={baseUrl}
-                  onChange={(e) => setBaseUrl(e.target.value)}
-                />
-              )}
-            </Field>
             <Field label={t('settings.linkValidity')}>
               {(id) => (
                 <Input
@@ -473,79 +575,22 @@ export function SettingsPage() {
             </Field>
           </div>
         </Section>
-
-        <Section
-          title={t('settings.seerr')}
-          description={t('settings.seerrHint')}
-          service="seerr"
-          saving={save.isPending}
-          testPatch={() => seerr.patch(['api_key'])}
-          onSave={() => persist(seerr.patch(['api_key']))}
-        >
-          <Field label={t('settings.url')}>
-            {(id) => (
-              <Input
-                id={id}
-                type="url"
-                placeholder="http://jellyseerr:5055"
-                value={String(seerr.values.url ?? '')}
-                onChange={(e) => seerr.set('url', e.target.value)}
-              />
-            )}
-          </Field>
-          <Field label={t('settings.apiKey')}>
-            {(id) => (
-              <SecretInput
-                id={id}
-                set={view.seerr.api_key.set}
-                value={String(seerr.values.api_key ?? '')}
-                onChange={(v) => seerr.set('api_key', v)}
-              />
-            )}
-          </Field>
-          <div className="rounded-lg border border-border p-3 text-sm">
-            <p className="font-medium">{t('settings.webhook')}</p>
-            <p className="mt-1 text-xs text-muted">{t('settings.webhookHint')}</p>
-            <p className="mt-2 flex items-center gap-2 break-all">
-              <code>{view.webhook_url}</code>
-              <Button
-                size="sm"
-                variant="ghost"
-                aria-label={t('settings.copy')}
-                onClick={() => navigator.clipboard?.writeText(view.webhook_url)}
-              >
-                <Copy className="size-4" aria-hidden />
-              </Button>
-            </p>
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <Button
-                size="sm"
-                icon={<KeyRound className="size-4" aria-hidden />}
-                loading={webhook.isPending}
-                onClick={() => webhook.mutate()}
-              >
-                {view.seerr.webhook_secret.set
-                  ? t('settings.webhookRegenerate')
-                  : t('settings.webhookGenerate')}
-              </Button>
-              {webhook.data && (
-                <p className="text-xs">
-                  {t('settings.webhookSecretOnce')} <code className="break-all">{webhook.data.secret}</code>
-                </p>
-              )}
-            </div>
-          </div>
-        </Section>
-
-        <h2 id="plex-match-check" className="mt-4 text-xl font-semibold tracking-tight">
-          {t('settings.plexGroup')}
-        </h2>
-        <p className="-mt-2 text-sm text-muted">{t('settings.plexGroupHint')}</p>
-        <PlexSection view={view} saving={save.isPending} persist={persist} />
-        <SonarrSection view={view} saving={save.isPending} persist={persist} />
-        <PathMappingsSection view={view} saving={save.isPending} persist={persist} />
-        <MatchCheckSection view={view} saving={save.isPending} persist={persist} />
       </div>
+    ),
+  }
+
+  return (
+    <>
+      <PageHeader title={t('settings.title')} description={t('settings.subtitle')} />
+      <TabLinks
+        className="mb-4"
+        label={t('settings.tabs')}
+        items={TABS.map((id) => ({
+          to: `/settings/${id}`,
+          label: t(`settings.tab.${id}`),
+        }))}
+      />
+      <div id="settings-panel">{panels[tab]}</div>
     </>
   )
 }

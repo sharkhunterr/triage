@@ -1,61 +1,46 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  Activity,
-  FolderSearch,
-  History,
-  Inbox,
-  LayoutDashboard,
-  ListTree,
-  LogOut,
-  MonitorPlay,
-  Moon,
-  Settings,
-  Shapes,
-  Sun,
-} from 'lucide-react'
-import { NavLink, Outlet } from 'react-router'
+import { ListTree, LogOut, Moon, MoreHorizontal, Sun } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { api, type Schemas } from '../api/client'
 import { usePlexSummary } from '../api/plex'
 import { cx } from '../design-system'
 import { ActivityIndicator } from '../features/activity/ActivityIndicator'
 import { type Locale, useLocale, useT } from '../i18n'
+import { type BadgeKind, HOME, inMore, type NavItem, SPACES, SYSTEM, spaceOf } from './nav'
+import { TabLinks } from './TabLinks'
 import { useTheme } from './theme'
 
 type Counts = Schemas['ReviewCount']
-
-const NAV = [
-  { to: '/', key: 'nav.dashboard', short: 'nav.home', icon: LayoutDashboard, mobile: true },
-  { to: '/review', key: 'nav.review', icon: Inbox, mobile: true, badge: 'review' },
-  { to: '/activity', key: 'nav.activity', icon: ListTree, mobile: true },
-  { to: '/history', key: 'nav.history', icon: History, mobile: true },
-  { to: '/scans', key: 'nav.scans', icon: FolderSearch, mobile: true, badge: 'check' },
-  { to: '/plex', key: 'nav.plex', icon: MonitorPlay, mobile: true, badge: 'plex' },
-  { to: '/categories', key: 'nav.categories', icon: Shapes, mobile: true },
-  { to: '/status', key: 'nav.status', icon: Activity, mobile: false },
-  { to: '/settings', key: 'nav.settings', icon: Settings, mobile: true },
-] as const
+type CountKind = BadgeKind | 'sorting'
 
 /** What waits for the owner: the review queue, and the gaps and doubts the checks left. */
-function useWaitingCounts() {
-  return useQuery({
+function useWaitingCounts(): Record<CountKind, number> {
+  const waiting = useQuery({
     queryKey: ['review-count'],
     queryFn: () => api<Counts>('/review/count'),
     refetchInterval: 30_000,
   }).data
+  const plex = usePlexSummary().data
+  const review = waiting?.review ?? 0
+  const check = waiting?.check ?? 0
+  return {
+    review,
+    check,
+    sorting: review + check,
+    plex: plex?.open_problems ?? 0,
+  }
 }
 
-const BADGE_LABEL = { review: 'nav.reviewCount', check: 'nav.checkCount', plex: 'nav.plexCount' } as const
+const BADGE_LABEL: Record<CountKind, string> = {
+  review: 'nav.reviewCount',
+  check: 'nav.checkCount',
+  plex: 'nav.plexCount',
+  sorting: 'nav.sortingCount',
+}
 
 /** How many wait behind a tab: the review queue, the checks' gaps and doubts, the Plex problems. */
-function Badge({
-  kind,
-  count,
-  compact,
-}: {
-  kind: keyof typeof BADGE_LABEL
-  count: number
-  compact: boolean
-}) {
+function Badge({ kind, count, compact }: { kind: CountKind; count: number; compact?: boolean }) {
   const t = useT()
   if (!count) return null
   return (
@@ -71,11 +56,9 @@ function Badge({
   )
 }
 
-export function Layout() {
+/** Language, theme and sign-out: at the foot of the sidebar, and on the "More" page on a phone. */
+export function Preferences() {
   const t = useT()
-  const waiting = useWaitingCounts()
-  const plex = usePlexSummary().data
-  const counts = { review: waiting?.review ?? 0, check: waiting?.check ?? 0, plex: plex?.open_problems ?? 0 }
   const { locale, setLocale } = useLocale()
   const { theme, setTheme } = useTheme()
   const queryClient = useQueryClient()
@@ -84,29 +67,123 @@ export function Layout() {
     onSettled: () => queryClient.invalidateQueries(),
   })
   const dark = theme === 'dark' || (theme === 'system' && document.documentElement.dataset.theme === 'dark')
+  const row = 'flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm text-muted hover:bg-surface-2'
+  return (
+    <div className="flex flex-col gap-1">
+      <label className="flex min-h-11 items-center justify-between gap-2 px-3 text-sm text-muted">
+        {t('nav.language')}
+        <select
+          value={locale}
+          onChange={(e) => setLocale(e.target.value as Locale)}
+          className="rounded-md border border-border bg-surface px-2 py-1 text-text"
+        >
+          <option value="en">English</option>
+          <option value="fr">Français</option>
+        </select>
+      </label>
+      <button type="button" onClick={() => setTheme(dark ? 'light' : 'dark')} className={row}>
+        {dark ? <Sun className="size-4" aria-hidden /> : <Moon className="size-4" aria-hidden />}
+        {dark ? t('nav.lightTheme') : t('nav.darkTheme')}
+      </button>
+      <button type="button" onClick={() => logout.mutate()} className={row}>
+        <LogOut className="size-4" aria-hidden />
+        {t('nav.logout')}
+      </button>
+    </div>
+  )
+}
 
-  const link = (item: (typeof NAV)[number], compact = false) => (
+function SideLink({ item, counts }: { item: NavItem; counts: Record<CountKind, number> }) {
+  const t = useT()
+  return (
     <NavLink
-      key={item.to}
       to={item.to}
-      end={item.to === '/'}
+      end={item.end}
       className={({ isActive }) =>
         cx(
-          'relative flex items-center gap-3 rounded-lg text-sm font-medium transition-colors',
-          compact
-            ? 'min-w-0 flex-1 flex-col gap-0.5 px-0.5 py-1.5 text-[10.5px] leading-tight'
-            : 'px-3 py-2.5',
+          'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
           isActive ? 'bg-accent/12 text-accent' : 'text-muted hover:bg-surface-2 hover:text-text',
         )
       }
     >
-      <item.icon className={compact ? 'size-5' : 'size-4'} aria-hidden />
-      <span className={compact ? 'max-w-full truncate' : undefined}>
-        {t(compact && 'short' in item ? item.short : item.key)}
-      </span>
-      {'badge' in item ? <Badge kind={item.badge} count={counts[item.badge]} compact={compact} /> : null}
+      <item.icon className="size-4" aria-hidden />
+      <span>{t(item.key)}</span>
+      {item.badge ? <Badge kind={item.badge} count={counts[item.badge]} /> : null}
     </NavLink>
   )
+}
+
+function Group({ id, title, children }: { id: string; title?: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      {title && (
+        <p id={id} className="px-3 pt-4 pb-1 text-[11px] font-semibold tracking-wide text-muted uppercase">
+          {title}
+        </p>
+      )}
+      <ul aria-labelledby={title ? id : undefined} className="flex flex-col gap-0.5">
+        {children}
+      </ul>
+    </div>
+  )
+}
+
+/** One of the five tabs of the phone's bottom bar. */
+function BarLink({
+  to,
+  label,
+  icon: Icon,
+  active,
+  badge,
+  count,
+}: {
+  to: string
+  label: string
+  icon: NavItem['icon']
+  active: boolean
+  badge?: CountKind
+  count?: number
+}) {
+  return (
+    <Link
+      to={to}
+      aria-current={active ? 'page' : undefined}
+      className={cx(
+        'relative flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-lg px-0.5 py-1.5 text-[10.5px] leading-tight font-medium transition-colors',
+        active ? 'bg-accent/12 text-accent' : 'text-muted hover:bg-surface-2 hover:text-text',
+      )}
+    >
+      <Icon className="size-5" aria-hidden />
+      <span className="max-w-full truncate">{label}</span>
+      {badge ? <Badge kind={badge} count={count ?? 0} compact /> : null}
+    </Link>
+  )
+}
+
+/** On a phone, the pages of the current space as tabs above the page (the sidebar lists them on a desktop). */
+function SpaceTabs({ counts }: { counts: Record<CountKind, number> }) {
+  const t = useT()
+  const space = spaceOf(useLocation().pathname)
+  if (!space) return null
+  return (
+    <TabLinks
+      className="mb-4 lg:hidden"
+      label={t('nav.sectionNav', { name: t(space.key) })}
+      items={space.items.map((item) => ({
+        to: item.to,
+        end: item.end,
+        label: t(item.key),
+        badge: item.badge ? <Badge kind={item.badge} count={counts[item.badge]} /> : undefined,
+      }))}
+    />
+  )
+}
+
+export function Layout() {
+  const t = useT()
+  const counts = useWaitingCounts()
+  const { pathname } = useLocation()
+  const current = spaceOf(pathname)
 
   return (
     <div className="min-h-dvh lg:flex">
@@ -114,44 +191,38 @@ export function Layout() {
         {t('nav.skip')}
       </a>
       <aside className="hidden w-60 shrink-0 flex-col border-r border-border bg-surface p-4 lg:flex">
-        <div className="mb-6 flex items-center gap-2 px-2">
+        <div className="mb-4 flex items-center gap-2 px-2">
           <img src="/favicon.svg" alt="" className="size-7" />
           <span className="text-lg font-semibold">Triage</span>
         </div>
-        <nav aria-label={t('nav.main')} className="flex flex-col gap-1">
-          {NAV.map((item) => link(item))}
+        <nav aria-label={t('nav.main')} className="flex flex-col">
+          <Group id="nav-home">
+            <li>
+              <SideLink item={HOME} counts={counts} />
+            </li>
+          </Group>
+          {SPACES.map((space) => (
+            <Group key={space.id} id={`nav-${space.id}`} title={t(space.key)}>
+              {space.items.map((item) => (
+                <li key={item.to}>
+                  <SideLink item={item} counts={counts} />
+                </li>
+              ))}
+            </Group>
+          ))}
+          <Group id="nav-system" title={t('nav.system')}>
+            {SYSTEM.map((item) => (
+              <li key={item.to}>
+                <SideLink item={item} counts={counts} />
+              </li>
+            ))}
+          </Group>
         </nav>
         <div className="mt-3">
           <ActivityIndicator />
         </div>
-        <div className="mt-auto flex flex-col gap-2 border-t border-border pt-4">
-          <label className="flex items-center justify-between text-sm text-muted">
-            {t('nav.language')}
-            <select
-              value={locale}
-              onChange={(e) => setLocale(e.target.value as Locale)}
-              className="rounded-md border border-border bg-surface px-2 py-1 text-text"
-            >
-              <option value="en">English</option>
-              <option value="fr">Français</option>
-            </select>
-          </label>
-          <button
-            type="button"
-            onClick={() => setTheme(dark ? 'light' : 'dark')}
-            className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted hover:bg-surface-2"
-          >
-            {dark ? <Sun className="size-4" aria-hidden /> : <Moon className="size-4" aria-hidden />}
-            {dark ? t('nav.lightTheme') : t('nav.darkTheme')}
-          </button>
-          <button
-            type="button"
-            onClick={() => logout.mutate()}
-            className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted hover:bg-surface-2"
-          >
-            <LogOut className="size-4" aria-hidden />
-            {t('nav.logout')}
-          </button>
+        <div className="mt-auto border-t border-border pt-3">
+          <Preferences />
         </div>
       </aside>
 
@@ -160,6 +231,7 @@ export function Layout() {
           <img src="/favicon.svg" alt="" className="size-6" />
           <span className="font-semibold">Triage</span>
         </div>
+        <SpaceTabs counts={counts} />
         <Outlet />
       </main>
 
@@ -168,7 +240,28 @@ export function Layout() {
         aria-label={t('nav.main')}
         className="fixed inset-x-0 bottom-0 z-30 flex gap-0.5 border-t border-border bg-surface px-1 pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
-        {NAV.filter((i) => i.mobile).map((item) => link(item, true))}
+        <BarLink to="/" label={t('nav.home')} icon={HOME.icon} active={pathname === '/'} />
+        {SPACES.map((space) => {
+          const badge: CountKind = space.id === 'sorting' ? 'sorting' : 'plex'
+          return (
+            <BarLink
+              key={space.id}
+              to={space.to}
+              label={t(space.short)}
+              icon={space.icon}
+              active={current?.id === space.id}
+              badge={badge}
+              count={counts[badge]}
+            />
+          )
+        })}
+        <BarLink
+          to="/activity"
+          label={t('nav.activity')}
+          icon={ListTree}
+          active={pathname.startsWith('/activity')}
+        />
+        <BarLink to="/more" label={t('nav.more')} icon={MoreHorizontal} active={inMore(pathname)} />
       </nav>
     </div>
   )

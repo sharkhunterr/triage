@@ -1,4 +1,4 @@
-import { expect, expectAccessible, go, signIn, test } from './fixtures'
+import { expect, expectAccessible, go, settingsTab, signIn, test } from './fixtures'
 
 // The Plex tab (US1) against the demo's Plex: Heat is matched to another film, The Office (US) to
 // the UK series. The list shows them first, and a line opens the check's sheet. Runs at 360 px and
@@ -60,19 +60,35 @@ test('the Plex tab in French', async ({ page }) => {
   await expectAccessible(page)
 })
 
+test('the navigation groups the sorting and the Plex pages', async ({ page }) => {
+  await signIn(page)
+  await go(page, 'Naming')
+  await expect(page.getByRole('heading', { name: 'Folder naming' })).toBeVisible()
+  await expectAccessible(page)
+  await go(page, 'Check')
+  await expect(page.getByRole('heading', { name: 'Check', exact: true })).toBeVisible()
+  await go(page, 'Status')
+  await expect(page.getByRole('heading', { name: 'Status' })).toBeVisible()
+})
+
 test('the Plex settings: connection, libraries, mappings with their preview', async ({ page }) => {
   await signIn(page)
+  // the address of before the settings tabs leads to the Plex tab
   await page.goto('/settings#plex-match-check')
-  await expect(page.getByRole('heading', { name: 'Plex match check' })).toBeVisible()
+  await expect(page).toHaveURL(/\/settings\/plex$/)
+  await expect(page.getByRole('heading', { name: 'Match check' })).toBeVisible()
+  const mappings = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'Path mappings' }) })
+  await expect(mappings.getByText(/Plex item found/).first()).toBeVisible()
+  await expectAccessible(page)
+
+  await settingsTab(page, 'Connections')
   const plex = page
     .locator('section')
     .filter({ has: page.getByRole('heading', { name: 'Plex', exact: true }) })
   await plex.getByRole('button', { name: 'Test' }).click()
   await expect(plex.getByText('Plex (demo)')).toBeVisible()
   await expect(plex.getByRole('checkbox', { name: /Films/ })).toBeVisible()
-  const mappings = page
-    .locator('section')
-    .filter({ has: page.getByRole('heading', { name: 'Path mappings' }) })
-  await expect(mappings.getByText(/Plex item found/).first()).toBeVisible()
   await expectAccessible(page)
 })

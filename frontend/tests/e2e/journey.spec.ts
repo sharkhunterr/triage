@@ -1,4 +1,4 @@
-import { expect, expectAccessible, go, signIn, test } from './fixtures'
+import { expect, expectAccessible, go, settingsTab, signIn, test } from './fixtures'
 
 // The whole first-day journey, in order (one shared demo database): the setup wizard, categories,
 // a preview scan of the intake folder, applying proposals, deciding a held movie, history,
@@ -275,6 +275,7 @@ test('the AI model is picked from the installed ones, once the address answers',
   )
   await signIn(page)
   await go(page, 'Settings')
+  await settingsTab(page, 'Movie sorting')
   const ai = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Local AI (Ollama)' }) })
   const model = ai.getByLabel('Model')
   await expect(model).toBeDisabled()
@@ -296,6 +297,7 @@ test('the AI model is picked from the installed ones, once the address answers',
 test('the AI thinks before its verdict only once the owner turns it on', async ({ page }) => {
   await signIn(page)
   await go(page, 'Settings')
+  await settingsTab(page, 'Movie sorting')
   const ai = () =>
     page.locator('section').filter({ has: page.getByRole('heading', { name: 'Local AI (Ollama)' }) })
   const thinking = () => ai().getByRole('switch', { name: 'Think before answering' })
@@ -318,6 +320,7 @@ test('the AI thinks before its verdict only once the owner turns it on', async (
 test('the AI instructions start from the default, can be rewritten and restored', async ({ page }) => {
   await signIn(page)
   await go(page, 'Settings')
+  await settingsTab(page, 'Movie sorting')
   const ai = () =>
     page.locator('section').filter({ has: page.getByRole('heading', { name: 'Local AI (Ollama)' }) })
   const text = () => ai().getByLabel('AI instructions')
@@ -344,8 +347,11 @@ test('settings and status pages', async ({ page }) => {
   await signIn(page)
   await go(page, 'Settings')
   await expect(page.getByRole('heading', { name: 'Mode' })).toBeVisible()
+  await expectAccessible(page)
+  await settingsTab(page, 'Connections')
   await page.getByRole('button', { name: 'Test' }).first().click()
   await expect(page.getByText('Radarr (demo)')).toBeVisible()
+  await settingsTab(page, 'Movie sorting')
   await page.getByRole('button', { name: 'Refresh folders' }).click()
   await expect(page.getByText('Radarr folders refreshed: 3 folders')).toBeVisible()
   await expectAccessible(page)

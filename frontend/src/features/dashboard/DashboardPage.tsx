@@ -44,7 +44,7 @@ function SetupChecklist({ radarr, categories }: { radarr: boolean; categories: n
       <ol className="mt-2 flex flex-col gap-1 text-sm">
         <li>
           {radarr ? '✓ ' : '1. '}
-          <Link className="text-accent underline" to="/settings">
+          <Link className="text-accent underline" to="/settings/connections">
             {t('dashboard.setupRadarr')}
           </Link>
         </li>
