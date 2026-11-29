@@ -36,3 +36,4 @@ Thumbs.db
 .dev-config/
 .dev-radarr/
 .dev-seerr/
+.dev-sonarr/

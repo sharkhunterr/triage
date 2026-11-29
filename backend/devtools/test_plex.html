@@ -1,0 +1,80 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Plex de test</title>
+<style>
+:root{--bg:#f6f6f4;--card:#fff;--ink:#1d1d1b;--muted:#6b6b66;--line:#e2e1dc;--ok:#1f7a3a;--bad:#b3261e;
+--warn:#8a5a00;--info:#2f5d9c;--accent:#e5a00d}
+@media (prefers-color-scheme:dark){:root{--bg:#141413;--card:#1e1e1c;--ink:#ecebe6;--muted:#a3a29b;
+--line:#33332f;--ok:#5cc27a;--bad:#f2867d;--warn:#e6b450;--info:#8fb4ee}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,sans-serif}
+header{padding:16px;border-bottom:3px solid var(--accent);background:var(--card)}
+h1{margin:0;font-size:20px}h2{font-size:15px;margin:0 0 8px}main{padding:16px;max-width:1400px;margin:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:16px}
+.muted{color:var(--muted)}code{font-size:12px}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:600}
+.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:600;border:1px solid}
+.correct{color:var(--ok)}.wrong,.unmatched{color:var(--bad)}.absent,.merged,.split{color:var(--warn)}
+button,select,input{font:inherit;padding:4px 8px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+button{cursor:pointer}button:hover{border-color:var(--accent)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.log td{font-family:ui-monospace,monospace;font-size:12px}.write td{color:var(--bad);font-weight:600}
+#msg{position:fixed;bottom:16px;right:16px;max-width:420px;background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:8px;display:none}
+tr.focus{outline:2px solid var(--accent)}
+@media (max-width:700px){td:nth-child(4),th:nth-child(4){display:none}}
+</style></head><body>
+<header><h1>Plex de test</h1><div class="muted">Faux serveur Plex pour essayer la vérification des associations de Triage.
+Jeton à saisir dans Triage : <code id="token"></code></div></header>
+<main>
+<div class="card"><h2>Cas cassés au départ</h2><ul id="seeds"></ul>
+<div class="row"><label><input type="checkbox" data-switch="down"> Plex en panne (503)</label>
+<label><input type="checkbox" data-switch="ignore_matches"> Fix Match sans effet (Plex répond OK mais ne change rien)</label>
+<label><input type="checkbox" data-switch="fail_matches"> Fix Match refusé (500)</label>
+<button id="resync">Relire Radarr/Sonarr</button><button id="rebuild">Tout reconstruire</button></div></div>
+<div class="card"><div class="row" style="margin-bottom:8px"><h2 style="margin:0">Bibliothèques</h2>
+<select id="filter"><option value="">Tous</option><option value="broken">Seulement les cas anormaux</option>
+<option value="movie">Films</option><option value="show">Séries</option></select>
+<input id="q" placeholder="Rechercher…"></div>
+<table><thead><tr><th>Élément</th><th>Attendu (Radarr/Sonarr)</th><th>Plex affiche</th><th>Dossier vu par Plex</th><th>État</th><th>Actions</th></tr></thead>
+<tbody id="items"></tbody></table></div>
+<div class="card"><h2>Appels reçus de Triage <span class="muted">(écritures en rouge)</span></h2>
+<table class="log"><thead><tr><th>Heure</th><th>Appel</th><th>Paramètres</th><th>Réponse</th></tr></thead><tbody id="calls"></tbody></table></div>
+</main><div id="msg" role="status"></div>
+<datalist id="movies"></datalist><datalist id="shows"></datalist>
+<script>
+const LABEL={correct:"correct",wrong:"mauvaise association",unmatched:"non associé",absent:"pas dans Plex",merged:"fusionné",split:"scindé"};
+let data=null;const $=s=>document.querySelector(s);
+function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function toast(t){const m=$("#msg");m.textContent=t;m.style.display="block";clearTimeout(m._t);m._t=setTimeout(()=>m.style.display="none",5000)}
+async function post(url,body){const r=await fetch(url,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body||{})});
+ const j=await r.json().catch(()=>({message:r.statusText}));toast(j.message||j.detail||r.status);await load()}
+function focusKey(){const m=decodeURIComponent(location.hash).match(/metadata\/(\d+)/);return m&&m[1]}
+async function load(){data=await (await fetch("/_test/state")).json();render()}
+function render(){
+ $("#token").textContent=data.token;
+ $("#seeds").innerHTML=data.seeds.map(s=>`<li>${esc(s)}</li>`).join("");
+ for(const [k,v] of Object.entries(data.switches))document.querySelector(`[data-switch=${k}]`).checked=v;
+ $("#movies").innerHTML=data.catalog.filter(c=>c.type==="movie").map(c=>`<option value="${esc(c.label)}">`).join("");
+ $("#shows").innerHTML=data.catalog.filter(c=>c.type==="show").map(c=>`<option value="${esc(c.label)}">`).join("");
+ const f=$("#filter").value,q=$("#q").value.toLowerCase(),fk=focusKey();
+ const rows=data.items.filter(i=>(!f||(f==="broken"?i.outcome!=="correct":i.type===f))&&(!q||(i.expected+i.plex).toLowerCase().includes(q)));
+ rows.sort((a,b)=>(a.outcome==="correct")-(b.outcome==="correct")||a.expected.localeCompare(b.expected));
+ $("#items").innerHTML=rows.map(i=>{const wait=i.hidden_until>0&&i.hidden_until>data.now?` (visible dans ${Math.ceil(i.hidden_until-data.now)} s)`:"";
+ return `<tr class="${i.rating_key===fk?"focus":""}" id="rk${i.rating_key}"><td>#${esc(i.rating_key)} ${i.type==="movie"?"🎬":"📺"}${i.legacy?" <span class=muted>(ancien agent)</span>":""}${i.twin?" <span class=muted>(doublon)</span>":""}</td>
+ <td>${esc(i.expected)}<div class="muted">${esc(i.app)} #${esc(i.manager_id)}</div></td><td>${esc(i.plex)}</td>
+ <td><code>${i.folders.map(esc).join("<br>")}</code></td><td><span class="tag ${i.outcome}">${LABEL[i.outcome]}</span>${esc(wait)}</td>
+ <td><div class="row"><input list="${i.type==="movie"?"movies":"shows"}" placeholder="Associer à…" data-match="${esc(i.rating_key)}" size="18">
+ <button data-act="unmatch" data-rk="${esc(i.rating_key)}">Désassocier</button>
+ <button data-act="${i.outcome==="absent"?"show":"hide"}" data-rk="${esc(i.rating_key)}">${i.outcome==="absent"?"Remettre dans Plex":"Retirer de Plex"}</button>
+ <button data-act="reset" data-rk="${esc(i.rating_key)}">Corriger</button>
+ <button data-act="import" data-rk="${esc(i.rating_key)}" title="Envoie à Triage le webhook « import » de ${esc(i.app)}">Simuler l'import</button>
+ <button data-act="import_later" data-rk="${esc(i.rating_key)}" title="Plex ne voit le fichier que 3 min après l'import">Import + Plex en retard</button></div></td></tr>`}).join("");
+ $("#calls").innerHTML=data.calls.map(c=>`<tr class="${c.write?"write":""}"><td>${esc(c.at)}</td><td>${esc(c.method)} ${esc(c.path)}</td><td>${esc(JSON.stringify(c.params))}</td><td>${esc(c.status)}</td></tr>`).join("");
+ if(fk&&!render.done){render.done=true;document.getElementById("rk"+fk)?.scrollIntoView({block:"center"})}}
+document.addEventListener("click",e=>{const b=e.target.closest("button[data-act]");if(b)post(`/_test/items/${b.dataset.rk}/${b.dataset.act}`)});
+document.addEventListener("change",e=>{const t=e.target;
+ if(t.dataset.switch)post("/_test/switches",{[t.dataset.switch]:t.checked});
+ if(t.dataset.match){const c=data.catalog.find(c=>c.label===t.value);if(c)post(`/_test/items/${t.dataset.match}/match`,{guid:c.guid});else toast("Titre inconnu")}});
+$("#filter").onchange=render;$("#q").oninput=render;
+$("#resync").onclick=()=>post("/_test/resync");$("#rebuild").onclick=()=>{if(confirm("Tout reconstruire ?"))post("/_test/rebuild")};
+load();setInterval(()=>{if(!document.activeElement||!document.activeElement.matches("input"))load()},4000);
+</script></body></html>
