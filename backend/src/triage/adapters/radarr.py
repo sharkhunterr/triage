@@ -1,12 +1,21 @@
 """Radarr API v3. Moving a movie only changes its root folder through the movie editor; the
 movie entry is never removed or re-added, so request portals keep tracking it (research R2)."""
 
+from datetime import datetime
 from typing import Any
 
 import httpx
 
 from triage.adapters.http import parse_time, request_json, timed_check
-from triage.adapters.types import RadarrMovie, RootFolder, ServiceCheck, ServiceError
+from triage.adapters.sonarr import IMPORTED, parse_imports, since_param
+from triage.adapters.types import (
+    ImportEvent,
+    NamingConfig,
+    RadarrMovie,
+    RootFolder,
+    ServiceCheck,
+    ServiceError,
+)
 
 SERVICE = "Radarr"
 
@@ -31,6 +40,8 @@ def parse_movie(data: dict[str, Any]) -> RadarrMovie:
         poster_url=poster,
         has_file=bool(data.get("hasFile")),
         added=parse_time(data.get("added")),
+        imdb_id=data.get("imdbId") or None,
+        path=data.get("path") or None,
     )
 
 
@@ -85,3 +96,14 @@ class RadarrClient:
                 "addImportExclusion": False,
             },
         )
+
+    async def history_since(self, since: datetime) -> list[ImportEvent]:
+        """Movies imported since ``since`` (the fallback when no webhook is set up)."""
+        data = await self._call(
+            "GET", "/api/v3/history/since", params={"date": since_param(since), "eventType": IMPORTED}
+        )
+        return parse_imports(data, "movieId")
+
+    async def naming_config(self) -> NamingConfig:
+        data = await self._call("GET", "/api/v3/config/naming") or {}
+        return NamingConfig(data.get("movieFolderFormat") or None)

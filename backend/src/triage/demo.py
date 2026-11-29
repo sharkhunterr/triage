@@ -12,6 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from triage.adapters.types import (
     Adapters,
     EmailMessage,
+    ImportEvent,
+    NamingConfig,
     RadarrMovie,
     RootFolder,
     SeerrRequest,
@@ -158,6 +160,12 @@ class DemoRadarr:
         if movie_id not in self.library:
             raise ServiceError("Radarr", "not found", retryable=False)
         self.library[movie_id] = replace(self.library[movie_id], root_folder_path=root_folder_path)
+
+    async def history_since(self, since: datetime) -> list[ImportEvent]:
+        return []
+
+    async def naming_config(self) -> NamingConfig:
+        return NamingConfig("{Movie Title} ({Release Year})")
 
 
 class DemoSeerr:

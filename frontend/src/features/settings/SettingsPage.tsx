@@ -1,10 +1,8 @@
 import { Copy, KeyRound, Wand2 } from 'lucide-react'
-import { type FormEvent, type ReactNode, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useRootFolders } from '../../api/categories'
 import {
-  type Check,
-  type Service,
   type SettingsPatch,
   useRegenerateWebhookSecret,
   useSaveSettings,
@@ -27,50 +25,8 @@ import {
 import { useT } from '../../i18n'
 import { RefreshFolders } from '../categories/RefreshFolders'
 import { ModeSwitch } from './ModeSwitch'
-import { ModelPicker, SecretInput, TestButton, TmdbLanguage, useModelChoices, useSection } from './parts'
-
-function Section({
-  title,
-  description,
-  service,
-  children,
-  onSave,
-  testPatch,
-  onTested,
-  saving,
-}: {
-  title: string
-  description: string
-  service?: Service
-  children: ReactNode
-  onSave: () => void
-  testPatch?: () => SettingsPatch
-  onTested?: (check: Check) => void
-  saving: boolean
-}) {
-  const t = useT()
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    onSave()
-  }
-  return (
-    <Card>
-      <form onSubmit={submit} className="flex flex-col gap-4">
-        <div>
-          <h2 className="text-lg font-semibold">{title}</h2>
-          <p className="text-sm text-muted">{description}</p>
-        </div>
-        {children}
-        <div className="flex flex-wrap items-center gap-2">
-          <Button type="submit" variant="primary" loading={saving}>
-            {t('common.save')}
-          </Button>
-          {service && testPatch && <TestButton service={service} patch={testPatch} onResult={onTested} />}
-        </div>
-      </form>
-    </Card>
-  )
-}
+import { MatchCheckSection, PathMappingsSection, PlexSection, SonarrSection } from './PlexSettings'
+import { ModelPicker, SecretInput, Section, TmdbLanguage, useModelChoices, useSection } from './parts'
 
 export function SettingsPage() {
   const t = useT()
@@ -580,6 +536,15 @@ export function SettingsPage() {
             </div>
           </div>
         </Section>
+
+        <h2 id="plex-match-check" className="mt-4 text-xl font-semibold tracking-tight">
+          {t('settings.plexGroup')}
+        </h2>
+        <p className="-mt-2 text-sm text-muted">{t('settings.plexGroupHint')}</p>
+        <PlexSection view={view} saving={save.isPending} persist={persist} />
+        <SonarrSection view={view} saving={save.isPending} persist={persist} />
+        <PathMappingsSection view={view} saving={save.isPending} persist={persist} />
+        <MatchCheckSection view={view} saving={save.isPending} persist={persist} />
       </div>
     </>
   )

@@ -1,0 +1,139 @@
+from dataclasses import replace
+from typing import Any
+
+from triage.adapters.types import (
+    ExternalIds,
+    PlexCandidate,
+    PlexItem,
+    PlexLibrary,
+    ServiceCheck,
+    ServiceError,
+)
+
+MACHINE = "fake-plex-machine-id"
+MOVIES = PlexLibrary("1", "Films", "movie", "tv.plex.agents.movie", ("/data/movies",))
+SHOWS = PlexLibrary("2", "Séries", "show", "tv.plex.agents.series", ("/data/tv",))
+
+
+class FakePlex:
+    """A Plex server in memory. Records every call, so tests can prove what was never written.
+
+    Scriptable: ``down`` (outage), ``candidates`` (what a Fix Match search finds, by search title),
+    ``titles`` (what an item becomes once matched to a guid), ``ignore_matches`` (the PUT answers
+    but the item keeps its match), ``fail_matches`` (Plex refuses the PUT)."""
+
+    def __init__(self) -> None:
+        self.libraries_list = [MOVIES, SHOWS]
+        self.items: dict[str, PlexItem] = {}
+        self.calls: list[tuple[str, Any]] = []
+        self.down = False
+        self.candidates: dict[str, list[PlexCandidate]] = {}
+        self.titles: dict[str, tuple[str, int | None, ExternalIds]] = {}
+        self.ignore_matches = False
+        self.fail_matches = False
+
+    # ------------------------------------------------------------------ seeding
+    def add_movie(
+        self,
+        rating_key: str,
+        title: str,
+        year: int | None,
+        *folders: str,
+        guid: str | None = None,
+        library: str = "1",
+        **ids: Any,
+    ) -> PlexItem:
+        item = PlexItem(
+            rating_key,
+            library,
+            "movie",
+            title,
+            year,
+            guid or f"plex://movie/{rating_key}",
+            ExternalIds(**ids),
+            folders,
+        )
+        self.items[rating_key] = item
+        return item
+
+    def add_show(
+        self,
+        rating_key: str,
+        title: str,
+        year: int | None,
+        folder: str,
+        *,
+        guid: str | None = None,
+        library: str = "2",
+        **ids: Any,
+    ) -> PlexItem:
+        item = PlexItem(
+            rating_key,
+            library,
+            "show",
+            title,
+            year,
+            guid or f"plex://show/{rating_key}",
+            ExternalIds(**ids),
+            (folder,),
+        )
+        self.items[rating_key] = item
+        return item
+
+    def _guard(self, call: str, arg: Any = None) -> None:
+        self.calls.append((call, arg))
+        if self.down:
+            raise ServiceError("Plex", "unreachable (ConnectError)")
+
+    @property
+    def writes(self) -> list[tuple[str, Any]]:
+        return [(call, arg) for call, arg in self.calls if call in ("match", "unmatch")]
+
+    # ------------------------------------------------------------------ reads
+    async def check(self) -> ServiceCheck:
+        if self.down:
+            return ServiceCheck(False, "unreachable (ConnectError)")
+        return ServiceCheck(True, "Plex 1.41.3")
+
+    async def server_id(self) -> str:
+        self._guard("server_id")
+        return MACHINE
+
+    async def libraries(self) -> list[PlexLibrary]:
+        self._guard("libraries")
+        return list(self.libraries_list)
+
+    async def library_items(self, library_id: str) -> list[PlexItem]:
+        self._guard("library_items", library_id)
+        return [i for i in self.items.values() if i.library_id == library_id]
+
+    async def item(self, rating_key: str) -> PlexItem | None:
+        self._guard("item", rating_key)
+        return self.items.get(rating_key)
+
+    async def matches(self, rating_key: str, title: str, agent: str) -> list[PlexCandidate]:
+        self._guard("matches", {"rating_key": rating_key, "title": title, "agent": agent})
+        return list(self.candidates.get(title, []))
+
+    # ------------------------------------------------------------------ writes
+    async def match(self, rating_key: str, guid: str, name: str, year: int | None) -> None:
+        self._guard("match", {"rating_key": rating_key, "guid": guid, "name": name, "year": year})
+        if self.fail_matches:
+            raise ServiceError("Plex", "answered HTTP 500", retryable=False)
+        item = self.items.get(rating_key)
+        if item is None:
+            raise ServiceError("Plex", "not found", retryable=False)
+        if self.ignore_matches:
+            return
+        title, known_year, ids = self.titles.get(guid, (name, year, ExternalIds()))
+        self.items[rating_key] = replace(item, guid=guid, title=title, year=known_year, ids=ids)
+
+    async def unmatch(self, rating_key: str) -> None:
+        self._guard("unmatch", rating_key)
+        item = self.items.get(rating_key)
+        if item is None:
+            raise ServiceError("Plex", "not found", retryable=False)
+        self.items[rating_key] = replace(item, guid=f"local://{rating_key}", ids=ExternalIds())
+
+    def web_url(self, rating_key: str, server_id: str) -> str:
+        return f"http://plex.test/web/index.html#!/server/{server_id}/details?key=%2Flibrary%2Fmetadata%2F{rating_key}"

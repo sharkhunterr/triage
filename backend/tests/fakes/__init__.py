@@ -3,9 +3,11 @@
 from dataclasses import dataclass, field
 
 from tests.fakes.ollama import FakeOllama
+from tests.fakes.plex import FakePlex
 from tests.fakes.radarr import FakeRadarr
 from tests.fakes.seerr import FakeSeerr
 from tests.fakes.smtp import FakeMailer
+from tests.fakes.sonarr import FakeSonarr
 from tests.fakes.tmdb import FakeTmdb
 from tests.fakes.wiki import FakeWiki
 from triage.adapters.types import Adapters
@@ -20,6 +22,8 @@ class Fakes:
     seerr: FakeSeerr | None = None
     mailer: FakeMailer | None = field(default_factory=FakeMailer)
     wiki: FakeWiki | None = None
+    sonarr: FakeSonarr | None = None
+    plex: FakePlex | None = None
 
     def factory(self, _settings: AppSettings) -> Adapters:
         return Adapters(
@@ -29,4 +33,6 @@ class Fakes:
             seerr=self.seerr,
             mailer=self.mailer,
             wiki=self.wiki,
+            sonarr=self.sonarr,
+            plex=self.plex,
         )

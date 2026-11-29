@@ -37,10 +37,31 @@ export type SettingsView = {
     link_validity_days: number
   }
   wiki: { enabled: boolean }
+  sonarr: { url: string; api_key: Secret }
+  plex: { url: string; token: Secret; libraries: string[] }
+  path_mappings: PathMapping[]
+  match_check: {
+    enabled: boolean
+    correction_mode: CorrectionMode
+    wait_window_min: number
+    webhook_secret: Secret
+  }
+  match_webhook_urls: { radarr: string; sonarr: string }
 }
 
-export type Service = 'radarr' | 'tmdb' | 'ollama' | 'seerr' | 'smtp'
-export type Check = { ok: boolean; detail: string; latency_ms: number; models?: string[] }
+export type PathMapping = { plex_prefix: string; manager_prefix: string }
+export type CorrectionMode = 'report' | 'fix_on_click' | 'fix_auto'
+export type PlexLibraryCheck = { id: string; title: string; type: string; agent: string }
+
+export type Service = 'radarr' | 'tmdb' | 'ollama' | 'seerr' | 'smtp' | 'sonarr' | 'plex'
+export type Check = {
+  ok: boolean
+  detail: string
+  latency_ms: number
+  models?: string[]
+  libraries?: PlexLibraryCheck[]
+  root_folders?: string[]
+}
 export type SettingsPatch = Record<string, unknown>
 
 export const useSettings = () =>

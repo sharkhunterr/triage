@@ -470,6 +470,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plex/libraries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Plex Libraries */
+        get: operations["plex_libraries_api_v1_plex_libraries_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plex/path-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Path Preview
+         * @description A Radarr/Sonarr folder translated to Plex and back, and the Plex item found there, if any.
+         */
+        post: operations["path_preview_api_v1_plex_path_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/poll": {
         parameters: {
             query?: never;
@@ -725,6 +762,26 @@ export interface paths {
         patch: operations["update_settings_api_v1_settings_patch"];
         trace?: never;
     };
+    "/api/v1/settings/match-webhook-secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Regenerate Match Webhook Secret
+         * @description A new secret for the Radarr and Sonarr webhooks of the Plex match check — shown this once.
+         */
+        post: operations["regenerate_match_webhook_secret_api_v1_settings_match_webhook_secret_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/test/{service}": {
         parameters: {
             query?: never;
@@ -791,6 +848,23 @@ export interface paths {
         };
         /** Setup Status */
         get: operations["setup_status_api_v1_setup_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sonarr/root-folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sonarr Root Folders */
+        get: operations["sonarr_root_folders_api_v1_sonarr_root_folders_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -974,12 +1048,22 @@ export interface components {
             /** Latency Ms */
             latency_ms: number;
             /**
+             * Libraries
+             * @default []
+             */
+            libraries: components["schemas"]["PlexLibraryCheck"][];
+            /**
              * Models
              * @default []
              */
             models: string[];
             /** Ok */
             ok: boolean;
+            /**
+             * Root Folders
+             * @default []
+             */
+            root_folders: string[];
         };
         /** ChoiceBody */
         ChoiceBody: {
@@ -1281,6 +1365,25 @@ export interface components {
             /** Via */
             via: string;
         };
+        /** MappingOut */
+        MappingOut: {
+            /** Manager Prefix */
+            manager_prefix: string;
+            /** Plex Prefix */
+            plex_prefix: string;
+        };
+        /**
+         * MatchWebhookSecret
+         * @description The new secret, shown this once, inside the URLs to paste into Radarr and Sonarr.
+         */
+        MatchWebhookSecret: {
+            /** Radarr Url */
+            radarr_url: string;
+            /** Secret */
+            secret: string;
+            /** Sonarr Url */
+            sonarr_url: string;
+        };
         /** Me */
         Me: {
             /** Locale */
@@ -1318,6 +1421,40 @@ export interface components {
             /** Year */
             year: number | null;
         };
+        /**
+         * PathMapping
+         * @description One prefix Plex sees ↔ the prefix Radarr/Sonarr see for the same folder (research R5).
+         */
+        PathMapping: {
+            /** Manager Prefix */
+            manager_prefix: string;
+            /** Plex Prefix */
+            plex_prefix: string;
+        };
+        /** PlexLibraryCheck */
+        PlexLibraryCheck: {
+            /** Agent */
+            agent: string;
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Type */
+            type: string;
+        };
+        /** PlexLibraryOut */
+        PlexLibraryOut: {
+            /** Agent */
+            agent: string;
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Type */
+            type: string;
+            /** Watched */
+            watched: boolean;
+        };
         /** PresetCategoryOut */
         PresetCategoryOut: {
             /** Description */
@@ -1349,6 +1486,40 @@ export interface components {
             missing_rules: number;
             /** Name */
             name: string;
+        };
+        /** PreviewBody */
+        PreviewBody: {
+            /**
+             * Manager
+             * @enum {string}
+             */
+            manager: "radarr" | "sonarr";
+            /** Path */
+            path?: string | null;
+            /** Path Mappings */
+            path_mappings?: components["schemas"]["PathMapping"][] | null;
+        };
+        /** PreviewItem */
+        PreviewItem: {
+            /** Library Id */
+            library_id: string;
+            /** Rating Key */
+            rating_key: string;
+            /** Title */
+            title: string;
+            /** Year */
+            year: number | null;
+        };
+        /** PreviewOut */
+        PreviewOut: {
+            /** Manager Path */
+            manager_path: string | null;
+            mapping: components["schemas"]["MappingOut"] | null;
+            /** Path */
+            path: string | null;
+            plex_item: components["schemas"]["PreviewItem"] | null;
+            /** Plex Path */
+            plex_path: string | null;
         };
         /** QueuedOut */
         QueuedOut: {
@@ -1621,6 +1792,15 @@ export interface components {
         SetupStatus: {
             /** Needs Setup */
             needs_setup: boolean;
+        };
+        /** SonarrRootFolderOut */
+        SonarrRootFolderOut: {
+            /** Accessible */
+            accessible: boolean;
+            /** Free Space */
+            free_space: number | null;
+            /** Path */
+            path: string;
         };
         /** StatusOut */
         StatusOut: {
@@ -2500,6 +2680,59 @@ export interface operations {
             };
         };
     };
+    plex_libraries_api_v1_plex_libraries_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlexLibraryOut"][];
+                };
+            };
+        };
+    };
+    path_preview_api_v1_plex_path_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     poll_now_api_v1_poll_post: {
         parameters: {
             query?: never;
@@ -2962,12 +3195,32 @@ export interface operations {
             };
         };
     };
+    regenerate_match_webhook_secret_api_v1_settings_match_webhook_secret_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchWebhookSecret"];
+                };
+            };
+        };
+    };
     test_service_api_v1_settings_test__service__post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                service: "radarr" | "tmdb" | "ollama" | "seerr" | "smtp";
+                service: "radarr" | "tmdb" | "ollama" | "seerr" | "smtp" | "sonarr" | "plex";
             };
             cookie?: never;
         };
@@ -3066,6 +3319,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SetupStatus"];
+                };
+            };
+        };
+    };
+    sonarr_root_folders_api_v1_sonarr_root_folders_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SonarrRootFolderOut"][];
                 };
             };
         };

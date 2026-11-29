@@ -2,10 +2,12 @@
 
 import logging
 from typing import Any, Literal
+from urllib.parse import quote
 
 from fastapi import APIRouter, Body
 from pydantic import BaseModel, ValidationError
 
+from triage.adapters.types import ServiceError
 from triage.api.deps import AdaptersDep, Db, Owner, Settings, State
 from triage.core.errors import TriageError
 from triage.core.security import new_token
@@ -16,7 +18,7 @@ from triage.worker import queue
 router = APIRouter(tags=["settings"], dependencies=[Owner])
 log = logging.getLogger(__name__)
 
-Service = Literal["radarr", "tmdb", "ollama", "seerr", "smtp"]
+Service = Literal["radarr", "tmdb", "ollama", "seerr", "smtp", "sonarr", "plex"]
 
 
 class ServiceUnavailable(TriageError):
@@ -35,11 +37,34 @@ class RootFolderOut(BaseModel):
     is_intake: bool
 
 
+class SonarrRootFolderOut(BaseModel):
+    path: str
+    accessible: bool
+    free_space: int | None
+
+
+class PlexLibraryCheck(BaseModel):
+    id: str
+    title: str
+    type: str  # movie | show
+    agent: str
+
+
 class CheckOut(BaseModel):
     ok: bool
     detail: str
     latency_ms: int
     models: list[str] = []  # Ollama: the models installed at the address tested, for the picker
+    libraries: list[PlexLibraryCheck] = []  # Plex: its movie and show libraries, to pick the watched ones
+    root_folders: list[str] = []  # Sonarr: its root folders
+
+
+class MatchWebhookSecret(BaseModel):
+    """The new secret, shown this once, inside the URLs to paste into Radarr and Sonarr."""
+
+    secret: str
+    radarr_url: str
+    sonarr_url: str
 
 
 class WebhookSecret(BaseModel):
@@ -50,9 +75,16 @@ def _view(settings: AppSettings) -> dict[str, Any]:
     data = public_view(settings)
     base = settings.base_url or ""
     data["webhook_url"] = f"{base}/api/v1/webhooks/seerr"
+    # Radarr and Sonarr (Connect → Webhook): the secret goes in ``?secret=``, shown only when made
+    data["match_webhook_urls"] = _match_webhooks(base)
     # shown when the owner has not written their own, and to reset to
     data["ai_instructions_default"] = DEFAULT_INSTRUCTIONS
     return data
+
+
+def _match_webhooks(base: str, secret: str = "") -> dict[str, str]:
+    query = f"?secret={quote(secret, safe='')}" if secret else ""
+    return {app: f"{base}/api/v1/webhooks/{app}{query}" for app in ("radarr", "sonarr")}
 
 
 def _merged(current: AppSettings, update: dict[str, Any]) -> AppSettings:
@@ -85,12 +117,31 @@ async def update_settings(
                     code="unknown_root_folder",
                     details={"paths": unknown},
                 )
+    await _check_plex_libraries(state, settings, merged)
     await save_settings(db, merged)
     if merged.tmdb.api_key and merged.tmdb.language != settings.tmdb.language:
         await queue.enqueue(db, "refresh_titles", {})
     await db.commit()
     state.worker.wake()
     return _view(merged)
+
+
+async def _check_plex_libraries(state: State, current: AppSettings, merged: AppSettings) -> None:
+    """Watched libraries must be libraries Plex has (when Plex can be asked)."""
+    wanted = merged.plex.libraries
+    if not wanted or wanted == current.plex.libraries:
+        return
+    plex = state.adapter_factory(merged).plex
+    if plex is None:
+        return
+    known = {library.id for library in await plex.libraries()}
+    unknown = [i for i in wanted if i not in known]
+    if unknown:
+        raise InvalidSettings(
+            "These libraries are not movie or show libraries of Plex",
+            code="unknown_plex_library",
+            details={"ids": unknown},
+        )
 
 
 @router.post("/settings/test/{service}", response_model=CheckOut)
@@ -105,6 +156,8 @@ async def test_service(
         "ollama": adapters.ollama,
         "seerr": adapters.seerr,
         "smtp": adapters.mailer,
+        "sonarr": adapters.sonarr,
+        "plex": adapters.plex,
     }[service]
     if adapter is None:
         return CheckOut(ok=False, detail="not_configured", latency_ms=0)
@@ -113,8 +166,22 @@ async def test_service(
     except Exception as exc:  # a test always answers: the page shows why it failed
         log.exception("testing %s failed", service)
         return CheckOut(ok=False, detail=f"{exc.__class__.__name__}: {exc}", latency_ms=0)
-    models = await adapters.ollama.models() if service == "ollama" and check.ok and adapters.ollama else []
-    return CheckOut(ok=check.ok, detail=check.detail, latency_ms=check.latency_ms, models=models)
+    result = CheckOut(ok=check.ok, detail=check.detail, latency_ms=check.latency_ms)
+    if not check.ok:
+        return result
+    try:
+        if service == "ollama" and adapters.ollama:
+            result.models = await adapters.ollama.models()
+        elif service == "plex" and adapters.plex:
+            result.libraries = [
+                PlexLibraryCheck(id=lib.id, title=lib.title, type=lib.type, agent=lib.agent)
+                for lib in await adapters.plex.libraries()
+            ]
+        elif service == "sonarr" and adapters.sonarr:
+            result.root_folders = [f.path for f in await adapters.sonarr.root_folders()]
+    except ServiceError as exc:
+        result.ok, result.detail = False, exc.message
+    return result
 
 
 @router.post("/settings/webhook-secret", response_model=WebhookSecret)
@@ -125,6 +192,27 @@ async def regenerate_webhook_secret(db: Db, settings: Settings) -> WebhookSecret
     await save_settings(db, settings)
     await db.commit()
     return WebhookSecret(secret=secret)
+
+
+@router.post("/settings/match-webhook-secret", response_model=MatchWebhookSecret)
+async def regenerate_match_webhook_secret(db: Db, settings: Settings) -> MatchWebhookSecret:
+    """A new secret for the Radarr and Sonarr webhooks of the Plex match check — shown this once."""
+    secret = new_token()
+    settings.match_check.webhook_secret = secret
+    await save_settings(db, settings)
+    await db.commit()
+    urls = _match_webhooks(settings.base_url or "", secret)
+    return MatchWebhookSecret(secret=secret, radarr_url=urls["radarr"], sonarr_url=urls["sonarr"])
+
+
+@router.get("/sonarr/root-folders", response_model=list[SonarrRootFolderOut])
+async def sonarr_root_folders(adapters: AdaptersDep) -> list[SonarrRootFolderOut]:
+    if adapters.sonarr is None:
+        raise ServiceUnavailable("Connect Sonarr first", code="sonarr_not_configured")
+    return [
+        SonarrRootFolderOut(path=f.path, accessible=f.accessible, free_space=f.free_space)
+        for f in await adapters.sonarr.root_folders()
+    ]
 
 
 @router.get("/radarr/root-folders", response_model=list[RootFolderOut])

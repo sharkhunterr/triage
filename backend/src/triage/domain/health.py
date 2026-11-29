@@ -1,4 +1,5 @@
-"""Health of the connected services and of the categories' libraries (FR-022h, FR-030)."""
+"""Health of the connected services (Plex and Sonarr included, 002 FR-001) and of the categories'
+libraries (FR-022h, FR-030)."""
 
 import time
 from dataclasses import dataclass
@@ -33,6 +34,8 @@ class HealthCache:
             "ollama": adapters.ollama,
             "seerr": adapters.seerr,
             "smtp": adapters.mailer,
+            "sonarr": adapters.sonarr,
+            "plex": adapters.plex,
         }
         result: dict[str, ServiceState] = {}
         now = time.monotonic()

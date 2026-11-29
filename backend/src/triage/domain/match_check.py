@@ -1,0 +1,220 @@
+"""The Plex match check, as pure functions (research R3, R4).
+
+The chain: the request (when the portal has one), the Radarr movie or Sonarr series, and every
+Plex item whose files lie in its folder (after path mapping). The outcome is decided by external
+ids only — titles and years are kept as facts for the owner, never used to declare a match
+correct (FR-007).
+"""
+
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from typing import Any
+
+from triage.adapters.types import ExternalIds, PlexItem, PlexLibrary
+from triage.domain.paths import Mapping, is_under, normalize, translate
+
+MOVIE, SERIES = "movie", "series"
+PLEX_TYPE = {MOVIE: "movie", SERIES: "show"}
+
+CORRECT = "correct"
+WRONG_MATCH = "wrong_match"
+UNMATCHED = "unmatched"
+NOT_IN_PLEX = "not_in_plex"
+FOLDER_NOT_FOUND = "folder_not_found"
+MERGED = "merged"
+SPLIT = "split"
+CANNOT_VERIFY = "cannot_verify"
+WAITING = "waiting"  # not an outcome of ``compare``: the job's state while Plex catches up
+
+OUTCOMES = (
+    CORRECT,
+    WRONG_MATCH,
+    UNMATCHED,
+    NOT_IN_PLEX,
+    FOLDER_NOT_FOUND,
+    MERGED,
+    SPLIT,
+    CANNOT_VERIFY,
+    WAITING,
+)
+PROBLEMS = (WRONG_MATCH, UNMATCHED, MERGED, SPLIT)  # what the owner has to settle
+PENDING = (WAITING, NOT_IN_PLEX)  # what Plex has not picked up yet
+
+# The ids compared, in the order they are shown: IMDb is not a show id for Plex's agents, but a
+# Sonarr series may carry it, so it still counts when both sides have it.
+ID_KINDS: dict[str, tuple[str, ...]] = {MOVIE: ("tmdb", "imdb"), SERIES: ("tvdb", "tmdb", "imdb")}
+
+
+@dataclass(frozen=True)
+class ManagerItem:
+    """The Radarr movie or Sonarr series being checked."""
+
+    kind: str  # movie | series
+    id: int
+    title: str
+    year: int | None
+    ids: ExternalIds
+    folder: str
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "kind": self.kind,
+            "id": self.id,
+            "title": self.title,
+            "year": self.year,
+            "ids": self.ids.as_dict(),
+            "folder": self.folder,
+        }
+
+
+@dataclass(frozen=True)
+class RequestRef:
+    """What the request portal says was asked for."""
+
+    tmdb_id: int
+    requested_by: str | None = None
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"tmdb_id": self.tmdb_id, "requested_by": self.requested_by}
+
+
+def item_dict(item: PlexItem) -> dict[str, Any]:
+    return {
+        "rating_key": item.rating_key,
+        "library_id": item.library_id,
+        "title": item.title,
+        "year": item.year,
+        "guid": item.guid,
+        "ids": item.ids.as_dict(),
+        "folders": list(item.folders),
+    }
+
+
+class LibraryIndex:
+    """The watched Plex libraries, indexed by folder: each item is found from its own folder and
+    from every folder above it, so one lookup answers "which items lie in this folder"."""
+
+    def __init__(
+        self, libraries: Sequence[PlexLibrary], by_folder: dict[tuple[str, str], list[PlexItem]]
+    ) -> None:
+        self.libraries = tuple(libraries)
+        self._by_folder = by_folder
+
+    @classmethod
+    def build(cls, libraries: Iterable[PlexLibrary], items: Iterable[PlexItem]) -> "LibraryIndex":
+        by_folder: dict[tuple[str, str], list[PlexItem]] = {}
+        for item in items:
+            seen: set[str] = set()
+            for folder in item.folders:
+                path = normalize(folder)
+                while path and path not in seen:
+                    seen.add(path)
+                    by_folder.setdefault((item.type, path), []).append(item)
+                    parent = path.rsplit("/", 1)[0] or ("/" if path != "/" else "")
+                    path = parent if parent != path else ""
+        return cls(list(libraries), by_folder)
+
+    def items_in(self, folder: str, plex_type: str) -> tuple[PlexItem, ...]:
+        """The items of this type whose files lie in ``folder`` or below it, once each."""
+        found = self._by_folder.get((plex_type, normalize(folder)), [])
+        return tuple({i.rating_key: i for i in found}.values())
+
+    def covers(self, folder: str, plex_type: str) -> bool:
+        """``folder`` lies inside a watched library of this type."""
+        path = normalize(folder)
+        return any(
+            is_under(path, normalize(location))
+            for library in self.libraries
+            if library.type == plex_type
+            for location in library.locations
+        )
+
+    def library_ids(self, plex_type: str) -> list[str]:
+        return [library.id for library in self.libraries if library.type == plex_type]
+
+
+@dataclass(frozen=True)
+class Chain:
+    item: ManagerItem
+    request: RequestRef | None
+    plex_folder: str  # the manager folder, as Plex sees it
+    mapping: Mapping | None
+    plex_items: tuple[PlexItem, ...]
+    in_watched_library: bool
+    libraries: tuple[str, ...]  # the watched libraries of the item's kind
+
+
+@dataclass(frozen=True)
+class Outcome:
+    kind: str
+    request_mismatch: bool
+    facts: dict[str, Any]
+
+
+def build_chain(
+    item: ManagerItem, request: RequestRef | None, index: LibraryIndex, mappings: Iterable[Mapping]
+) -> Chain:
+    plex_type = PLEX_TYPE[item.kind]
+    plex_folder, mapping = translate(item.folder, mappings, to="plex")
+    return Chain(
+        item=item,
+        request=request,
+        plex_folder=plex_folder,
+        mapping=mapping,
+        plex_items=index.items_in(plex_folder, plex_type),
+        in_watched_library=index.covers(plex_folder, plex_type),
+        libraries=tuple(index.library_ids(plex_type)),
+    )
+
+
+def _compared(kind: str, manager: ExternalIds, plex: ExternalIds) -> list[dict[str, Any]]:
+    """The id kinds both sides carry, with whether they agree."""
+    rows = []
+    for key in ID_KINDS[kind]:
+        ours, theirs = getattr(manager, key), getattr(plex, key)
+        if ours is not None and theirs is not None:
+            equal = str(ours).casefold() == str(theirs).casefold()
+            rows.append({"kind": key, "manager": ours, "plex": theirs, "equal": equal})
+    return rows
+
+
+def compare(chain: Chain) -> Outcome:
+    item = chain.item
+    folder = normalize(chain.plex_folder)
+    facts: dict[str, Any] = {
+        "manager": item.as_dict(),
+        "request": chain.request.as_dict() if chain.request else None,
+        "plex_folder": folder,
+        "mapping": chain.mapping.as_dict() if chain.mapping else None,
+        "libraries": list(chain.libraries),
+        "plex_items": [item_dict(i) for i in chain.plex_items],
+        "compared": [],
+        "reason": None,
+    }
+    mismatch = bool(
+        chain.request is not None and item.ids.tmdb is not None and chain.request.tmdb_id != item.ids.tmdb
+    )
+
+    def done(kind: str, reason: str | None = None) -> Outcome:
+        facts["reason"] = reason
+        return Outcome(kind, mismatch, facts)
+
+    if not chain.plex_items:
+        if chain.in_watched_library:
+            return done(NOT_IN_PLEX)
+        return done(FOLDER_NOT_FOUND, "outside_watched_libraries")
+    if len(chain.plex_items) > 1:
+        return done(SPLIT)
+    (plex,) = chain.plex_items
+    others = [f for f in (normalize(f) for f in plex.folders) if not is_under(f, folder)]
+    if others:
+        facts["other_folders"] = others
+        return done(MERGED)
+    if plex.unmatched:
+        return done(UNMATCHED)
+    facts["compared"] = _compared(item.kind, item.ids, plex.ids)
+    if not facts["compared"]:
+        return done(CANNOT_VERIFY, "no_shared_id_kind")
+    if any(row["equal"] for row in facts["compared"]):
+        return done(CORRECT)
+    return done(WRONG_MATCH)

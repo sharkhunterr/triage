@@ -50,7 +50,14 @@ async def test_connection_tests(owner: AsyncClient, env: Env):
     assert not down["ok"]
     env.fakes.ollama = None
     missing = (await owner.post("/api/v1/settings/test/ollama", json={})).json()
-    assert missing == {"ok": False, "detail": "not_configured", "latency_ms": 0, "models": []}
+    assert missing == {
+        "ok": False,
+        "detail": "not_configured",
+        "latency_ms": 0,
+        "models": [],
+        "libraries": [],
+        "root_folders": [],
+    }
 
 
 async def test_the_ollama_test_lists_the_models_for_the_picker(owner: AsyncClient, env: Env):

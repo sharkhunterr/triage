@@ -39,7 +39,7 @@ class WorkItem(Base):
 
 
 class AuditEvent(Base):
-    """Append-only trail of every move and owner action (FR-031)."""
+    """Append-only trail of every move, Plex correction and owner action (FR-031, 002 FR-021)."""
 
     __tablename__ = "audit_event"
 
@@ -53,3 +53,4 @@ class AuditEvent(Base):
     to_path: Mapped[str | None] = mapped_column(String(500))
     result: Mapped[str] = mapped_column(String(16), default="ok")
     detail: Mapped[str | None] = mapped_column(Text)
+    match_check_id: Mapped[int | None]  # a Plex correction or undo: the check it settled

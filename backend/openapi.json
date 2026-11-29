@@ -380,6 +380,14 @@
             "title": "Latency Ms",
             "type": "integer"
           },
+          "libraries": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PlexLibraryCheck"
+            },
+            "title": "Libraries",
+            "type": "array"
+          },
           "models": {
             "default": [],
             "items": {
@@ -391,6 +399,14 @@
           "ok": {
             "title": "Ok",
             "type": "boolean"
+          },
+          "root_folders": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Root Folders",
+            "type": "array"
           }
         },
         "required": [
@@ -1354,6 +1370,48 @@
         "title": "LockOut",
         "type": "object"
       },
+      "MappingOut": {
+        "properties": {
+          "manager_prefix": {
+            "title": "Manager Prefix",
+            "type": "string"
+          },
+          "plex_prefix": {
+            "title": "Plex Prefix",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plex_prefix",
+          "manager_prefix"
+        ],
+        "title": "MappingOut",
+        "type": "object"
+      },
+      "MatchWebhookSecret": {
+        "description": "The new secret, shown this once, inside the URLs to paste into Radarr and Sonarr.",
+        "properties": {
+          "radarr_url": {
+            "title": "Radarr Url",
+            "type": "string"
+          },
+          "secret": {
+            "title": "Secret",
+            "type": "string"
+          },
+          "sonarr_url": {
+            "title": "Sonarr Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "secret",
+          "radarr_url",
+          "sonarr_url"
+        ],
+        "title": "MatchWebhookSecret",
+        "type": "object"
+      },
       "Me": {
         "properties": {
           "locale": {
@@ -1497,6 +1555,88 @@
         "title": "MovieOut",
         "type": "object"
       },
+      "PathMapping": {
+        "description": "One prefix Plex sees \u2194 the prefix Radarr/Sonarr see for the same folder (research R5).",
+        "properties": {
+          "manager_prefix": {
+            "maxLength": 500,
+            "title": "Manager Prefix",
+            "type": "string"
+          },
+          "plex_prefix": {
+            "maxLength": 500,
+            "title": "Plex Prefix",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plex_prefix",
+          "manager_prefix"
+        ],
+        "title": "PathMapping",
+        "type": "object"
+      },
+      "PlexLibraryCheck": {
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "type",
+          "agent"
+        ],
+        "title": "PlexLibraryCheck",
+        "type": "object"
+      },
+      "PlexLibraryOut": {
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "watched": {
+            "title": "Watched",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "type",
+          "agent",
+          "watched"
+        ],
+        "title": "PlexLibraryOut",
+        "type": "object"
+      },
       "PresetCategoryOut": {
         "properties": {
           "description": {
@@ -1564,6 +1704,149 @@
           "categories"
         ],
         "title": "PresetOut",
+        "type": "object"
+      },
+      "PreviewBody": {
+        "properties": {
+          "manager": {
+            "enum": [
+              "radarr",
+              "sonarr"
+            ],
+            "title": "Manager",
+            "type": "string"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          },
+          "path_mappings": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PathMapping"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path Mappings"
+          }
+        },
+        "required": [
+          "manager"
+        ],
+        "title": "PreviewBody",
+        "type": "object"
+      },
+      "PreviewItem": {
+        "properties": {
+          "library_id": {
+            "title": "Library Id",
+            "type": "string"
+          },
+          "rating_key": {
+            "title": "Rating Key",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "rating_key",
+          "title",
+          "year",
+          "library_id"
+        ],
+        "title": "PreviewItem",
+        "type": "object"
+      },
+      "PreviewOut": {
+        "properties": {
+          "manager_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manager Path"
+          },
+          "mapping": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MappingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          },
+          "plex_item": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PreviewItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plex_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plex Path"
+          }
+        },
+        "required": [
+          "path",
+          "plex_path",
+          "manager_path",
+          "mapping",
+          "plex_item"
+        ],
+        "title": "PreviewOut",
         "type": "object"
       },
       "QueuedOut": {
@@ -2189,6 +2472,36 @@
           "needs_setup"
         ],
         "title": "SetupStatus",
+        "type": "object"
+      },
+      "SonarrRootFolderOut": {
+        "properties": {
+          "accessible": {
+            "title": "Accessible",
+            "type": "boolean"
+          },
+          "free_space": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Free Space"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "accessible",
+          "free_space"
+        ],
+        "title": "SonarrRootFolderOut",
         "type": "object"
       },
       "StatusOut": {
@@ -3570,6 +3883,73 @@
         ]
       }
     },
+    "/api/v1/plex/libraries": {
+      "get": {
+        "operationId": "plex_libraries_api_v1_plex_libraries_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PlexLibraryOut"
+                  },
+                  "title": "Response Plex Libraries Api V1 Plex Libraries Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Plex Libraries",
+        "tags": [
+          "plex"
+        ]
+      }
+    },
+    "/api/v1/plex/path-preview": {
+      "post": {
+        "description": "A Radarr/Sonarr folder translated to Plex and back, and the Plex item found there, if any.",
+        "operationId": "path_preview_api_v1_plex_path_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Path Preview",
+        "tags": [
+          "plex"
+        ]
+      }
+    },
     "/api/v1/poll": {
       "post": {
         "operationId": "poll_now_api_v1_poll_post",
@@ -4215,6 +4595,28 @@
         ]
       }
     },
+    "/api/v1/settings/match-webhook-secret": {
+      "post": {
+        "description": "A new secret for the Radarr and Sonarr webhooks of the Plex match check \u2014 shown this once.",
+        "operationId": "regenerate_match_webhook_secret_api_v1_settings_match_webhook_secret_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchWebhookSecret"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Regenerate Match Webhook Secret",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
     "/api/v1/settings/test/{service}": {
       "post": {
         "description": "Test a connection, with the values being edited when given (not saved).",
@@ -4230,7 +4632,9 @@
                 "tmdb",
                 "ollama",
                 "seerr",
-                "smtp"
+                "smtp",
+                "sonarr",
+                "plex"
               ],
               "title": "Service",
               "type": "string"
@@ -4350,6 +4754,31 @@
         "summary": "Setup Status",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/sonarr/root-folders": {
+      "get": {
+        "operationId": "sonarr_root_folders_api_v1_sonarr_root_folders_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SonarrRootFolderOut"
+                  },
+                  "title": "Response Sonarr Root Folders Api V1 Sonarr Root Folders Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Sonarr Root Folders",
+        "tags": [
+          "settings"
         ]
       }
     },

@@ -9,6 +9,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from triage.domain.paths import normalize
 from triage.models import Setting
 
 SETTINGS_KEY = "app"
@@ -88,6 +89,62 @@ class WikiSettings(BaseModel):
     enabled: bool = False
 
 
+class SonarrSettings(BaseModel):
+    url: str = ""
+    api_key: str = ""
+
+    @field_validator("url")
+    @classmethod
+    def _strip(cls, value: str) -> str:
+        return value.strip().rstrip("/")
+
+
+class PlexSettings(BaseModel):
+    url: str = ""
+    token: str = ""
+    # the libraries the match check reads (ids of Plex sections); none chosen: every movie and show library
+    libraries: list[str] = Field(default_factory=list)
+
+    @field_validator("url")
+    @classmethod
+    def _strip(cls, value: str) -> str:
+        return value.strip().rstrip("/")
+
+    @field_validator("libraries")
+    @classmethod
+    def _libraries(cls, value: list[str]) -> list[str]:
+        return sorted({v.strip() for v in value if v.strip()}, key=lambda v: (len(v), v))
+
+
+def _absolute(value: str) -> str:
+    """A prefix: an absolute path (POSIX, or a Windows drive for a Plex on Windows), normalised."""
+    clean = normalize(value)
+    if not (clean.startswith("/") or (len(clean) >= 3 and clean[1] == ":" and clean[2] == "/")):
+        raise ValueError("must be an absolute path")
+    return clean
+
+
+class PathMapping(BaseModel):
+    """One prefix Plex sees ↔ the prefix Radarr/Sonarr see for the same folder (research R5)."""
+
+    plex_prefix: str = Field(max_length=500)
+    manager_prefix: str = Field(max_length=500)
+
+    @field_validator("plex_prefix", "manager_prefix")
+    @classmethod
+    def _prefix(cls, value: str) -> str:
+        return _absolute(value)
+
+
+class MatchCheckSettings(BaseModel):
+    # off by default: the movie sorting works without Plex; turning it off keeps the results
+    enabled: bool = False
+    # report: list only · fix_on_click: list, fix on the owner's tap · fix_auto: fix what is certain
+    correction_mode: Literal["report", "fix_on_click", "fix_auto"] = "fix_on_click"
+    wait_window_min: int = Field(120, ge=10, le=1440)  # how long Plex has to pick an import up
+    webhook_secret: str = ""
+
+
 class AppSettings(BaseModel):
     # False until the owner finishes (or skips) the setup wizard; set back to False to reopen it.
     wizard_completed: bool = False
@@ -99,6 +156,10 @@ class AppSettings(BaseModel):
     smtp: SmtpSettings = Field(default_factory=SmtpSettings)
     sorting: SortingSettings = Field(default_factory=SortingSettings)
     wiki: WikiSettings = Field(default_factory=WikiSettings)
+    sonarr: SonarrSettings = Field(default_factory=SonarrSettings)
+    plex: PlexSettings = Field(default_factory=PlexSettings)
+    path_mappings: list[PathMapping] = Field(default_factory=list, max_length=50)
+    match_check: MatchCheckSettings = Field(default_factory=MatchCheckSettings)
 
     @field_validator("base_url")
     @classmethod
@@ -121,12 +182,23 @@ class AppSettings(BaseModel):
     def seerr_configured(self) -> bool:
         return bool(self.seerr.url and self.seerr.api_key)
 
+    @property
+    def sonarr_configured(self) -> bool:
+        return bool(self.sonarr.url and self.sonarr.api_key)
+
+    @property
+    def plex_configured(self) -> bool:
+        return bool(self.plex.url and self.plex.token)
+
 
 SECRETS: dict[str, tuple[str, ...]] = {
     "radarr": ("api_key",),
     "tmdb": ("api_key",),
     "seerr": ("api_key", "webhook_secret"),
     "smtp": ("password",),
+    "sonarr": ("api_key",),
+    "plex": ("token",),
+    "match_check": ("webhook_secret",),
 }
 
 

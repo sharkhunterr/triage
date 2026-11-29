@@ -43,6 +43,82 @@ class RadarrMovie:
     poster_url: str | None = None
     has_file: bool = False
     added: datetime | None = None
+    imdb_id: str | None = None
+    path: str | None = None  # the movie's own folder, where its files are
+
+
+@dataclass(frozen=True)
+class ExternalIds:
+    """The identifiers a title is known by outside any one app (TMDB, IMDb, TVDB)."""
+
+    tmdb: int | None = None
+    imdb: str | None = None
+    tvdb: int | None = None
+
+    def as_dict(self) -> dict[str, int | str | None]:
+        return {"tmdb": self.tmdb, "imdb": self.imdb, "tvdb": self.tvdb}
+
+
+@dataclass(frozen=True)
+class SonarrSeries:
+    id: int
+    title: str
+    year: int | None
+    tvdb_id: int | None
+    tmdb_id: int | None
+    imdb_id: str | None
+    path: str | None
+    root_folder_path: str | None
+
+
+@dataclass(frozen=True)
+class ImportEvent:
+    """One file Radarr or Sonarr imported: the movie or the series it belongs to."""
+
+    item_id: int
+    date: datetime | None
+
+
+@dataclass(frozen=True)
+class NamingConfig:
+    folder_format: str | None  # Radarr movieFolderFormat / Sonarr seriesFolderFormat
+
+
+@dataclass(frozen=True)
+class PlexLibrary:
+    id: str
+    title: str
+    type: str  # movie | show (other kinds are never watched)
+    agent: str
+    locations: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class PlexItem:
+    """A movie or a show as Plex holds it: what it is matched to, and where its files are."""
+
+    rating_key: str
+    library_id: str
+    type: str  # movie | show
+    title: str
+    year: int | None
+    guid: str  # plex://movie/…, local://… (unmatched), com.plexapp.agents.*://… (legacy agents)
+    ids: ExternalIds
+    folders: tuple[str, ...]  # movie: each file's folder; show: the series folder(s)
+
+    @property
+    def unmatched(self) -> bool:
+        return self.guid.startswith("local://") or "agents.none://" in self.guid
+
+
+@dataclass(frozen=True)
+class PlexCandidate:
+    """A title Plex proposes for a correction (Fix Match search)."""
+
+    guid: str
+    title: str
+    year: int | None
+    score: int | None = None
 
 
 @dataclass(frozen=True)
@@ -104,6 +180,34 @@ class Radarr(Protocol):
     async def movies(self) -> list[RadarrMovie]: ...
     async def movie(self, movie_id: int) -> RadarrMovie | None: ...
     async def move(self, movie_id: int, root_folder_path: str) -> None: ...
+    async def history_since(self, since: datetime) -> list[ImportEvent]: ...
+    async def naming_config(self) -> NamingConfig: ...
+
+
+class Sonarr(Protocol):
+    """Read-only: Triage never writes to Sonarr."""
+
+    async def check(self) -> ServiceCheck: ...
+    async def root_folders(self) -> list[RootFolder]: ...
+    async def series_list(self) -> list[SonarrSeries]: ...
+    async def series(self, series_id: int) -> SonarrSeries | None: ...
+    async def history_since(self, since: datetime) -> list[ImportEvent]: ...
+    async def naming_config(self) -> NamingConfig: ...
+
+
+class Plex(Protocol):
+    """Only the calls of contracts/external-services.md. ``match`` and ``unmatch`` are the only
+    writes; nothing calls them before the corrections (user story 2) exist."""
+
+    async def check(self) -> ServiceCheck: ...
+    async def server_id(self) -> str: ...
+    async def libraries(self) -> list[PlexLibrary]: ...
+    async def library_items(self, library_id: str) -> list[PlexItem]: ...
+    async def item(self, rating_key: str) -> PlexItem | None: ...
+    async def matches(self, rating_key: str, title: str, agent: str) -> list[PlexCandidate]: ...
+    async def match(self, rating_key: str, guid: str, name: str, year: int | None) -> None: ...
+    async def unmatch(self, rating_key: str) -> None: ...
+    def web_url(self, rating_key: str, server_id: str) -> str: ...
 
 
 class Tmdb(Protocol):
@@ -144,3 +248,5 @@ class Adapters:
     seerr: Seerr | None = None
     mailer: Mailer | None = None
     wiki: Wiki | None = None
+    sonarr: Sonarr | None = None
+    plex: Plex | None = None

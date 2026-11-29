@@ -32,35 +32,35 @@ comparison. No user story can start before this phase is complete.
 
 ### Data model
 
-- [ ] T004 Create models `MatchCheck`, `PlexCorrection`, `MatchScan` per data-model.md in backend/src/triage/models/match.py, register them in backend/src/triage/models/__init__.py, and add nullable `match_check_id` to `AuditEvent` in backend/src/triage/models/work.py; generate migration backend/migrations/versions/0007_plex_match_check.py (tables, indexes on (`kind`,`manager_id`), `state`, `outcome`) and extend backend/tests/integration/test_migrations.py to upgrade/downgrade it
+- [X] T004 Create models `MatchCheck`, `PlexCorrection`, `MatchScan` per data-model.md in backend/src/triage/models/match.py, register them in backend/src/triage/models/__init__.py, and add nullable `match_check_id` to `AuditEvent` in backend/src/triage/models/work.py; generate migration backend/migrations/versions/0007_plex_match_check.py (tables, indexes on (`kind`,`manager_id`), `state`, `outcome`) and extend backend/tests/integration/test_migrations.py to upgrade/downgrade it
 
 ### Adapters and fakes (contracts/external-services.md)
 
-- [ ] T005 [P] Implement the Plex adapter (identity, sections, paged section index with `includeGuids=1` parsing `guid`, `Guid` ids, `Media/Part@file`, `Location@path`; item by ratingKey; `matches` search by `imdb-`/`tmdb-`/`tvdb-` id with the library agent; `match` PUT; `unmatch` PUT; web URL builder; only the calls listed in the contract) with typed results in backend/src/triage/adapters/plex.py and adapters/types.py, and its in-memory fake (libraries, items, scriptable match outcomes incl. "PUT ok but guid unchanged", outages) in backend/tests/fakes/plex.py
-- [ ] T006 [P] Implement the Sonarr adapter (status, root folders, series, series by id, history since with `downloadFolderImported`, naming config; read-only) in backend/src/triage/adapters/sonarr.py and its fake in backend/tests/fakes/sonarr.py
-- [ ] T007 [P] Extend the Radarr adapter with `history_since` and `naming_config` in backend/src/triage/adapters/radarr.py and its fake in backend/tests/fakes/radarr.py
-- [ ] T008 Wire Plex and Sonarr into the adapter factory and app state (optional, built from settings) in backend/src/triage/adapters/factory.py and backend/src/triage/app/state.py; inject the fakes in backend/tests/conftest.py
-- [ ] T009 [P] Write contract tests for the Plex, Sonarr and Radarr additions against the payloads of T001–T002 (id parsing for `plex://`, `local://`, legacy `com.plexapp.agents.*` guids; folder extraction for movies and shows; candidate parsing) in backend/tests/contract/test_plex_sonarr.py
+- [X] T005 [P] Implement the Plex adapter (identity, sections, paged section index with `includeGuids=1` parsing `guid`, `Guid` ids, `Media/Part@file`, `Location@path`; item by ratingKey; `matches` search by `imdb-`/`tmdb-`/`tvdb-` id with the library agent; `match` PUT; `unmatch` PUT; web URL builder; only the calls listed in the contract) with typed results in backend/src/triage/adapters/plex.py and adapters/types.py, and its in-memory fake (libraries, items, scriptable match outcomes incl. "PUT ok but guid unchanged", outages) in backend/tests/fakes/plex.py
+- [X] T006 [P] Implement the Sonarr adapter (status, root folders, series, series by id, history since with `downloadFolderImported`, naming config; read-only) in backend/src/triage/adapters/sonarr.py and its fake in backend/tests/fakes/sonarr.py
+- [X] T007 [P] Extend the Radarr adapter with `history_since` and `naming_config` in backend/src/triage/adapters/radarr.py and its fake in backend/tests/fakes/radarr.py
+- [X] T008 Wire Plex and Sonarr into the adapter factory and app state (optional, built from settings) in backend/src/triage/adapters/factory.py and backend/src/triage/app/state.py; inject the fakes in backend/tests/conftest.py
+- [X] T009 [P] Write contract tests for the Plex, Sonarr and Radarr additions against the payloads of T001–T002 (id parsing for `plex://`, `local://`, legacy `com.plexapp.agents.*` guids; folder extraction for movies and shows; candidate parsing) in backend/tests/contract/test_plex_sonarr.py
 
 ### Settings and path mapping (US5 backend)
 
-- [ ] T010 Add `SonarrSettings`, `PlexSettings` (url, token secret, libraries), `PathMapping` list and `MatchCheckSettings` (enabled, correction_mode, wait_window_min, webhook_secret secret) with validation and secret handling to backend/src/triage/core/settings.py (SECRETS map included)
-- [ ] T011 [P] Write unit tests for path mapping (longest prefix wins, identity without mapping, trailing slashes, both directions, no partial-segment match `/movies2` vs `/movies`) in backend/tests/unit/test_paths.py
-- [ ] T012 Implement path mapping (`to_plex`, `to_manager`, `normalize`) in backend/src/triage/domain/paths.py
-- [ ] T013 Extend settings API: `POST /settings/test/{sonarr,plex}` (Plex lists libraries with type/agent; Sonarr lists root folders), `GET /sonarr/root-folders`, `GET /plex/libraries`, `POST /plex/path-preview` per contracts/http-api.md in backend/src/triage/api/settings.py and a new backend/src/triage/api/plex.py router registered in backend/src/triage/app/main.py
-- [ ] T014 [P] Write integration tests for the settings additions (secrets write-only, connection tests ok/failing, library list, path preview with and without a matching Plex item) in backend/tests/integration/test_plex_settings.py
-- [ ] T015 Add Plex and Sonarr to service health on `/status` in backend/src/triage/domain/health.py and backend/src/triage/api/status.py
+- [X] T010 Add `SonarrSettings`, `PlexSettings` (url, token secret, libraries), `PathMapping` list and `MatchCheckSettings` (enabled, correction_mode, wait_window_min, webhook_secret secret) with validation and secret handling to backend/src/triage/core/settings.py (SECRETS map included)
+- [X] T011 [P] Write unit tests for path mapping (longest prefix wins, identity without mapping, trailing slashes, both directions, no partial-segment match `/movies2` vs `/movies`) in backend/tests/unit/test_paths.py
+- [X] T012 Implement path mapping (`to_plex`, `to_manager`, `normalize`) in backend/src/triage/domain/paths.py
+- [X] T013 Extend settings API: `POST /settings/test/{sonarr,plex}` (Plex lists libraries with type/agent; Sonarr lists root folders), `GET /sonarr/root-folders`, `GET /plex/libraries`, `POST /plex/path-preview` per contracts/http-api.md in backend/src/triage/api/settings.py and a new backend/src/triage/api/plex.py router registered in backend/src/triage/app/main.py
+- [X] T014 [P] Write integration tests for the settings additions (secrets write-only, connection tests ok/failing, library list, path preview with and without a matching Plex item) in backend/tests/integration/test_plex_settings.py
+- [X] T015 Add Plex and Sonarr to service health on `/status` in backend/src/triage/domain/health.py and backend/src/triage/api/status.py
 
 ### Pure comparison (research R3, R4)
 
-- [ ] T016 [P] Write unit tests for the comparison: correct by tmdb, by imdb, by tvdb; wrong match; unmatched (`local://`); not in Plex; folder not found; split; merged; cannot verify; request mismatch independent of outcome; titles/years never decide (remake pair, US/UK series) in backend/tests/unit/test_match_check.py
-- [ ] T017 Implement `compare(chain) -> Outcome(kind, facts)` and the chain builder (manager item + request + Plex items found by mapped folder in a library index) as pure functions in backend/src/triage/domain/match_check.py
+- [X] T016 [P] Write unit tests for the comparison: correct by tmdb, by imdb, by tvdb; wrong match; unmatched (`local://`); not in Plex; folder not found; split; merged; cannot verify; request mismatch independent of outcome; titles/years never decide (remake pair, US/UK series) in backend/tests/unit/test_match_check.py
+- [X] T017 Implement `compare(chain) -> Outcome(kind, facts)` and the chain builder (manager item + request + Plex items found by mapped folder in a library index) as pure functions in backend/src/triage/domain/match_check.py
 
 ### Frontend foundations
 
-- [ ] T018 Regenerate the API client (`npm run gen:api`) after T013 and add `plex` and `sonarr` keys to frontend/src/i18n/en.json and frontend/src/i18n/fr.json (section skeleton)
-- [ ] T019 Add Settings sections Plex (URL, token, test, library picker), Sonarr (URL, key, test), path mappings editor with live preview, and Plex match check (on/off, correction mode with plain-language help, waiting window, webhook URLs to copy) in frontend/src/features/settings/
-- [ ] T020 [P] Show Plex and Sonarr health on the status page in frontend/src/features/status/
+- [X] T018 Regenerate the API client (`npm run gen:api`) after T013 and add `plex` and `sonarr` keys to frontend/src/i18n/en.json and frontend/src/i18n/fr.json (section skeleton)
+- [X] T019 Add Settings sections Plex (URL, token, test, library picker), Sonarr (URL, key, test), path mappings editor with live preview, and Plex match check (on/off, correction mode with plain-language help, waiting window, webhook URLs to copy) in frontend/src/features/settings/
+- [X] T020 [P] Show Plex and Sonarr health on the status page in frontend/src/features/status/
 
 **Checkpoint**: Plex and Sonarr are connected and mapped, health is visible, and the comparison is
 proven by unit tests (covers US5).

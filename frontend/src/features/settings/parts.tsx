@@ -1,5 +1,5 @@
 import { CheckCircle2, PlugZap, XCircle } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { type FormEvent, type ReactNode, useEffect, useState } from 'react'
 import {
   type Check,
   type Service,
@@ -8,7 +8,7 @@ import {
   useOllamaModels,
   useTestService,
 } from '../../api/settings'
-import { Button, Field, Input, Select } from '../../design-system'
+import { Button, Card, Field, Input, Select } from '../../design-system'
 import { useT } from '../../i18n'
 
 export type Values = Record<string, string | number | boolean | string[]>
@@ -211,5 +211,49 @@ export function ModelPicker({
         </option>
       ))}
     </Select>
+  )
+}
+
+/** A settings card: its fields, Save, and the connection test when the section is a service. */
+export function Section({
+  title,
+  description,
+  service,
+  children,
+  onSave,
+  testPatch,
+  onTested,
+  saving,
+}: {
+  title: string
+  description: string
+  service?: Service
+  children: ReactNode
+  onSave: () => void
+  testPatch?: () => SettingsPatch
+  onTested?: (check: Check) => void
+  saving: boolean
+}) {
+  const t = useT()
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    onSave()
+  }
+  return (
+    <Card>
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        <div>
+          <h2 className="text-lg font-semibold">{title}</h2>
+          <p className="text-sm text-muted">{description}</p>
+        </div>
+        {children}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="submit" variant="primary" loading={saving}>
+            {t('common.save')}
+          </Button>
+          {service && testPatch && <TestButton service={service} patch={testPatch} onResult={onTested} />}
+        </div>
+      </form>
+    </Card>
   )
 }

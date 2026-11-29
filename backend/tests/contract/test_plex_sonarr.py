@@ -1,0 +1,298 @@
+"""The Plex and Sonarr adapters and the Radarr additions against the payloads of feature 002
+(contracts/external-services.md). The payloads are synthetic until replaced by recordings."""
+
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+from urllib.parse import parse_qs
+
+import httpx
+import pytest
+
+from tests.contract.test_adapters import Recorder
+from triage.adapters import plex as plex_module
+from triage.adapters.plex import PlexClient, parse_ids
+from triage.adapters.radarr import RadarrClient
+from triage.adapters.sonarr import SonarrClient
+from triage.adapters.types import ExternalIds, ImportEvent
+
+PAYLOADS = Path(__file__).parent / "payloads"
+MACHINE = "4f1d2c3b5a69788796a5b4c3d2e1f0a9b8c7d6e5"
+
+# Every path the Plex adapter may call (writes: match and unmatch only).
+PLEX_ALLOWED = (
+    "/identity",
+    "/library/sections",
+    "/library/sections/{id}/all",
+    "/library/metadata/{key}",
+    "/library/metadata/{key}/matches",
+    "/library/metadata/{key}/match",
+    "/library/metadata/{key}/unmatch",
+)
+
+
+def load(name: str) -> Any:
+    return json.loads((PAYLOADS / name).read_text())
+
+
+def query(request: httpx.Request) -> dict[str, str]:
+    return {k: v[0] for k, v in parse_qs(request.url.query.decode()).items()}
+
+
+def shape(path: str) -> str:
+    parts = path.split("/")
+    if path.startswith("/library/sections/") and len(parts) > 3:
+        parts[3] = "{id}"
+    if path.startswith("/library/metadata/") and len(parts) > 3:
+        parts[3] = "{key}"
+    return "/".join(parts)
+
+
+def plex(rec: Recorder) -> PlexClient:
+    return PlexClient("http://plex:32400/", "plex-token", rec.client())
+
+
+def plex_routes() -> dict[tuple[str, str], Any]:
+    return {
+        ("GET", "/identity"): load("plex/identity.json"),
+        ("GET", "/library/sections"): load("plex/sections.json"),
+        ("GET", "/library/sections/1/all"): load("plex/section_movies.json"),
+        ("GET", "/library/sections/2/all"): load("plex/section_shows.json"),
+        ("GET", "/library/metadata/102"): load("plex/metadata_102.json"),
+    }
+
+
+# ---------------------------------------------------------------------------------------- Plex
+async def test_plex_identity_and_headers():
+    rec = Recorder(plex_routes())
+    client = plex(rec)
+    check = await client.check()
+    assert check.ok and check.detail == "Plex 1.41.3.9314-a0bfb8370"
+    assert await client.server_id() == MACHINE
+    for request in rec.requests:
+        assert request.headers["X-Plex-Token"] == "plex-token"
+        assert request.headers["Accept"] == "application/json"
+        assert "plex-token" not in str(request.url)  # the token never travels in the URL
+
+
+async def test_plex_lists_only_movie_and_show_libraries():
+    libraries = await plex(Recorder(plex_routes())).libraries()
+    assert [(lib.id, lib.title, lib.type, lib.agent, lib.locations) for lib in libraries] == [
+        ("1", "Films", "movie", "tv.plex.agents.movie", ("/data/movies",)),
+        ("2", "Séries", "show", "tv.plex.agents.series", ("/data/tv",)),
+    ]
+
+
+async def test_plex_movie_section_ids_and_folders():
+    rec = Recorder(plex_routes())
+    items = {i.rating_key: i for i in await plex(rec).library_items("1")}
+    (request,) = rec.requests
+    params = query(request)
+    assert params["includeGuids"] == "1"
+    assert params["X-Plex-Container-Start"] == "0" and int(params["X-Plex-Container-Size"]) > 0
+
+    dune = items["101"]
+    assert (dune.type, dune.title, dune.year, dune.library_id) == ("movie", "Dune", 2021, "1")
+    assert dune.guid == "plex://movie/5d776b59ad5437001f79c6f8" and not dune.unmatched
+    assert dune.ids == ExternalIds(tmdb=438631, imdb="tt1160419", tvdb=13383)
+    assert dune.folders == ("/data/movies/Dune (2021)",)
+
+    assert items["103"].unmatched and items["103"].ids == ExternalIds()
+    assert items["104"].folders == ("/data/movies/Halloween (2018)", "/data/movies/Halloween (2007)")
+    assert items["105"].folders == items["106"].folders == ("/data/movies/Kill Bill (2003)",)
+    shawshank = items["107"]  # legacy agent: the id is read from the guid
+    assert shawshank.ids == ExternalIds(imdb="tt0111161") and not shawshank.unmatched
+
+
+async def test_plex_show_section_uses_the_series_folder():
+    items = {i.rating_key: i for i in await plex(Recorder(plex_routes())).library_items("2")}
+    office = items["201"]
+    assert office.type == "show" and office.folders == ("/data/tv/The Office (US)",)
+    assert office.ids == ExternalIds(tmdb=2316, imdb="tt0386676", tvdb=73244)
+    assert items["203"].ids == ExternalIds(tvdb=81189)  # com.plexapp.agents.thetvdb
+    assert items["204"].unmatched
+
+
+async def test_plex_section_is_read_page_by_page(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(plex_module, "PAGE", 3)
+    every = load("plex/section_movies.json")["MediaContainer"]["Metadata"]
+    seen: list[tuple[int, int]] = []
+
+    def page(request: httpx.Request) -> httpx.Response:
+        params = query(request)
+        start, size = int(params["X-Plex-Container-Start"]), int(params["X-Plex-Container-Size"])
+        seen.append((start, size))
+        chunk = every[start : start + size]
+        return httpx.Response(
+            200, json={"MediaContainer": {"size": len(chunk), "totalSize": len(every), "Metadata": chunk}}
+        )
+
+    client = PlexClient("http://plex:32400", "t", httpx.AsyncClient(transport=httpx.MockTransport(page)))
+    items = await client.library_items("1")
+    assert len(items) == len(every) == 7
+    assert seen == [(0, 3), (3, 3), (6, 3)]
+
+
+async def test_plex_item_by_rating_key():
+    rec = Recorder(plex_routes())
+    item = await plex(rec).item("102")
+    assert item is not None and (item.title, item.year, item.library_id) == ("The Thing", 1982, "1")
+    assert item.ids == ExternalIds(tmdb=1091, imdb="tt0084787")
+    assert item.folders == ("/data/movies/The Thing (2011)",)
+    assert query(rec.requests[0])["includeGuids"] == "1"
+    assert await plex(rec).item("999") is None  # 404: gone
+
+
+async def test_plex_match_candidates():
+    rec = Recorder({("GET", "/library/metadata/102/matches"): load("plex/matches_one.json")})
+    (one,) = await plex(rec).matches("102", "imdb-tt0905372", "tv.plex.agents.movie")
+    assert (one.guid, one.title, one.year, one.score) == (
+        "plex://movie/5d776c24eb5d26001f1df40e",
+        "The Thing",
+        2011,
+        100,
+    )
+    assert query(rec.requests[0]) == {
+        "manual": "1",
+        "title": "imdb-tt0905372",
+        "agent": "tv.plex.agents.movie",
+    }
+
+    many = Recorder({("GET", "/library/metadata/102/matches"): load("plex/matches_many.json")})
+    candidates = await plex(many).matches("102", "tmdb-60935", "tv.plex.agents.movie")
+    assert [c.year for c in candidates] == [2011, 1982, 1951]
+
+
+async def test_plex_match_and_unmatch_are_the_only_writes():
+    rec = Recorder(
+        {
+            ("PUT", "/library/metadata/102/match"): httpx.Response(200),
+            ("PUT", "/library/metadata/102/unmatch"): httpx.Response(200),
+        }
+    )
+    client = plex(rec)
+    await client.match("102", "plex://movie/5d776c24eb5d26001f1df40e", "The Thing", 2011)
+    await client.unmatch("102")
+    match, unmatch = rec.requests
+    assert query(match) == {
+        "guid": "plex://movie/5d776c24eb5d26001f1df40e",
+        "name": "The Thing",
+        "year": "2011",
+    }
+    assert (unmatch.method, unmatch.url.path) == ("PUT", "/library/metadata/102/unmatch")
+
+
+async def test_plex_calls_stay_within_the_contract():
+    rec = Recorder({**plex_routes(), ("GET", "/library/metadata/102/matches"): load("plex/matches_one.json")})
+    client = plex(rec)
+    await client.check()
+    await client.libraries()
+    for library in ("1", "2"):
+        await client.library_items(library)
+    await client.item("102")
+    await client.matches("102", "imdb-tt0905372", "tv.plex.agents.movie")
+    assert {shape(r.url.path) for r in rec.requests} <= set(PLEX_ALLOWED)
+    assert {r.method for r in rec.requests} == {"GET"}
+
+
+def test_plex_web_link():
+    url = PlexClient("http://plex:32400/", "t").web_url("102", MACHINE)
+    assert (
+        url == f"http://plex:32400/web/index.html#!/server/{MACHINE}/details?key=%2Flibrary%2Fmetadata%2F102"
+    )
+
+
+@pytest.mark.parametrize(
+    ("guid", "tags", "ids"),
+    [
+        (
+            "plex://movie/5d77",
+            ["imdb://tt1160419", "tmdb://438631", "tvdb://13383"],
+            ExternalIds(438631, "tt1160419", 13383),
+        ),
+        ("local://103", [], ExternalIds()),
+        ("com.plexapp.agents.imdb://tt0111161?lang=en", [], ExternalIds(imdb="tt0111161")),
+        ("com.plexapp.agents.themoviedb://1091?lang=fr", [], ExternalIds(tmdb=1091)),
+        ("com.plexapp.agents.thetvdb://81189/1/2?lang=en", [], ExternalIds(tvdb=81189)),
+        ("com.plexapp.agents.hama://anidb-123?lang=en", [], ExternalIds()),
+        # Guid tags win over the legacy guid when both are there
+        ("com.plexapp.agents.imdb://tt0000001?lang=en", ["imdb://tt0111161"], ExternalIds(imdb="tt0111161")),
+        ("plex://movie/x", ["tmdb://not-a-number", "other://1"], ExternalIds()),
+    ],
+)
+def test_plex_guid_parsing(guid: str, tags: list[str], ids: ExternalIds):
+    assert parse_ids(guid, tags) == ids
+
+
+# ---------------------------------------------------------------------------------------- Sonarr
+def sonarr_routes() -> dict[tuple[str, str], Any]:
+    return {
+        ("GET", "/api/v3/system/status"): load("sonarr/system_status.json"),
+        ("GET", "/api/v3/rootfolder"): load("sonarr/rootfolder.json"),
+        ("GET", "/api/v3/series"): load("sonarr/series.json"),
+        ("GET", "/api/v3/series/2"): load("sonarr/series.json")[1],
+        ("GET", "/api/v3/history/since"): load("sonarr/history_since.json"),
+        ("GET", "/api/v3/config/naming"): load("sonarr/config_naming.json"),
+    }
+
+
+async def test_sonarr_reads_series_folders_and_ids():
+    rec = Recorder(sonarr_routes())
+    sonarr = SonarrClient("http://sonarr:8989/", "sonarr-key", rec.client())
+    check = await sonarr.check()
+    assert check.ok and check.detail == "Sonarr 4.0.11.2680"
+    folders = await sonarr.root_folders()
+    assert [(f.path, f.accessible) for f in folders] == [("/tv", True), ("/anime/", False)]
+    office, shameless, breaking = await sonarr.series_list()
+    assert (office.id, office.title, office.year, office.path) == (
+        1,
+        "The Office (US)",
+        2005,
+        "/tv/The Office (US)",
+    )
+    assert (office.tvdb_id, office.tmdb_id, office.imdb_id) == (73244, 2316, "tt0386676")
+    assert office.root_folder_path == "/tv/"
+    assert (breaking.tmdb_id, breaking.imdb_id) == (None, None)  # Sonarr's 0 and absent mean "unknown"
+    assert (await sonarr.series(2)) == shameless
+    assert await sonarr.series(99) is None
+    assert all(r.headers["X-Api-Key"] == "sonarr-key" for r in rec.requests)
+    assert {r.method for r in rec.requests} == {"GET"}  # read-only
+
+
+async def test_sonarr_imports_since_and_naming():
+    rec = Recorder(sonarr_routes())
+    sonarr = SonarrClient("http://sonarr:8989", "k", rec.client())
+    since = datetime(2026, 11, 8, 11, 0, tzinfo=UTC)
+    events = await sonarr.history_since(since)
+    assert events[:2] == [
+        ImportEvent(1, datetime(2026, 11, 8, 11, 50, tzinfo=UTC)),
+        ImportEvent(1, datetime(2026, 11, 8, 11, 50, 30, tzinfo=UTC)),
+    ]
+    assert events[2].item_id == 2
+    params = query(rec.requests[0])
+    assert params["eventType"] == "downloadFolderImported"
+    assert datetime.fromisoformat(params["date"].replace("Z", "+00:00")) == since
+    assert (await sonarr.naming_config()).folder_format == "{Series TitleYear}"
+
+
+# ---------------------------------------------------------------------------------------- Radarr
+async def test_radarr_movie_folder_and_imdb_id():
+    rec = Recorder({("GET", "/api/v3/movie"): [load("radarr_movie.json")]})
+    (movie,) = await RadarrClient("http://radarr:7878", "k", rec.client()).movies()
+    assert movie.path == "/data/media/nouveaux/Toy Story (1995)" and movie.imdb_id == "tt0114709"
+
+
+async def test_radarr_imports_since_and_naming():
+    rec = Recorder(
+        {
+            ("GET", "/api/v3/history/since"): load("radarr/history_since.json"),
+            ("GET", "/api/v3/config/naming"): load("radarr/config_naming.json"),
+        }
+    )
+    radarr = RadarrClient("http://radarr:7878", "k", rec.client())
+    events = await radarr.history_since(datetime(2026, 11, 8, 11, 0, tzinfo=UTC))
+    assert [e.item_id for e in events] == [12, 14]
+    assert events[0].date == datetime(2026, 11, 8, 11, 40, tzinfo=UTC)
+    assert query(rec.requests[0])["eventType"] == "downloadFolderImported"
+    assert (await radarr.naming_config()).folder_format == "{Movie Title} ({Release Year})"

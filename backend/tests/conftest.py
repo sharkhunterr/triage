@@ -94,3 +94,13 @@ async def owner(client: AsyncClient) -> AsyncClient:
     )
     assert response.status_code == 204, response.text
     return client
+
+
+@pytest.fixture(autouse=True)
+def _fresh_plex_index() -> Iterator[None]:
+    """The Plex library index is cached between jobs: never between tests."""
+    from triage.worker.plex_index import clear_cache
+
+    clear_cache()
+    yield
+    clear_cache()

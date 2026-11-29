@@ -63,3 +63,19 @@ async def test_check_now_triggers_a_poll(owner: AsyncClient, env: Env):
     response = await owner.post("/api/v1/poll")
     assert response.status_code == 204
     assert env.state.worker.next_poll_at is not None
+
+
+async def test_plex_and_sonarr_health(owner: AsyncClient, env: Env):
+    from tests.fakes.plex import FakePlex
+    from tests.fakes.sonarr import FakeSonarr
+
+    services = (await owner.get("/api/v1/status")).json()["services"]
+    assert services["plex"]["state"] == services["sonarr"]["state"] == "disabled"
+    env.fakes.plex, env.fakes.sonarr = FakePlex(), FakeSonarr()
+    await owner.post("/api/v1/poll")  # forgets the cached probes
+    services = (await owner.get("/api/v1/status")).json()["services"]
+    assert (services["plex"]["state"], services["plex"]["detail"]) == ("ok", "Plex 1.41.3")
+    assert services["sonarr"]["state"] == "ok"
+    env.fakes.plex.down = True
+    await owner.post("/api/v1/poll")
+    assert (await owner.get("/api/v1/status")).json()["services"]["plex"]["state"] == "down"
