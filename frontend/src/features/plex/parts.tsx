@@ -41,3 +41,16 @@ export const titled = (title?: string | null, year?: number | null) =>
 
 /** A link to Plex only when it is a web address (never a javascript: or file: URL). */
 export const webLink = (url?: string | null) => (url && /^https?:\/\//i.test(url) ? url : null)
+
+const CORRECTION_TONE: Record<string, Tone> = {
+  applied: 'success',
+  failed: 'danger',
+  undone: 'neutral',
+  undo_failed: 'danger',
+}
+
+/** A correction's state in a word: applied, failed, undone, undo failed. */
+export function CorrectionState({ state }: { state: string }) {
+  const t = useT()
+  return <Badge tone={CORRECTION_TONE[state] ?? 'neutral'}>{t(`plex.correction.${state}`)}</Badge>
+}

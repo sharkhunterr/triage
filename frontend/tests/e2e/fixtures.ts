@@ -38,23 +38,30 @@ export async function expectAccessible(page: Page) {
 }
 
 /** The space a page belongs to on a phone (its bottom-bar tab) and the tabs that lead to it. */
-const SPACE: Record<string, { tab: string; pages?: string }> = {
+const SPACE: Record<string, { tab: string; pages?: string; link?: string; group?: string }> = {
   Review: { tab: 'Sorting', pages: 'Movie sorting: pages' },
   Check: { tab: 'Sorting', pages: 'Movie sorting: pages' },
   History: { tab: 'Activity', pages: 'Activity: pages' },
   Categories: { tab: 'Sorting', pages: 'Movie sorting: pages' },
   Plex: { tab: 'Matching' },
-  Naming: { tab: 'Matching', pages: 'Matching: pages' },
+  'Matching check': { tab: 'Matching', pages: 'Matching: pages', link: 'Check', group: 'Matching' },
   Status: { tab: 'Settings', pages: 'Settings: pages' },
 }
 /** The sidebar's name of a page, where it differs. */
-const SIDEBAR: Record<string, string> = { Plex: 'Matches' }
+const SIDEBAR: Record<string, string> = { Plex: 'To settle' }
 
 export async function go(page: Page, label: string) {
   // The grouped sidebar on desktop; on a phone, the bottom bar's space, then the page's tab.
   const main = page.getByRole('navigation', { name: 'Main navigation' })
   const space = SPACE[label]
   if (await page.locator('aside').isVisible()) {
+    if (space?.group) {
+      await main
+        .getByRole('list', { name: space.group })
+        .getByRole('link', { name: space.link ?? label })
+        .click()
+      return
+    }
     // History and Status live behind the tabs of Activity and Settings, on every width
     const viaTab = space?.tab === 'Activity' || space?.tab === 'Settings'
     await main
@@ -68,7 +75,10 @@ export async function go(page: Page, label: string) {
   }
   await main.getByRole('link', { name: space?.tab ?? label }).click()
   if (space?.pages) {
-    await page.getByRole('navigation', { name: space.pages }).getByRole('link', { name: label }).click()
+    await page
+      .getByRole('navigation', { name: space.pages })
+      .getByRole('link', { name: space.link ?? label })
+      .click()
   }
 }
 

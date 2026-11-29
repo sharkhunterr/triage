@@ -1,5 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CircleCheck, CircleDashed, CircleX, RefreshCw, RotateCcw, TriangleAlert } from 'lucide-react'
+import {
+  CircleCheck,
+  CircleDashed,
+  CircleX,
+  Lightbulb,
+  RefreshCw,
+  RotateCcw,
+  TriangleAlert,
+} from 'lucide-react'
 import { api, type Schemas } from '../../api/client'
 import { usePlexSummary } from '../../api/plex'
 import { Badge, Button, Card, ErrorState, PageHeader, Spinner, useToast } from '../../design-system'
@@ -103,6 +111,22 @@ export function StatusPage() {
             </p>
           )}
         </Card>
+
+        {data.tips.length > 0 && (
+          <Card className="border-info/40">
+            <h2 className="mb-2 flex items-center gap-2 font-semibold">
+              <Lightbulb className="size-4 text-info" aria-hidden /> {t('status.tips')}
+            </h2>
+            <ul className="flex flex-col gap-1 text-sm">
+              {data.tips.map((tip) => (
+                <li key={`${tip.key}-${tip.service}`}>
+                  {t(`naming.tip.${tip.service}`, { current: tip.detail || '—', hint: tip.hint })}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-xs text-muted">{t('naming.why')}</p>
+          </Card>
+        )}
 
         {data.folder_warnings.length > 0 && (
           <Card className="border-warning/40">

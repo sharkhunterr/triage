@@ -409,6 +409,11 @@ function PlexProblems() {
               ? t('dashboard.plexWaiting', { count: summary.waiting })
               : t('dashboard.plexOff')}
           </p>
+          {summary.auto_fixed > 0 && (
+            <p className="text-xs text-success">
+              {t('dashboard.plexAutoFixed', { count: summary.auto_fixed })}
+            </p>
+          )}
         </div>
         <ArrowRight className="size-4 shrink-0 text-muted" aria-hidden />
       </Card>

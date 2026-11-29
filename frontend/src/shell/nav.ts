@@ -1,6 +1,5 @@
 import {
   Activity,
-  FileText,
   FolderSearch,
   History,
   Inbox,
@@ -72,7 +71,7 @@ export const SPACES: Space[] = [
         badge: 'plex',
         end: true,
       },
-      { to: '/plex/naming', key: 'nav.plexNaming', icon: FileText },
+      { to: '/plex/scans', key: 'nav.plexScans', icon: FolderSearch },
     ],
   },
 ]

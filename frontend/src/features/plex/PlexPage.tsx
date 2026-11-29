@@ -1,7 +1,7 @@
-import { ExternalLink, Settings as SettingsIcon } from 'lucide-react'
+import { ExternalLink, Settings as SettingsIcon, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { type CheckSummary, OUTCOMES, usePlexChecks, usePlexSummary } from '../../api/plex'
+import { type CheckSummary, OUTCOMES, useMatchScans, usePlexChecks, usePlexSummary } from '../../api/plex'
 import { Card, cx, EmptyState, ErrorState, Field, PageHeader, Select, Spinner } from '../../design-system'
 import { useT } from '../../i18n'
 import { Pager, PER_PAGE } from '../review/ReviewPage'
@@ -69,10 +69,13 @@ export function PlexPage() {
   const state = params.get('state') === 'ignored' ? 'ignored' : 'open'
   const page = Math.max(1, Number(params.get('page')) || 1)
   const open = Number(params.get('check')) || null
+  const scan = Number(params.get('scan')) || undefined
+  const scans = useMatchScans()
+  const scanFolder = scan ? scans.data?.find((s) => s.id === scan)?.root_folder_path : undefined
   const [perPage, setPerPage] = useState(storedPerPage)
   const summary = usePlexSummary()
   const checks = usePlexChecks(
-    { outcome: outcome || undefined, kind: kind || undefined, state },
+    { outcome: outcome || undefined, kind: kind || undefined, state, scan },
     page,
     perPage,
   )
@@ -140,7 +143,7 @@ export function PlexPage() {
     )
   const counts = data.counts_by_outcome
   const pages = Math.max(1, Math.ceil(data.total / data.size))
-  const filtered = Boolean(outcome || kind || state !== 'open')
+  const filtered = Boolean(outcome || kind || scan || state !== 'open')
 
   return (
     <>
@@ -156,6 +159,18 @@ export function PlexPage() {
               </Link>
             </p>
           </Card>
+        )}
+        {scan && (
+          <p className="flex flex-wrap items-center gap-2 rounded-lg bg-info/10 p-2 text-sm">
+            {t('plex.scanFilter', { folder: scanFolder ?? `#${scan}` })}
+            <button
+              type="button"
+              onClick={() => update({ scan: null })}
+              className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-accent hover:bg-surface-2"
+            >
+              <X className="size-3.5" aria-hidden /> {t('plex.scanFilterClear')}
+            </button>
+          </p>
         )}
         <p className="text-sm text-muted" aria-live="polite">
           {t('plex.counts', {

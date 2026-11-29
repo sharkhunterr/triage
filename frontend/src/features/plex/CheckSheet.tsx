@@ -1,9 +1,17 @@
-import { Check, ExternalLink, EyeOff, RefreshCw, X } from 'lucide-react'
-import type { ReactNode } from 'react'
-import { type CheckDetail, useIgnore, usePlexCheck, useRecheck } from '../../api/plex'
+import { Check, ExternalLink, EyeOff, RefreshCw, Undo2, Wand2, X } from 'lucide-react'
+import { type ReactNode, useState } from 'react'
+import {
+  type CheckDetail,
+  useCandidates,
+  useFix,
+  useIgnore,
+  usePlexCheck,
+  useRecheck,
+  useUndoCorrection,
+} from '../../api/plex'
 import { Button, cx, Dialog, ErrorState, Spinner, useToast } from '../../design-system'
 import { useT } from '../../i18n'
-import { KindIcon, OutcomeBadge, titled, webLink } from './parts'
+import { CorrectionState, KindIcon, OutcomeBadge, titled, webLink } from './parts'
 
 type Compared = { kind: string; manager: string | number; plex: string | number; equal: boolean }
 
@@ -168,6 +176,124 @@ function Facts({ check }: { check: CheckDetail }) {
   )
 }
 
+/** "Fix in Plex": the title Plex's Fix Match finds for the expected ids; a choice when several. */
+function FixPanel({ check }: { check: CheckDetail }) {
+  const t = useT()
+  const toast = useToast()
+  const found = useCandidates(check.id, true)
+  const fix = useFix()
+  const [chosen, setChosen] = useState<string | null>(null)
+  const list = found.data ?? []
+  const apply = (candidate?: string) =>
+    fix.mutate(
+      { id: check.id, candidate },
+      {
+        onSuccess: () => toast(t('plex.fixQueued'), 'success'),
+        onError: (error) => toast(error.message, 'danger'),
+      },
+    )
+  return (
+    <section aria-labelledby="fix" className="flex flex-col gap-2 rounded-lg border border-accent/40 p-3">
+      <h3 id="fix" className="font-semibold">
+        {t('plex.fixTitle')}
+      </h3>
+      {found.isPending ? (
+        <Spinner label={t('plex.searching')} />
+      ) : found.isError ? (
+        <p className="text-sm text-danger">{t('plex.searchFailed')}</p>
+      ) : list.length === 0 ? (
+        <p className="text-sm text-muted">{t('plex.fixError.no_candidate')}</p>
+      ) : list.length === 1 && list[0] ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-sm">{t('plex.fixTo', { title: titled(list[0].title, list[0].year) })}</p>
+          <Button
+            icon={<Wand2 className="size-4" aria-hidden />}
+            loading={fix.isPending}
+            onClick={() => apply()}
+          >
+            {t('plex.fix')}
+          </Button>
+        </div>
+      ) : (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 text-sm">{t('plex.fixChoose')}</legend>
+          {list.map((candidate) => (
+            <label key={candidate.guid} className="flex items-center gap-2 text-sm">
+              <input
+                type="radio"
+                name="candidate"
+                checked={chosen === candidate.guid}
+                onChange={() => setChosen(candidate.guid)}
+              />
+              {titled(candidate.title, candidate.year)}
+            </label>
+          ))}
+          <div>
+            <Button
+              icon={<Wand2 className="size-4" aria-hidden />}
+              disabled={!chosen}
+              loading={fix.isPending}
+              onClick={() => chosen && apply(chosen)}
+            >
+              {t('plex.fix')}
+            </Button>
+          </div>
+        </fieldset>
+      )}
+      <p className="text-xs text-muted">{t('plex.fixSafe')}</p>
+    </section>
+  )
+}
+
+/** What Triage changed in Plex for this item, with the undo of an applied correction. */
+function Corrections({ check }: { check: CheckDetail }) {
+  const t = useT()
+  const toast = useToast()
+  const undo = useUndoCorrection()
+  if (check.corrections.length === 0) return null
+  return (
+    <section aria-labelledby="corrections" className="flex flex-col gap-2">
+      <h3 id="corrections" className="font-semibold">
+        {t('plex.corrections')}
+      </h3>
+      <ul className="flex flex-col gap-2">
+        {check.corrections.map((c) => (
+          <li
+            key={c.id}
+            className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-2 text-sm"
+          >
+            <CorrectionState state={c.state} />
+            <span className="min-w-0 flex-1">
+              {titled(c.previous_title, c.previous_year)} →{' '}
+              {c.new_title ? titled(c.new_title, c.new_year) : '—'}
+              <span className="block text-xs text-muted">
+                {t(c.actor === 'triage' ? 'plex.byTriage' : 'plex.byOwner')} · {when(c.created_at)}
+                {c.error ? ` · ${t(`plex.fixError.${c.error}`)}` : ''}
+              </span>
+            </span>
+            {c.state === 'applied' && (
+              <Button
+                size="sm"
+                variant="secondary"
+                icon={<Undo2 className="size-4" aria-hidden />}
+                loading={undo.isPending}
+                onClick={() =>
+                  undo.mutate(c.id, {
+                    onSuccess: () => toast(t('plex.undoQueued'), 'success'),
+                    onError: (error) => toast(error.message, 'danger'),
+                  })
+                }
+              >
+                {t('plex.undo')}
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 /** One check, explained: expected against what Plex shows, the facts behind, and what to do. */
 export function CheckSheet({ id, onClose }: { id: number | null; onClose: () => void }) {
   const t = useT()
@@ -214,6 +340,8 @@ export function CheckSheet({ id, onClose }: { id: number | null; onClose: () => 
             </p>
           )}
           <Sides check={check} />
+          {allowed.has('fix') && <FixPanel check={check} />}
+          <Corrections check={check} />
           <Facts check={check} />
           <div className="flex flex-wrap gap-2">
             {allowed.has('open_in_plex') && plexLink && (

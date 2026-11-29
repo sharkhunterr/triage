@@ -510,6 +510,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plex/checks/{check_id}/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check Candidates
+         * @description The titles Plex's Fix Match finds for the expected ids: the owner picks one when several.
+         */
+        get: operations["check_candidates_api_v1_plex_checks__check_id__candidates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plex/checks/{check_id}/fix": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fix
+         * @description Correct the match in Plex (FR-017): queued, applied by the worker, checked, undoable.
+         */
+        post: operations["fix_api_v1_plex_checks__check_id__fix_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plex/checks/{check_id}/ignore": {
         parameters: {
             query?: never;
@@ -544,6 +584,47 @@ export interface paths {
          * @description Check this movie or series again now (FR-012), reading Plex afresh.
          */
         post: operations["recheck_api_v1_plex_checks__check_id__recheck_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plex/corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Corrections
+         * @description Every correction made in Plex, newest first, for the history.
+         */
+        get: operations["list_corrections_api_v1_plex_corrections_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plex/corrections/{correction_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo
+         * @description Put the previous match back (FR-021). Undoing an automatic correction keeps the item away
+         *     from automatic corrections for good (FR-022). Allowed in every mode: undoing is always safe.
+         */
+        post: operations["undo_api_v1_plex_corrections__correction_id__undo_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -587,6 +668,85 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plex/scans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Match Scans */
+        get: operations["list_match_scans_api_v1_plex_scans_get"];
+        put?: never;
+        /**
+         * Start Match Scan
+         * @description Check every movie or series of a root folder against Plex. Changes nothing in Plex.
+         */
+        post: operations["start_match_scan_api_v1_plex_scans_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plex/scans/{scan_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Match Scan */
+        get: operations["get_match_scan_api_v1_plex_scans__scan_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Match Scan
+         * @description Removes a finished scan; its open problems leave the list, corrections stay in the history.
+         */
+        delete: operations["delete_match_scan_api_v1_plex_scans__scan_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plex/scans/{scan_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Match Scan */
+        post: operations["cancel_match_scan_api_v1_plex_scans__scan_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plex/scans/{scan_id}/fix-certain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fix Certain
+         * @description Correct every wrong or unmatched item of the scan whose right title Plex finds alone.
+         */
+        post: operations["fix_certain_api_v1_plex_scans__scan_id__fix_certain_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plex/summary": {
         parameters: {
             query?: never;
@@ -599,6 +759,26 @@ export interface paths {
          * @description The dashboard's count of open Plex problems (FR-015) and the status page's last check.
          */
         get: operations["summary_api_v1_plex_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plex/tips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Plex Tips
+         * @description Radarr or Sonarr folder names without the id Plex matches on, and what to add.
+         */
+        get: operations["plex_tips_api_v1_plex_tips_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1130,6 +1310,17 @@ export interface components {
             /** Failed */
             failed: number[];
         };
+        /** CandidateOut */
+        CandidateOut: {
+            /** Guid */
+            guid: string;
+            /** Score */
+            score: number | null;
+            /** Title */
+            title: string;
+            /** Year */
+            year: number | null;
+        };
         /** CategoryIn */
         CategoryIn: {
             /**
@@ -1347,6 +1538,56 @@ export interface components {
             state: string;
             /** Undone At */
             undone_at: string | null;
+        };
+        /**
+         * CorrectionRow
+         * @description A correction in the history: what it changed, on which movie or series.
+         */
+        CorrectionRow: {
+            /** Actor */
+            actor: string;
+            /** Check Id */
+            check_id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Error */
+            error: string | null;
+            /** Id */
+            id: number;
+            /** Kind */
+            kind: string;
+            /** Manager Id */
+            manager_id: number;
+            /** New Title */
+            new_title: string | null;
+            /** New Year */
+            new_year: number | null;
+            /** Plex Web Url */
+            plex_web_url: string | null;
+            /** Previous Title */
+            previous_title: string;
+            /** Previous Year */
+            previous_year: number | null;
+            /** Rating Key */
+            rating_key: string;
+            /** State */
+            state: string;
+            /** Title */
+            title: string;
+            /** Undone At */
+            undone_at: string | null;
+            /** Year */
+            year: number | null;
+        };
+        /** CorrectionsPage */
+        CorrectionsPage: {
+            /** Items */
+            items: components["schemas"]["CorrectionRow"][];
+            /** Next Cursor */
+            next_cursor: number | null;
         };
         /** Counts */
         Counts: {
@@ -1609,6 +1850,16 @@ export interface components {
              */
             updated_at: string;
         };
+        /** FixBody */
+        FixBody: {
+            /** Candidate Guid */
+            candidate_guid?: string | null;
+        };
+        /** FixedCount */
+        FixedCount: {
+            /** Queued */
+            queued: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1666,6 +1917,34 @@ export interface components {
             /** Plex Prefix */
             plex_prefix: string;
         };
+        /** MatchScanOut */
+        MatchScanOut: {
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /** Done */
+            done: number;
+            /** Finished At */
+            finished_at: string | null;
+            /** Fixable */
+            fixable: number;
+            /** Id */
+            id: number;
+            /** Manager */
+            manager: string;
+            /** Root Folder Path */
+            root_folder_path: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** State */
+            state: string;
+            /** Total */
+            total: number;
+        };
         /**
          * MatchWebhookSecret
          * @description The new secret, shown this once, inside the URLs to paste into Radarr and Sonarr.
@@ -1714,6 +1993,17 @@ export interface components {
             tmdb_id: number | null;
             /** Year */
             year: number | null;
+        };
+        /** NamingTipOut */
+        NamingTipOut: {
+            /** Detail */
+            detail: string;
+            /** Hint */
+            hint: string;
+            /** Key */
+            key: string;
+            /** Service */
+            service: string;
         };
         /**
          * PathMapping
@@ -1780,6 +2070,8 @@ export interface components {
         };
         /** PlexSummary */
         PlexSummary: {
+            /** Auto Fixed */
+            auto_fixed: number;
             /** Correction Mode */
             correction_mode: string;
             /** Enabled */
@@ -2054,6 +2346,16 @@ export interface components {
              */
             started_at: string;
         };
+        /** ScanBody */
+        ScanBody: {
+            /**
+             * Manager
+             * @enum {string}
+             */
+            manager: "radarr" | "sonarr";
+            /** Root Folder Path */
+            root_folder_path: string;
+        };
         /** ScanIn */
         ScanIn: {
             /**
@@ -2178,6 +2480,8 @@ export interface components {
             services: {
                 [key: string]: components["schemas"]["ServiceOut"];
             };
+            /** Tips */
+            tips: components["schemas"]["TipOut"][];
         };
         /** StepOut */
         StepOut: {
@@ -2201,6 +2505,17 @@ export interface components {
         Stopped: {
             /** Stopped */
             stopped: number;
+        };
+        /** TipOut */
+        TipOut: {
+            /** Detail */
+            detail: string;
+            /** Hint */
+            hint: string;
+            /** Key */
+            key: string;
+            /** Service */
+            service: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -3038,6 +3353,7 @@ export interface operations {
                 outcome?: ("correct" | "wrong_match" | "unmatched" | "not_in_plex" | "folder_not_found" | "merged" | "split" | "cannot_verify" | "waiting" | "request_mismatch")[] | null;
                 kind?: ("movie" | "series") | null;
                 state?: "open" | "fixed" | "closed" | "ignored";
+                scan?: number | null;
                 page?: number;
                 size?: number;
             };
@@ -3098,6 +3414,72 @@ export interface operations {
             };
         };
     };
+    check_candidates_api_v1_plex_checks__check_id__candidates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                check_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    fix_api_v1_plex_checks__check_id__fix_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                check_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FixBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Queued"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     ignore_api_v1_plex_checks__check_id__ignore_post: {
         parameters: {
             query?: never;
@@ -3135,6 +3517,70 @@ export interface operations {
             header?: never;
             path: {
                 check_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Queued"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_corrections_api_v1_plex_corrections_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                cursor?: number | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorrectionsPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_api_v1_plex_corrections__correction_id__undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                correction_id: number;
             };
             cookie?: never;
         };
@@ -3213,6 +3659,181 @@ export interface operations {
             };
         };
     };
+    list_match_scans_api_v1_plex_scans_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchScanOut"][];
+                };
+            };
+        };
+    };
+    start_match_scan_api_v1_plex_scans_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScanBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchScanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_match_scan_api_v1_plex_scans__scan_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scan_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchScanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_match_scan_api_v1_plex_scans__scan_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scan_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_match_scan_api_v1_plex_scans__scan_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scan_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchScanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    fix_certain_api_v1_plex_scans__scan_id__fix_certain_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scan_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixedCount"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     summary_api_v1_plex_summary_get: {
         parameters: {
             query?: never;
@@ -3229,6 +3850,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlexSummary"];
+                };
+            };
+        };
+    };
+    plex_tips_api_v1_plex_tips_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NamingTipOut"][];
                 };
             };
         };

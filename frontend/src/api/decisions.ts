@@ -18,9 +18,10 @@ export const useDecision = (id: number) =>
 
 export type DecisionFilters = { status?: string[]; source?: string; category?: number; q?: string }
 
-export function useDecisionPages(filters: DecisionFilters) {
+export function useDecisionPages(filters: DecisionFilters, enabled = true) {
   return useInfiniteQuery({
     queryKey: ['decisions', filters],
+    enabled,
     initialPageParam: undefined as number | undefined,
     queryFn: ({ pageParam }) => {
       const params = new URLSearchParams()

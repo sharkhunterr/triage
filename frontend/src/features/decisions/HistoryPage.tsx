@@ -4,9 +4,11 @@ import { useIntl } from 'react-intl'
 import { useSearchParams } from 'react-router'
 import { useCategories } from '../../api/categories'
 import { type DecisionFilters, type DecisionSummary, useDecisionPages } from '../../api/decisions'
+import { type CorrectionRow as Correction, useCorrectionPages } from '../../api/plex'
 import { Button, EmptyState, ErrorState, Input, PageHeader, Select, Spinner } from '../../design-system'
 import { useT } from '../../i18n'
 import { categoryColor } from '../categories/colors'
+import { CorrectionRow } from '../plex/CorrectionRow'
 import { type Places, TimelineRow, usePlaces } from './Timeline'
 import { UndoMoves } from './UndoMoves'
 
@@ -29,19 +31,24 @@ function DayStrip({ items, place }: { items: DecisionSummary[]; place: Places })
   )
 }
 
-/** The decisions by day, newest first: today, yesterday, then dates. */
-function byDay(items: DecisionSummary[]) {
-  const days = new Map<string, { key: string; at: string; items: DecisionSummary[] }>()
-  for (const decision of items) {
-    const at = decision.decided_at ?? decision.created_at
-    const date = new Date(at)
+type Entry =
+  | { type: 'decision'; at: string; decision: DecisionSummary }
+  | { type: 'correction'; at: string; correction: Correction }
+
+/** Sorting decisions and Plex corrections by day, newest first: today, yesterday, then dates. */
+function byDay(entries: Entry[]) {
+  const days = new Map<string, { key: string; at: string; items: Entry[] }>()
+  for (const entry of [...entries].sort((a, b) => b.at.localeCompare(a.at))) {
+    const date = new Date(entry.at)
     const key = `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`
-    const day = days.get(key) ?? { key, at, items: [] }
-    day.items.push(decision)
+    const day = days.get(key) ?? { key, at: entry.at, items: [] }
+    day.items.push(entry)
     days.set(key, day)
   }
   return [...days.values()]
 }
+
+const TYPES = ['', 'sorting', 'matching'] as const
 
 function DayTitle({ at }: { at: string }) {
   const t = useT()
@@ -86,14 +93,29 @@ export function HistoryPage() {
     category: params.get('category') ? Number(params.get('category')) : undefined,
     q: params.get('q') ?? undefined,
   }
-  const pages = useDecisionPages(filters)
+  const type = (TYPES as readonly string[]).includes(params.get('type') ?? '')
+    ? (params.get('type') ?? '')
+    : ''
+  // the status and category filters are about sorting: the Plex corrections leave the view
+  const sortingOnly = type === 'sorting' || Boolean(filters.status?.length || filters.category)
+  const pages = useDecisionPages(filters, type !== 'matching')
+  const fixes = useCorrectionPages(filters.q, !sortingOnly)
   const update = (key: string, value: string) => {
     const next = new URLSearchParams(params)
     if (value) next.set(key, value)
     else next.delete(key)
     setParams(next, { replace: true })
   }
-  const items = pages.data?.pages.flatMap((p) => p.items) ?? []
+  const decisions = type === 'matching' ? [] : (pages.data?.pages.flatMap((p) => p.items) ?? [])
+  const corrections = sortingOnly ? [] : (fixes.data?.pages.flatMap((p) => p.items) ?? [])
+  const entries: Entry[] = [
+    ...decisions.map((d) => ({ type: 'decision' as const, at: d.decided_at ?? d.created_at, decision: d })),
+    ...corrections.map((c) => ({ type: 'correction' as const, at: c.created_at, correction: c })),
+  ]
+  const active = [type !== 'matching' && pages, !sortingOnly && fixes].filter((q) => q !== false)
+  const pending = active.some((q) => q.isPending)
+  const failed = active.find((q) => q.isError)
+  const more = active.some((q) => q.hasNextPage)
   const place = usePlaces()
 
   return (
@@ -101,7 +123,7 @@ export function HistoryPage() {
       <PageHeader title={t('history.title')} description={t('history.subtitle')} actions={<UndoMoves />} />
       <form
         aria-label={t('history.search')}
-        className="mb-4 grid gap-2 sm:grid-cols-4"
+        className="mb-4 grid gap-2 sm:grid-cols-5"
         onSubmit={(e) => {
           e.preventDefault()
           update('q', query.trim())
@@ -118,8 +140,16 @@ export function HistoryPage() {
             onBlur={() => update('q', query.trim())}
           />
         </div>
+        <Select aria-label={t('history.type')} value={type} onChange={(e) => update('type', e.target.value)}>
+          {TYPES.map((value) => (
+            <option key={value || 'all'} value={value}>
+              {t(`history.type.${value || 'all'}`)}
+            </option>
+          ))}
+        </Select>
         <Select
           aria-label={t('history.status')}
+          disabled={type === 'matching'}
           value={filters.status?.[0] ?? ''}
           onChange={(e) => update('status', e.target.value)}
         >
@@ -132,6 +162,7 @@ export function HistoryPage() {
         </Select>
         <Select
           aria-label={t('decision.category')}
+          disabled={type === 'matching'}
           value={params.get('category') ?? ''}
           onChange={(e) => update('category', e.target.value)}
         >
@@ -144,19 +175,19 @@ export function HistoryPage() {
         </Select>
       </form>
 
-      {pages.isPending && <Spinner label={t('common.loading')} />}
-      {pages.isError && (
+      {pending && <Spinner label={t('common.loading')} />}
+      {failed && (
         <ErrorState
           title={t('common.error')}
-          onRetry={() => pages.refetch()}
+          onRetry={() => failed.refetch()}
           retryLabel={t('common.retry')}
         />
       )}
-      {pages.isSuccess && items.length === 0 && (
+      {!pending && !failed && entries.length === 0 && (
         <EmptyState title={t('history.emptyTitle')} description={t('history.emptyText')} />
       )}
       <div className="mx-auto flex max-w-3xl flex-col gap-5">
-        {byDay(items).map(({ key, at, items: day }) => (
+        {byDay(entries).map(({ key, at, items: day }) => (
           <section key={key} aria-labelledby={`day-${key}`}>
             <h2
               id={`day-${key}`}
@@ -167,22 +198,37 @@ export function HistoryPage() {
                 {day.length}
               </span>
               <span className="ml-auto">
-                <DayStrip items={day} place={place} />
+                <DayStrip
+                  items={day.flatMap((e) => (e.type === 'decision' ? [e.decision] : []))}
+                  place={place}
+                />
               </span>
             </h2>
             <ul className="divide-y divide-border overflow-hidden rounded-card border border-border bg-surface">
-              {day.map((decision) => (
-                <li key={decision.id}>
-                  <TimelineRow decision={decision} place={place} />
-                </li>
-              ))}
+              {day.map((entry) =>
+                entry.type === 'decision' ? (
+                  <li key={`d${entry.decision.id}`}>
+                    <TimelineRow decision={entry.decision} place={place} />
+                  </li>
+                ) : (
+                  <li key={`c${entry.correction.id}`}>
+                    <CorrectionRow correction={entry.correction} />
+                  </li>
+                ),
+              )}
             </ul>
           </section>
         ))}
       </div>
-      {pages.hasNextPage && (
+      {more && (
         <div className="mt-4 flex justify-center">
-          <Button loading={pages.isFetchingNextPage} onClick={() => pages.fetchNextPage()}>
+          <Button
+            loading={pages.isFetchingNextPage || fixes.isFetchingNextPage}
+            onClick={() => {
+              if (type !== 'matching' && pages.hasNextPage) pages.fetchNextPage()
+              if (!sortingOnly && fixes.hasNextPage) fixes.fetchNextPage()
+            }}
+          >
             {t('history.more')}
           </Button>
         </div>

@@ -373,7 +373,6 @@ export function MatchCheckSection({ view, saving, persist }: Props) {
           </Select>
         )}
       </Field>
-      <p className="rounded-lg bg-info/10 p-3 text-xs text-info">{t('settings.correctionModeSoon')}</p>
       <Field label={t('settings.waitWindow')} hint={t('settings.waitWindowHint')}>
         {(id, desc) => (
           <Input
