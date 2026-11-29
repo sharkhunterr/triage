@@ -748,7 +748,7 @@
   "status.matchCheckOff": "off",
   "nav.space.sorting": "Movie sorting",
   "nav.space.sortingShort": "Sorting",
-  "nav.space.plex": "Plex",
+  "nav.space.plex": "Matching",
   "nav.plexMatches": "Matches",
   "nav.plexNaming": "Naming",
   "nav.more": "More",
@@ -763,10 +763,11 @@
   "settings.tab.general": "General",
   "settings.tab.connections": "Connections",
   "settings.tab.sorting": "Movie sorting",
-  "settings.tab.plex": "Plex",
+  "settings.tab.plex": "Matching",
   "settings.tab.notifications": "Notifications",
   "settings.general": "Triage's address",
   "settings.generalHint": "The address Triage is reached at: used in the links of the emails and the webhook addresses.",
   "settings.intakeSection": "Intake folders",
-  "nav.activityNow": "Now"
+  "nav.activityNow": "Now",
+  "nav.space.plexShort": "Matching"
 }

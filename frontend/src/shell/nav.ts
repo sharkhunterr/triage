@@ -60,7 +60,7 @@ export const SPACES: Space[] = [
   {
     id: 'plex',
     key: 'nav.space.plex',
-    short: 'nav.space.plex',
+    short: 'nav.space.plexShort',
     icon: MonitorPlay,
     to: '/plex',
     paths: ['/plex'],

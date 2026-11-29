@@ -748,7 +748,7 @@
   "status.matchCheckOff": "désactivé",
   "nav.space.sorting": "Tri des films",
   "nav.space.sortingShort": "Tri",
-  "nav.space.plex": "Plex",
+  "nav.space.plex": "Correspondances",
   "nav.plexMatches": "Associations",
   "nav.plexNaming": "Nommage",
   "nav.more": "Plus",
@@ -763,10 +763,11 @@
   "settings.tab.general": "Général",
   "settings.tab.connections": "Connexions",
   "settings.tab.sorting": "Tri des films",
-  "settings.tab.plex": "Plex",
+  "settings.tab.plex": "Correspondances",
   "settings.tab.notifications": "Notifications",
   "settings.general": "Adresse de Triage",
   "settings.generalHint": "L'adresse à laquelle on joint Triage : elle sert aux liens des emails et aux adresses des webhooks.",
   "settings.intakeSection": "Dossiers d'entrée",
-  "nav.activityNow": "En cours"
+  "nav.activityNow": "En cours",
+  "nav.space.plexShort": "Corresp."
 }

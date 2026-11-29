@@ -43,8 +43,8 @@ const SPACE: Record<string, { tab: string; pages?: string }> = {
   Check: { tab: 'Sorting', pages: 'Movie sorting: pages' },
   History: { tab: 'Activity', pages: 'Activity: pages' },
   Categories: { tab: 'Sorting', pages: 'Movie sorting: pages' },
-  Plex: { tab: 'Plex' },
-  Naming: { tab: 'Plex', pages: 'Plex: pages' },
+  Plex: { tab: 'Matching' },
+  Naming: { tab: 'Matching', pages: 'Matching: pages' },
   Settings: { tab: 'More' },
   Status: { tab: 'More' },
 }
