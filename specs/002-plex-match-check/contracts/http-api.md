@@ -13,28 +13,30 @@ generated OpenAPI client).
 | GET | `/plex/libraries` | `[{id, title, type, agent, watched}]` |
 | POST | `/plex/path-preview` | `{path, manager: radarr\|sonarr}` → `{plex_path, manager_path, mapping, plex_item?}` |
 
-## Plex tab
+## Matching › To settle (the problems found on arrival)
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/plex/checks` | current checks; query `outcome` (repeatable), `kind` (`movie\|series`), `state` (default `open`), `page`, `size` (12–96) → `{items, total, counts_by_outcome}`; correct items only in `counts_by_outcome` |
+| GET | `/plex/checks` | current checks; query `outcome` (repeatable), `kind` (`movie\|series`), `state` (default `open`), `scan` (one scan's results), `page`, `size` (12–96) → `{items, total, counts_by_outcome}`; correct items only in `counts_by_outcome` |
 | GET | `/plex/checks/{id}` | full chain, facts, Plex link (`plex_web_url`), corrections, allowed actions |
 | POST | `/plex/checks/{id}/recheck` | enqueue a re-check → 202 |
-| POST | `/plex/checks/{id}/fix` | body `{candidate_guid?}`; allowed when mode ≠ `report`; 409 if outcome not fixable (`merged`, `split`, `cannot_verify`); → 202 with correction id |
+| POST | `/plex/checks/{id}/fix` | body `{candidate_guid?}` (only a title Plex itself offers is applied); 403 `report_mode` in Observation; 409 `not_fixable` unless open `wrong_match`/`unmatched` with one Plex item; → 202 `{queued}` (the worker applies, verifies, reverts on failure) |
 | GET | `/plex/checks/{id}/candidates` | Plex candidates for the expected ids (owner chooses when several) |
 | POST | `/plex/checks/{id}/ignore` | state → `ignored` |
 | POST | `/plex/corrections/{id}/undo` | → 202; sets `auto_fix_blocked` on the item when the correction was automatic |
-| GET | `/plex/summary` | `{open_problems, waiting, last_check_at}` for the dashboard |
+| GET | `/plex/corrections` | every correction newest first for Activity › History (filter *Matching*); query `q`, `cursor`, `limit` → `{items, next_cursor}` |
+| GET | `/plex/tips` | naming tips (US6), same as `GET /status` `tips` |
+| GET | `/plex/summary` | `{open_problems, waiting, auto_fixed, last_check_at}` for the dashboard |
 
-## Scans
+## Matching › Check (library scans)
 
 | Method | Path | Notes |
 |---|---|---|
 | POST | `/plex/scans` | `{manager: radarr\|sonarr, root_folder_path}` → 201 scan |
 | GET | `/plex/scans` · `/plex/scans/{id}` | progress, counts per outcome |
 | POST | `/plex/scans/{id}/cancel` | |
-| POST | `/plex/scans/{id}/fix-certain` | applies every certain correction of the scan (mode ≠ `report`) → 202 |
-| DELETE | `/plex/scans/{id}` | removes a finished scan and its open checks; corrections stay in history |
+| POST | `/plex/scans/{id}/fix-certain` | queues a correction of every fixable item, applied only when Plex finds a single title (mode ≠ `report`) → 202 `{queued}` |
+| DELETE | `/plex/scans/{id}` | removes a finished scan; its open checks are closed (`scan_deleted`), corrections stay in history |
 
 ## Webhooks (*public*, secret-protected)
 
@@ -47,5 +49,5 @@ Wrong or missing secret → 401; unknown event → 202 ignored. The endpoint onl
 
 ## Status
 
-`GET /status` gains `plex` and `sonarr` service health and `tips: [{key, service, detail}]`
+`GET /status` gains `plex` and `sonarr` service health and `tips: [{key, service, detail, hint}]`
 (`naming_hint_missing` for Radarr/Sonarr, R6).

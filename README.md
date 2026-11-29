@@ -47,6 +47,9 @@ Triage does it for you:
   hundreds of proposals, and a movie's sheet always takes you back where you came from.
 - **Works without the AI** — rules alone sort most movies; the AI only helps with the ambiguous ones
   (adult animation, live action mixed with animation…).
+- **Plex matches, checked** — when Radarr or Sonarr imports a movie or a series, Triage checks that
+  Plex matched it to the same title (by TMDB, IMDb and TVDB ids). Wrong matches are listed, fixed in
+  one tap or automatically when the right title is certain, and every correction can be undone.
 - **Phone and desktop**, English and French, light and dark.
 
 | Review queue | A decision, explained | On a phone |
@@ -117,6 +120,24 @@ A movie is moved when the confidence reaches the **threshold** (80 % by default)
 categories are far enough apart (**margin**, 20 by default). Otherwise — and when the AI is consulted
 but unsure, unreachable, or slow — it waits for you. The AI's choice counts as one more signal
 (`AI weight × its confidence`) and can never override a decisive rule.
+
+## Plex match check
+
+Optional, under **Matching** in the menu. Settings › Connections: Plex (address and token, then
+the libraries to watch) and Sonarr. Settings › Matching:
+
+- **Path mappings** when Plex and Radarr/Sonarr see the same folders under different paths, e.g.
+  Plex `/data/movies` ↔ Radarr `/movies`; the preview shows a real folder and the Plex item found.
+- **Correction mode**: *Observation* (Triage only informs, you fix in Plex), *Fix on click*
+  (one tap per item) or *Automatic* (certain cases are fixed alone, the rest waits for you). Triage
+  only ever calls Plex's own Fix Match, checks the result, and keeps the previous match for the undo.
+- **Webhooks**: copy the Radarr and Sonarr addresses into each app (Settings › Connect › Webhook,
+  *On Import* and *On Upgrade*). Without them Triage reads the import history at each poll.
+
+*Matching › To settle* lists what was found on arrival; *Matching › Check* compares a whole Radarr
+or Sonarr root folder with Plex (it changes nothing by itself) and tells you when the folder names
+lack the `{tmdb-…}` / `{tvdb-…}` id that lets Plex match for sure. Plex corrections appear in
+*Activity › History* (filter *Matching*).
 
 ## Configuration
 

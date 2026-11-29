@@ -8,8 +8,9 @@
 Triage gains a Plex match check for movies (Radarr) and series (Sonarr). After each import
 (Radarr/Sonarr webhook, history polling as fallback) a `match_check` job waits for Plex to pick the
 files up, then links the manager item to the Plex item(s) holding its folder (after path mapping)
-and compares external ids (pure domain function). Outcomes land in a new Plex tab; owner-started
-scans check a whole root folder against an in-memory index of the watched Plex libraries.
+and compares external ids (pure domain function). Outcomes land in the Matching space (*To settle*); owner-started
+scans (*Matching › Check*) check a whole root folder against an in-memory index of the watched
+Plex libraries.
 Corrections use Plex's own Fix Match calls (search by `imdb-`/`tvdb-`/`tmdb-` id, PUT match), are
 verified by re-reading the item's guids, recorded with the previous match, and undoable; the
 correction mode setting decides whether they need a click or run automatically when certain.
@@ -118,3 +119,13 @@ frontend/src/
 | Constitution amended to 1.1.0 (Principle I: Plex match writes) | Stories 2 and 4 need a write outside Radarr root folders | Report-only would leave every fix to the owner in Plex; the owner asked for a configurable correction mode |
 | Post-check + automatic revert after each Plex write | Plex's id search is unreliable for `tmdb-` (R2) | Trusting the PUT result alone could leave a wrong match labelled "fixed" |
 | In-memory library index per scan | SC-006 (1 000 items < 30 min) | One Plex call per item is too slow and loads Plex |
+
+## UI decisions after review (2026-11-29)
+
+- The navigation groups the feature in a **Matching** space ("Correspondances") with two tabs that
+  mirror Movie sorting: *To settle* (`/plex`, problems found on arrival) and *Check* (`/plex/scans`,
+  library scans). The separate *Naming* page was dropped: the US6 tip is a banner on *Check* and an
+  entry in Settings › Status.
+- Correction modes are labelled *Observation* / *Fix on click* / *Automatic*.
+- Plex corrections join the one history (Activity › History) with a type filter
+  *Everything / Sorting / Matching*, kept in the URL; undo is offered there and in the check sheet.

@@ -210,6 +210,7 @@ async def test_the_dashboard_summary(owner: AsyncClient, env: Env):
         "correction_mode": "fix_on_click",
         "open_problems": 0,
         "waiting": 0,
+        "auto_fixed": 0,
         "last_check_at": None,
     }
     await connect(env)

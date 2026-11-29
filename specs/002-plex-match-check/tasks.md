@@ -109,15 +109,15 @@ no fix action is offered.
 
 ### Tests for User Story 2
 
-- [ ] T034 [P] [US2] Write integration tests for `match_fix` (single candidate → applied, re-check correct, check `fixed`; post-check fails → previous guid restored, correction `failed`, item stays open with reason; several candidates without `candidate_guid` → refused; `merged`/`split`/`cannot_verify` → 409; mode `report` → 403) in backend/tests/integration/test_match_fix.py
-- [ ] T035 [P] [US2] Write integration tests for `match_undo` (re-match previous guid; previous `local://` → unmatch; check back to `open`; audit `plex_undo`) and for the audit trail entries in backend/tests/integration/test_match_undo.py
+- [X] T034 [P] [US2] Write integration tests for `match_fix` (single candidate → applied, re-check correct, check `fixed`; post-check fails → previous guid restored, correction `failed`, item stays open with reason; several candidates without `candidate_guid` → refused; `merged`/`split`/`cannot_verify` → 409; mode `report` → 403) in backend/tests/integration/test_match_fix.py
+- [X] T035 [P] [US2] Write integration tests for `match_undo` (re-match previous guid; previous `local://` → unmatch; check back to `open`; audit `plex_undo`) and for the audit trail entries in backend/tests/integration/test_match_undo.py
 
 ### Implementation for User Story 2
 
-- [ ] T036 [US2] Implement `match_fix` (search candidates by id order imdb→tmdb for movies, tvdb→tmdb for shows; apply `match`; poll the item up to 60 s for the expected id; revert on failure; persist `PlexCorrection`; audit `plex_fix`/`plex_fix_failed`) and `match_undo` in backend/src/triage/worker/match.py
-- [ ] T037 [US2] Implement `GET /plex/checks/{id}/candidates`, `POST /plex/checks/{id}/fix` (mode and outcome guards, optional `candidate_guid`), `POST /plex/corrections/{id}/undo` in backend/src/triage/api/plex.py, authorised server-side with CSRF
-- [ ] T038 [US2] Add fix / choose-candidate / undo actions to the detail sheet and corrections to the activity history view (previous → new, actor) in frontend/src/features/plex/ and frontend/src/features/activity/
-- [ ] T039 [P] [US2] Add US2 strings to frontend/src/i18n/en.json and fr.json and extend frontend/tests/e2e/plex.spec.ts with fix and undo
+- [X] T036 [US2] Implement `match_fix` (search candidates by id order imdb→tmdb for movies, tvdb→tmdb for shows; apply `match`; poll the item up to 60 s for the expected id; revert on failure; persist `PlexCorrection`; audit `plex_fix`/`plex_fix_failed`) and `match_undo` in backend/src/triage/worker/match.py
+- [X] T037 [US2] Implement `GET /plex/checks/{id}/candidates`, `POST /plex/checks/{id}/fix` (mode and outcome guards, optional `candidate_guid`), `POST /plex/corrections/{id}/undo` in backend/src/triage/api/plex.py, authorised server-side with CSRF
+- [X] T038 [US2] Add fix / choose-candidate / undo actions to the detail sheet and corrections to the activity history view (previous → new, actor) in frontend/src/features/plex/ and frontend/src/features/activity/
+- [X] T039 [P] [US2] Add US2 strings to frontend/src/i18n/en.json and fr.json and extend frontend/tests/e2e/plex.spec.ts with fix and undo
 
 **Checkpoint**: the owner settles a wrong match in one tap and can always undo it.
 
@@ -132,14 +132,14 @@ Plex → progress, cancel, results grouped by outcome; nothing changed in Plex i
 
 ### Tests for User Story 3
 
-- [ ] T040 [P] [US3] Write integration tests for match scans (one library index per scan; one check per item; progress and cancel; counts per outcome; zero Plex writes in all three modes; `fix-certain` applies only single-candidate fixable items; delete keeps corrections) in backend/tests/integration/test_match_scan.py
+- [X] T040 [P] [US3] Write integration tests for match scans (one library index per scan; one check per item; progress and cancel; counts per outcome; zero Plex writes in all three modes; `fix-certain` applies only single-candidate fixable items; delete keeps corrections) in backend/tests/integration/test_match_scan.py
 
 ### Implementation for User Story 3
 
-- [ ] T041 [US3] Implement `match_scan_start` and `match_scan_item` jobs in backend/src/triage/worker/match_scan.py (register kinds in backend/src/triage/worker/jobs.py)
-- [ ] T042 [US3] Implement `POST/GET /plex/scans`, `GET /plex/scans/{id}`, `POST …/cancel`, `POST …/fix-certain`, `DELETE /plex/scans/{id}` in backend/src/triage/api/plex.py
-- [ ] T043 [US3] Add the Plex scan screen (folder picker for Radarr and Sonarr root folders, progress, cancel, grouped results, "fix all certain") in frontend/src/features/plex/ reusing the scans patterns of frontend/src/features/scans/
-- [ ] T044 [P] [US3] Add US3 strings to frontend/src/i18n/en.json and fr.json
+- [X] T041 [US3] Implement `match_scan_start` and `match_scan_item` jobs in backend/src/triage/worker/match_scan.py (register kinds in backend/src/triage/worker/jobs.py)
+- [X] T042 [US3] Implement `POST/GET /plex/scans`, `GET /plex/scans/{id}`, `POST …/cancel`, `POST …/fix-certain`, `DELETE /plex/scans/{id}` in backend/src/triage/api/plex.py
+- [X] T043 [US3] Add the Plex scan screen (folder picker for Radarr and Sonarr root folders, progress, cancel, grouped results, "fix all certain") in frontend/src/features/plex/ reusing the scans patterns of frontend/src/features/scans/ — shipped as Matching › Check (`/plex/scans`, ScansPage.tsx)
+- [X] T044 [P] [US3] Add US3 strings to frontend/src/i18n/en.json and fr.json
 
 **Checkpoint**: the backlog of wrong matches can be found and cleaned safely.
 
@@ -155,13 +155,13 @@ re-corrected automatically.
 
 ### Tests for User Story 4
 
-- [ ] T045 [P] [US4] Write integration tests for automatic correction (only `wrong_match`/`unmatched` with a single candidate; never `merged`/`split`/`cannot_verify`/request mismatch; never during scans; `auto_fix_blocked` after undo prevents a second automatic fix; manual state change before the job runs wins) in backend/tests/integration/test_match_auto.py
+- [X] T045 [P] [US4] Write integration tests for automatic correction (only `wrong_match`/`unmatched` with a single candidate; never `merged`/`split`/`cannot_verify`/request mismatch; never during scans; `auto_fix_blocked` after undo prevents a second automatic fix; manual state change before the job runs wins) in backend/tests/integration/test_match_auto.py
 
 ### Implementation for User Story 4
 
-- [ ] T046 [US4] Enqueue `match_fix` with actor `triage` from the `match_check` job when mode is `fix_auto` and the guards pass, and set `auto_fix_blocked` on undo of an automatic correction, in backend/src/triage/worker/match.py and backend/src/triage/api/plex.py
-- [ ] T047 [US4] Show automatic corrections on the dashboard card and in the history (label "corrigé automatiquement", undo) in frontend/src/features/dashboard/ and frontend/src/features/plex/
-- [ ] T048 [P] [US4] Add US4 strings to frontend/src/i18n/en.json and fr.json
+- [X] T046 [US4] Enqueue `match_fix` with actor `triage` from the `match_check` job when mode is `fix_auto` and the guards pass, and set `auto_fix_blocked` on undo of an automatic correction, in backend/src/triage/worker/match.py and backend/src/triage/api/plex.py
+- [X] T047 [US4] Show automatic corrections on the dashboard card and in the history (label "corrigé automatiquement", undo) in frontend/src/features/dashboard/ and frontend/src/features/plex/
+- [X] T048 [P] [US4] Add US4 strings to frontend/src/i18n/en.json and fr.json
 
 **Checkpoint**: certain cases need no action; everything else still waits for the owner.
 
@@ -174,18 +174,18 @@ re-corrected automatically.
 **Independent Test**: Radarr folder format without `{tmdb-…}` → tip shown; with it → no tip; same
 for Sonarr with `{tvdb-…}`.
 
-- [ ] T049 [P] [US6] Write unit tests for the naming check (Radarr formats with/without `{tmdb-{TmdbId}}`/`{imdb-{ImdbId}}`; Sonarr with/without `{tvdb-{TvdbId}}`/`{tmdb-…}`) in backend/tests/unit/test_naming_hint.py
-- [ ] T050 [US6] Implement the naming check and expose `tips` in `GET /status` in backend/src/triage/domain/health.py and backend/src/triage/api/status.py
-- [ ] T051 [US6] Show the tips on the status page with the exact format to add and why, in EN/FR, in frontend/src/features/status/ and frontend/src/i18n/
+- [X] T049 [P] [US6] Write unit tests for the naming check (Radarr formats with/without `{tmdb-{TmdbId}}`/`{imdb-{ImdbId}}`; Sonarr with/without `{tvdb-{TvdbId}}`/`{tmdb-…}`) in backend/tests/unit/test_naming_hint.py
+- [X] T050 [US6] Implement the naming check and expose `tips` in `GET /status` in backend/src/triage/domain/health.py and backend/src/triage/api/status.py
+- [X] T051 [US6] Show the tips on the status page (and as a banner on Matching › Check; the separate Naming page was dropped) with the exact format to add and why, in EN/FR, in frontend/src/features/status/ and frontend/src/i18n/
 
 ---
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T052 [P] Update README.md (Plex match check highlight, screenshots of the Plex tab, webhook setup for Radarr/Sonarr, path mapping example)
-- [ ] T053 [P] Review EN/FR wording of every new string with the existing glossary in frontend/src/i18n/
-- [ ] T054 Run ruff, mypy strict, Biome, the full backend and frontend test suites and Playwright+axe; fix findings
-- [ ] T055 Security review of the new surface (webhook secrets, write endpoints auth/CSRF, secrets never serialized, Plex calls limited to the contract) with Bandit/Semgrep/Trivy as in CI
+- [X] T052 [P] Update README.md (Plex match check highlight, screenshots of the Plex tab, webhook setup for Radarr/Sonarr, path mapping example)
+- [X] T053 [P] Review EN/FR wording of every new string with the existing glossary in frontend/src/i18n/
+- [X] T054 Run ruff, mypy strict, Biome, the full backend and frontend test suites and Playwright+axe; fix findings
+- [X] T055 Security review of the new surface (webhook secrets, write endpoints auth/CSRF, secrets never serialized, Plex calls limited to the contract) with Bandit/Semgrep/Trivy as in CI
 - [ ] T056 Validate quickstart.md steps 1–12 against a test Plex/Radarr/Sonarr; record the confirmed Plex version and the R2 findings in research.md
 - [ ] T057 Add a `# vX.Y.Z` block for the release in GITHUB_RELEASES.md and CHANGELOG.md (only when a release is requested)
 
