@@ -6,6 +6,8 @@ from triage.adapters.factory import AdapterFactory
 from triage.worker.classify import classify_job
 from triage.worker.email import notify_held, send_email_job
 from triage.worker.match import match_check_job
+from triage.worker.match_fix import match_fix_job, match_undo_job
+from triage.worker.match_scan import match_scan_item_job, match_scan_start_job
 from triage.worker.move import move_given_up, move_job
 from triage.worker.poller import poll
 from triage.worker.requests import seerr_requests_job
@@ -25,6 +27,10 @@ HANDLERS: dict[str, Handler] = {
     "refresh_titles": refresh_titles_job,
     "seerr_requests": seerr_requests_job,
     "match_check": match_check_job,  # the Plex match check (feature 002)
+    "match_fix": match_fix_job,
+    "match_undo": match_undo_job,
+    "match_scan_start": match_scan_start_job,
+    "match_scan_item": match_scan_item_job,
 }
 
 

@@ -152,8 +152,9 @@ async def test_a_check_shows_its_whole_chain(owner: AsyncClient, env: Env):
 
 async def test_allowed_actions_follow_the_correction_mode_and_the_outcome(owner: AsyncClient, env: Env):
     await connect(env, mode="report")
-    wrong = await seed(env, "wrong_match", 1)
-    merged = await seed(env, "merged", 2)
+    one = [{"rating_key": "101", "title": "X", "year": 1, "guid": "plex://x"}]
+    wrong = await seed(env, "wrong_match", 1, plex_items=one)
+    merged = await seed(env, "merged", 2, plex_items=one)
     actions = (await owner.get(f"/api/v1/plex/checks/{wrong}")).json()["actions"]
     assert "fix" not in actions and "recheck" in actions
     await env.settings(match_check={"correction_mode": "fix_on_click"})

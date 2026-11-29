@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from triage.domain import match_check as mc
-from triage.worker import jobs, stop
+from triage.worker import jobs, match_fix, stop
 
 SRC = Path(__file__).resolve().parents[2] / "src" / "triage"
 I18N = Path(__file__).resolve().parents[3] / "frontend" / "src" / "i18n"
@@ -34,6 +34,8 @@ def _expected_keys() -> set[str]:
         mc.MERGED, mc.SPLIT, mc.CANNOT_VERIFY, mc.WAITING,
     }  # fmt: skip
     keys |= {f"activity.outcome.{outcome}" for outcome in outcomes}
+    corrections = {match_fix.APPLIED, match_fix.FAILED, match_fix.UNDONE, match_fix.UNDO_FAILED, "skipped"}
+    keys |= {f"activity.outcome.{state}" for state in corrections}
     return keys
 
 

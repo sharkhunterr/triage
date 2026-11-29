@@ -13,7 +13,7 @@ from triage.core.activity import Entry
 from triage.core.errors import NotFound
 from triage.domain import decisions as d
 from triage.domain.categories import active
-from triage.domain.health import HealthCache, folder_warnings
+from triage.domain.health import HealthCache, folder_warnings, naming_tips
 from triage.models import Decision, WorkItem
 from triage.worker import queue, stop
 
@@ -35,6 +35,13 @@ class FailedItem(BaseModel):
     updated_at: datetime
 
 
+class TipOut(BaseModel):
+    key: str
+    service: str
+    detail: str  # the current setting
+    hint: str  # what to add
+
+
 class StatusOut(BaseModel):
     mode: str
     services: dict[str, ServiceOut]
@@ -44,6 +51,7 @@ class StatusOut(BaseModel):
     queue: dict[str, int]
     failed_items: list[FailedItem]
     folder_warnings: list[dict[str, str]]
+    tips: list[TipOut]  # how to prevent problems, e.g. naming_hint_missing (002 US6)
 
 
 def _cache(request: Request) -> HealthCache:
@@ -88,6 +96,7 @@ async def status(
             for i in failed
         ],
         folder_warnings=warnings,
+        tips=[TipOut(**tip) for tip in await naming_tips(adapters)],
     )
 
 

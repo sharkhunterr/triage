@@ -2,22 +2,36 @@
 
 import logging
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import case, func, or_, select
+from sqlalchemy import ColumnElement, case, func, or_, select
 
+from triage.adapters.types import ServiceError
 from triage.api.deps import AdaptersDep, Db, Owner, Settings, State
 from triage.api.settings import ServiceUnavailable
-from triage.core.errors import Conflict, NotFound
+from triage.core import clock
+from triage.core.errors import Conflict, Forbidden, NotFound
 from triage.core.settings import PathMapping
 from triage.domain import match_check as mc
+from triage.domain.health import naming_tips
 from triage.domain.paths import Mapping, normalize, translate
-from triage.models import MatchCheck, PlexCorrection
+from triage.models import MatchCheck, MatchScan, PlexCorrection
 from triage.models.base import UTCDateTime
-from triage.worker.match import IGNORED, OPEN, enqueue_check
+from triage.worker import match_scan, queue
+from triage.worker.match import CLOSED, IGNORED, OPEN, enqueue_check
+from triage.worker.match_fix import (
+    APPLIED,
+    OWNER,
+    TRIAGE,
+    block_auto_fix,
+    candidates,
+    enqueue_fix,
+    enqueue_undo,
+    fixable,
+)
 from triage.worker.plex_index import load_index, server_id
 
 router = APIRouter(tags=["plex"], dependencies=[Owner])
@@ -129,7 +143,6 @@ OutcomeFilter = Literal[
     "waiting",
     "request_mismatch",  # not an outcome: Radarr is not what was requested
 ]
-FIXABLE = (mc.WRONG_MATCH, mc.UNMATCHED)
 
 # Problems first (FR-014), then what cannot be decided, then what waits for Plex.
 _PRIORITY = case(
@@ -242,6 +255,7 @@ class PlexSummary(BaseModel):
     correction_mode: str
     open_problems: int
     waiting: int
+    auto_fixed: int  # corrections Triage made alone in the last 7 days (US4)
     last_check_at: datetime | None
 
 
@@ -298,8 +312,8 @@ def _actions(check: MatchCheck, settings: Settings, web_url: str | None) -> list
         actions.append("ignore")
     if web_url:
         actions.append("open_in_plex")
-    if settings.match_check.correction_mode != "report" and check.state == OPEN and check.outcome in FIXABLE:
-        actions.append("fix")  # offered by the API; the corrections themselves arrive with user story 2
+    if settings.match_check.correction_mode != "report" and fixable(check):
+        actions.append("fix")
     return actions
 
 
@@ -318,11 +332,14 @@ async def list_checks(
     outcome: Annotated[list[OutcomeFilter] | None, Query()] = None,
     kind: Literal["movie", "series"] | None = None,
     state: Literal["open", "fixed", "closed", "ignored"] = "open",
+    scan: int | None = None,
     page: Annotated[int, Query(ge=1)] = 1,
     size: Annotated[int, Query(ge=12, le=96)] = 24,
 ) -> ChecksPage:
     """The current check of each movie and series, problems first, a page at a time."""
-    scope = [CURRENT] if kind is None else [CURRENT, MatchCheck.kind == kind]
+    scope: list[ColumnElement[bool]] = [CURRENT] if kind is None else [CURRENT, MatchCheck.kind == kind]
+    if scan is not None:
+        scope.append(MatchCheck.scan_id == scan)  # one scan's results
     rows = await db.execute(
         select(MatchCheck.outcome, func.count()).where(*scope).group_by(MatchCheck.outcome)
     )
@@ -426,5 +443,299 @@ async def summary(db: Db, settings: Settings, adapters: AdaptersDep) -> PlexSumm
             )
             or 0
         ),
+        auto_fixed=int(
+            await db.scalar(
+                select(func.count()).where(
+                    PlexCorrection.actor == TRIAGE,
+                    PlexCorrection.state == APPLIED,
+                    PlexCorrection.created_at >= clock.now() - timedelta(days=7),
+                )
+            )
+            or 0
+        ),
         last_check_at=await db.scalar(select(func.max(MatchCheck.checked_at, type_=UTCDateTime()))),
     )
+
+
+# ---------------------------------------------------------------------- corrections (US2, US4)
+class CandidateOut(BaseModel):
+    guid: str
+    title: str
+    year: int | None
+    score: int | None
+
+
+class FixBody(BaseModel):
+    # the title the owner chose when Plex found several; none: the single one found
+    candidate_guid: str | None = Field(None, max_length=300)
+
+
+class CorrectionRow(CorrectionOut):
+    """A correction in the history: what it changed, on which movie or series."""
+
+    check_id: int
+    kind: str
+    manager_id: int
+    title: str
+    year: int | None
+    rating_key: str
+    plex_web_url: str | None
+
+
+class FixedCount(BaseModel):
+    queued: int
+
+
+class CorrectionsPage(BaseModel):
+    items: list[CorrectionRow]
+    next_cursor: int | None
+
+
+def _corrections_allowed(settings: Settings) -> None:
+    if settings.match_check.correction_mode == "report":
+        raise Forbidden("Corrections are off: the correction mode is Observation", code="report_mode")
+
+
+def _fixable_or_conflict(check: MatchCheck) -> None:
+    if not fixable(check):
+        raise Conflict("This check cannot be corrected from Triage", code="not_fixable")
+
+
+@router.get("/plex/checks/{check_id}/candidates", response_model=list[CandidateOut])
+async def check_candidates(check_id: int, db: Db, adapters: AdaptersDep) -> list[CandidateOut]:
+    """The titles Plex's Fix Match finds for the expected ids: the owner picks one when several."""
+    check = await _check(db, check_id)
+    _fixable_or_conflict(check)
+    if adapters.plex is None:
+        raise ServiceUnavailable("Connect Plex first", code="plex_not_configured")
+    try:
+        found = await candidates(adapters.plex, check)
+    except ServiceError as exc:
+        raise ServiceUnavailable(f"Plex: {exc.message}", code="plex_unavailable") from exc
+    return [CandidateOut(guid=c.guid, title=c.title, year=c.year, score=c.score) for c in found]
+
+
+@router.post("/plex/checks/{check_id}/fix", status_code=202, response_model=Queued)
+async def fix(check_id: int, body: FixBody, db: Db, settings: Settings, state: State) -> Queued:
+    """Correct the match in Plex (FR-017): queued, applied by the worker, checked, undoable."""
+    _corrections_allowed(settings)
+    check = await _check(db, check_id)
+    _fixable_or_conflict(check)
+    item = await enqueue_fix(db, check, OWNER, body.candidate_guid)
+    await db.commit()
+    state.worker.wake()
+    log.info("plex match correction asked", extra={"match_check_id": check.id, "queued": item is not None})
+    return Queued(queued=item is not None)
+
+
+@router.post("/plex/corrections/{correction_id}/undo", status_code=202, response_model=Queued)
+async def undo(correction_id: int, db: Db, state: State) -> Queued:
+    """Put the previous match back (FR-021). Undoing an automatic correction keeps the item away
+    from automatic corrections for good (FR-022). Allowed in every mode: undoing is always safe."""
+    correction = await db.get(PlexCorrection, correction_id)
+    if correction is None:
+        raise NotFound("Unknown correction")
+    if correction.state != APPLIED:
+        raise Conflict("Only an applied correction can be undone", code="not_applied")
+    if correction.actor == TRIAGE:
+        check = await db.get(MatchCheck, correction.match_check_id)
+        assert check is not None
+        await block_auto_fix(db, check)
+    item = await enqueue_undo(db, correction, OWNER)
+    await db.commit()
+    state.worker.wake()
+    log.info("plex match undo asked", extra={"correction_id": correction.id, "queued": item is not None})
+    return Queued(queued=item is not None)
+
+
+@router.get("/plex/corrections", response_model=CorrectionsPage)
+async def list_corrections(
+    db: Db,
+    settings: Settings,
+    adapters: AdaptersDep,
+    q: Annotated[str | None, Query(max_length=200)] = None,
+    cursor: int | None = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 30,
+) -> CorrectionsPage:
+    """Every correction made in Plex, newest first, for the history."""
+    query = (
+        select(PlexCorrection, MatchCheck)
+        .join(MatchCheck, MatchCheck.id == PlexCorrection.match_check_id)
+        .order_by(PlexCorrection.id.desc())
+    )
+    if cursor:
+        query = query.where(PlexCorrection.id < cursor)
+    if q and q.strip():
+        query = query.where(MatchCheck.manager_title.ilike(f"%{q.strip()}%"))
+    rows = (await db.execute(query.limit(limit + 1))).tuples().all()
+    link = await _links(settings, adapters)
+    page = rows[:limit]
+    return CorrectionsPage(
+        items=[
+            CorrectionRow(
+                **CorrectionOut.model_validate(c, from_attributes=True).model_dump(),
+                check_id=m.id,
+                kind=m.kind,
+                manager_id=m.manager_id,
+                title=m.manager_title,
+                year=m.manager_year,
+                rating_key=c.rating_key,
+                plex_web_url=link(c.rating_key) if link else None,
+            )
+            for c, m in page
+        ],
+        next_cursor=page[-1][0].id if len(rows) > limit and page else None,
+    )
+
+
+# ---------------------------------------------------------------------- scans (US3)
+class ScanBody(BaseModel):
+    manager: Literal["radarr", "sonarr"]
+    root_folder_path: str = Field(min_length=1, max_length=500)
+
+
+class MatchScanOut(BaseModel):
+    id: int
+    manager: str
+    root_folder_path: str
+    state: str  # running | done | cancelled
+    total: int
+    done: int
+    counts: dict[str, int]  # current checks of the scan, per outcome
+    fixable: int  # wrong or unmatched items "Fix all certain" may correct
+    started_at: datetime
+    finished_at: datetime | None
+
+
+async def _scan_out(db: Db, scan: MatchScan) -> MatchScanOut:
+    checks = await db.scalars(
+        select(MatchCheck).where(MatchCheck.scan_id == scan.id, CURRENT, MatchCheck.state == OPEN)
+    )
+    return MatchScanOut(
+        id=scan.id,
+        manager=scan.manager,
+        root_folder_path=scan.root_folder_path,
+        state=scan.state,
+        total=scan.total,
+        done=scan.done,
+        counts=await match_scan.counts(db, scan.id),
+        fixable=sum(1 for c in checks if fixable(c)),
+        started_at=scan.started_at,
+        finished_at=scan.finished_at,
+    )
+
+
+async def _scan(db: Db, scan_id: int) -> MatchScan:
+    scan = await db.get(MatchScan, scan_id)
+    if scan is None:
+        raise NotFound("Unknown scan")
+    return scan
+
+
+@router.post("/plex/scans", status_code=201, response_model=MatchScanOut)
+async def start_match_scan(body: ScanBody, db: Db, adapters: AdaptersDep, state: State) -> MatchScanOut:
+    """Check every movie or series of a root folder against Plex. Changes nothing in Plex."""
+    manager = adapters.radarr if body.manager == "radarr" else adapters.sonarr
+    if adapters.plex is None:
+        raise ServiceUnavailable("Connect Plex first", code="plex_not_configured")
+    if manager is None:
+        raise ServiceUnavailable(
+            f"Connect {body.manager.title()} first", code=f"{body.manager}_not_configured"
+        )
+    try:
+        roots = [normalize(r.path) for r in await manager.root_folders()]
+    except ServiceError as exc:
+        raise ServiceUnavailable(exc.message, code=f"{body.manager}_unavailable") from exc
+    path = normalize(body.root_folder_path)
+    if path not in roots:
+        raise Conflict("Not a root folder of this app", code="unknown_root_folder")
+    if await db.scalar(select(MatchScan.id).where(MatchScan.state == match_scan.RUNNING).limit(1)):
+        raise Conflict("A check of Plex is already running", code="scan_running")
+    scan = MatchScan(
+        manager=body.manager,
+        root_folder_path=path,
+        state=match_scan.RUNNING,
+        total=0,
+        done=0,
+        counts={},
+        started_at=clock.now(),
+        finished_at=None,
+    )
+    db.add(scan)
+    await db.flush()
+    await queue.enqueue(db, match_scan.START, {"scan_id": scan.id})
+    out = await _scan_out(db, scan)
+    await db.commit()
+    state.worker.wake()
+    log.info("plex match scan started", extra={"scan_id": scan.id, "manager": body.manager})
+    return out
+
+
+@router.get("/plex/scans", response_model=list[MatchScanOut])
+async def list_match_scans(db: Db) -> list[MatchScanOut]:
+    scans = await db.scalars(select(MatchScan).order_by(MatchScan.id.desc()).limit(20))
+    return [await _scan_out(db, s) for s in scans]
+
+
+@router.get("/plex/scans/{scan_id}", response_model=MatchScanOut)
+async def get_match_scan(scan_id: int, db: Db) -> MatchScanOut:
+    return await _scan_out(db, await _scan(db, scan_id))
+
+
+@router.post("/plex/scans/{scan_id}/cancel", response_model=MatchScanOut)
+async def cancel_match_scan(scan_id: int, db: Db) -> MatchScanOut:
+    scan = await _scan(db, scan_id)
+    if scan.state != match_scan.RUNNING:
+        raise Conflict("This check is not running", code="not_running")
+    await match_scan.cancel(db, scan)
+    out = await _scan_out(db, scan)
+    await db.commit()
+    return out
+
+
+@router.post("/plex/scans/{scan_id}/fix-certain", status_code=202, response_model=FixedCount)
+async def fix_certain(scan_id: int, db: Db, settings: Settings, state: State) -> FixedCount:
+    """Correct every wrong or unmatched item of the scan whose right title Plex finds alone."""
+    _corrections_allowed(settings)
+    scan = await _scan(db, scan_id)
+    checks = await db.scalars(
+        select(MatchCheck).where(MatchCheck.scan_id == scan.id, CURRENT, MatchCheck.state == OPEN)
+    )
+    queued = 0
+    for check in checks:
+        if fixable(check) and await enqueue_fix(db, check, OWNER, certain_only=True):
+            queued += 1
+    await db.commit()
+    state.worker.wake()
+    log.info("plex match scan fixes asked", extra={"scan_id": scan.id, "queued": queued})
+    return FixedCount(queued=queued)
+
+
+@router.delete("/plex/scans/{scan_id}", status_code=204)
+async def delete_match_scan(scan_id: int, db: Db) -> None:
+    """Removes a finished scan; its open problems leave the list, corrections stay in the history."""
+    scan = await _scan(db, scan_id)
+    if scan.state == match_scan.RUNNING:
+        raise Conflict("Stop the check first", code="running")
+    for check in await db.scalars(select(MatchCheck).where(MatchCheck.scan_id == scan.id)):
+        if check.state == OPEN:
+            check.state = CLOSED
+            check.facts = {**check.facts, "closed_reason": "scan_deleted"}
+        check.scan_id = None
+    await db.flush()
+    await db.delete(scan)
+    await db.commit()
+
+
+# ---------------------------------------------------------------------- naming tip (US6)
+class NamingTipOut(BaseModel):
+    key: str
+    service: str
+    detail: str
+    hint: str
+
+
+@router.get("/plex/tips", response_model=list[NamingTipOut])
+async def plex_tips(adapters: AdaptersDep) -> list[NamingTipOut]:
+    """Radarr or Sonarr folder names without the id Plex matches on, and what to add."""
+    return [NamingTipOut(**tip) for tip in await naming_tips(adapters)]

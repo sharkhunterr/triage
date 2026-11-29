@@ -1,8 +1,9 @@
 """The ``match_check`` job (US1, research R7): after an import, wait for Plex to pick the files
 up, compare, and keep one current check per movie or series.
 
-Read-only towards every service: nothing here writes to Plex, Radarr, Sonarr or the request portal.
-While Plex or a manager is unreachable the check waits instead of reporting a problem (FR-027).
+Read-only towards every service: nothing here writes to Plex, Radarr, Sonarr or the request portal
+(the corrections live in ``match_fix``; in automatic mode a certain problem queues one). While Plex
+or a manager is unreachable the check waits instead of reporting a problem (FR-027).
 """
 
 import logging
@@ -53,7 +54,7 @@ async def enqueue_check(
         )
     )
     same = [i for i in rows if i.ref.get("kind") == kind and i.ref.get("manager_id") == manager_id]
-    if trigger == "recheck":
+    if trigger in ("recheck", "after_fix"):
         waiting = [i for i in same if i.state == queue.PENDING]
         for item in waiting:
             item.next_attempt_at = min(item.next_attempt_at, now)
@@ -114,6 +115,7 @@ async def record(
     outcome: mc.Outcome,
     trigger: str,
     check_id: int | None = None,
+    scan_id: int | None = None,
 ) -> MatchCheck:
     """Store an outcome as the item's current check. The waiting check of this same run is
     completed in place; otherwise a new check supersedes the previous one, which closes if open,
@@ -148,6 +150,7 @@ async def record(
         kind=target.kind,
         manager_id=target.id,
         trigger=trigger if trigger in TRIGGERS else "recheck",
+        scan_id=scan_id,
         state=state,
         auto_fix_blocked=bool(current and current.auto_fix_blocked),
         **values,
@@ -196,7 +199,7 @@ async def _close_gone(db: AsyncSession, kind: str, manager_id: int) -> None:
 
 
 # ---------------------------------------------------------------------------------- the chain
-async def _manager_item(adapters: Adapters, kind: str, manager_id: int) -> mc.ManagerItem | None:
+async def manager_item(adapters: Adapters, kind: str, manager_id: int) -> mc.ManagerItem | None:
     if kind == mc.MOVIE:
         assert adapters.radarr is not None
         movie = await adapters.radarr.movie(manager_id)
@@ -263,7 +266,7 @@ async def match_check_job(ctx: JobContext, item: WorkItem) -> None:
         return
     try:
         with step("manager"):
-            target = await _manager_item(adapters, kind, manager_id)
+            target = await manager_item(adapters, kind, manager_id)
     except ServiceError as exc:
         await _outage(ctx.db, ref, exc, None)
         return
@@ -275,7 +278,11 @@ async def match_check_job(ctx: JobContext, item: WorkItem) -> None:
     try:
         with step("plex") as plex_step:
             chain = await build(
-                adapters.plex, settings, target, request, fresh=trigger == "recheck" and not ref.get("daily")
+                adapters.plex,
+                settings,
+                target,
+                request,
+                fresh=trigger in ("recheck", "after_fix") and not ref.get("daily"),
             )
             outcome = mc.compare(chain)
             plex_step.detail = outcome.kind
@@ -295,6 +302,10 @@ async def match_check_job(ctx: JobContext, item: WorkItem) -> None:
     check = await record(ctx.db, target, outcome.kind, outcome, trigger, ref.get("check_id"))
     if outcome.kind == mc.NOT_IN_PLEX:
         await _daily(ctx.db, item, kind, manager_id)
+    from triage.worker.match_fix import TRIAGE, auto_fix_allowed, enqueue_fix  # a cycle otherwise
+
+    if trigger != "after_fix" and auto_fix_allowed(check, settings):
+        await enqueue_fix(ctx.db, check, TRIAGE)  # automatic mode: corrected if the target is certain
     note(outcome=check.outcome)
 
 

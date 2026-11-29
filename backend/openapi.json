@@ -227,6 +227,48 @@
         "title": "BulkResult",
         "type": "object"
       },
+      "CandidateOut": {
+        "properties": {
+          "guid": {
+            "title": "Guid",
+            "type": "string"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "guid",
+          "title",
+          "year",
+          "score"
+        ],
+        "title": "CandidateOut",
+        "type": "object"
+      },
       "CategoryIn": {
         "properties": {
           "description": {
@@ -894,6 +936,179 @@
           "undone_at"
         ],
         "title": "CorrectionOut",
+        "type": "object"
+      },
+      "CorrectionRow": {
+        "description": "A correction in the history: what it changed, on which movie or series.",
+        "properties": {
+          "actor": {
+            "title": "Actor",
+            "type": "string"
+          },
+          "check_id": {
+            "title": "Check Id",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "manager_id": {
+            "title": "Manager Id",
+            "type": "integer"
+          },
+          "new_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Title"
+          },
+          "new_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Year"
+          },
+          "plex_web_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plex Web Url"
+          },
+          "previous_title": {
+            "title": "Previous Title",
+            "type": "string"
+          },
+          "previous_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Year"
+          },
+          "rating_key": {
+            "title": "Rating Key",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "undone_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undone At"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "id",
+          "actor",
+          "state",
+          "previous_title",
+          "previous_year",
+          "new_title",
+          "new_year",
+          "error",
+          "created_at",
+          "undone_at",
+          "check_id",
+          "kind",
+          "manager_id",
+          "title",
+          "year",
+          "rating_key",
+          "plex_web_url"
+        ],
+        "title": "CorrectionRow",
+        "type": "object"
+      },
+      "CorrectionsPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CorrectionRow"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "CorrectionsPage",
         "type": "object"
       },
       "Counts": {
@@ -1736,6 +1951,37 @@
         "title": "FailedItem",
         "type": "object"
       },
+      "FixBody": {
+        "properties": {
+          "candidate_guid": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Guid"
+          }
+        },
+        "title": "FixBody",
+        "type": "object"
+      },
+      "FixedCount": {
+        "properties": {
+          "queued": {
+            "title": "Queued",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "queued"
+        ],
+        "title": "FixedCount",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1900,6 +2146,76 @@
           "manager_prefix"
         ],
         "title": "MappingOut",
+        "type": "object"
+      },
+      "MatchScanOut": {
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "fixable": {
+            "title": "Fixable",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "manager": {
+            "title": "Manager",
+            "type": "string"
+          },
+          "root_folder_path": {
+            "title": "Root Folder Path",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "manager",
+          "root_folder_path",
+          "state",
+          "total",
+          "done",
+          "counts",
+          "fixable",
+          "started_at",
+          "finished_at"
+        ],
+        "title": "MatchScanOut",
         "type": "object"
       },
       "MatchWebhookSecret": {
@@ -2067,6 +2383,34 @@
           "root_folder_path"
         ],
         "title": "MovieOut",
+        "type": "object"
+      },
+      "NamingTipOut": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "hint": {
+            "title": "Hint",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "service": {
+            "title": "Service",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "service",
+          "detail",
+          "hint"
+        ],
+        "title": "NamingTipOut",
         "type": "object"
       },
       "PathMapping": {
@@ -2279,6 +2623,10 @@
       },
       "PlexSummary": {
         "properties": {
+          "auto_fixed": {
+            "title": "Auto Fixed",
+            "type": "integer"
+          },
           "correction_mode": {
             "title": "Correction Mode",
             "type": "string"
@@ -2318,6 +2666,7 @@
           "correction_mode",
           "open_problems",
           "waiting",
+          "auto_fixed",
           "last_check_at"
         ],
         "title": "PlexSummary",
@@ -2998,6 +3347,30 @@
         "title": "RunOut",
         "type": "object"
       },
+      "ScanBody": {
+        "properties": {
+          "manager": {
+            "enum": [
+              "radarr",
+              "sonarr"
+            ],
+            "title": "Manager",
+            "type": "string"
+          },
+          "root_folder_path": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Root Folder Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "manager",
+          "root_folder_path"
+        ],
+        "title": "ScanBody",
+        "type": "object"
+      },
       "ScanIn": {
         "properties": {
           "respect_locks": {
@@ -3311,6 +3684,13 @@
             },
             "title": "Services",
             "type": "object"
+          },
+          "tips": {
+            "items": {
+              "$ref": "#/components/schemas/TipOut"
+            },
+            "title": "Tips",
+            "type": "array"
           }
         },
         "required": [
@@ -3321,7 +3701,8 @@
           "last_poll_error",
           "queue",
           "failed_items",
-          "folder_warnings"
+          "folder_warnings",
+          "tips"
         ],
         "title": "StatusOut",
         "type": "object"
@@ -3417,6 +3798,34 @@
           "stopped"
         ],
         "title": "Stopped",
+        "type": "object"
+      },
+      "TipOut": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "hint": {
+            "title": "Hint",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "service": {
+            "title": "Service",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "service",
+          "detail",
+          "hint"
+        ],
+        "title": "TipOut",
         "type": "object"
       },
       "ValidationError": {
@@ -4693,6 +5102,22 @@
           },
           {
             "in": "query",
+            "name": "scan",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Scan"
+            }
+          },
+          {
+            "in": "query",
             "name": "page",
             "required": false,
             "schema": {
@@ -4786,6 +5211,106 @@
         ]
       }
     },
+    "/api/v1/plex/checks/{check_id}/candidates": {
+      "get": {
+        "description": "The titles Plex's Fix Match finds for the expected ids: the owner picks one when several.",
+        "operationId": "check_candidates_api_v1_plex_checks__check_id__candidates_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "check_id",
+            "required": true,
+            "schema": {
+              "title": "Check Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CandidateOut"
+                  },
+                  "title": "Response Check Candidates Api V1 Plex Checks  Check Id  Candidates Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Candidates",
+        "tags": [
+          "plex"
+        ]
+      }
+    },
+    "/api/v1/plex/checks/{check_id}/fix": {
+      "post": {
+        "description": "Correct the match in Plex (FR-017): queued, applied by the worker, checked, undoable.",
+        "operationId": "fix_api_v1_plex_checks__check_id__fix_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "check_id",
+            "required": true,
+            "schema": {
+              "title": "Check Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FixBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Queued"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Fix",
+        "tags": [
+          "plex"
+        ]
+      }
+    },
     "/api/v1/plex/checks/{check_id}/ignore": {
       "post": {
         "description": "The owner dismisses an open problem: it leaves the list, its facts are kept.",
@@ -4872,6 +5397,128 @@
         ]
       }
     },
+    "/api/v1/plex/corrections": {
+      "get": {
+        "description": "Every correction made in Plex, newest first, for the history.",
+        "operationId": "list_corrections_api_v1_plex_corrections_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionsPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Corrections",
+        "tags": [
+          "plex"
+        ]
+      }
+    },
+    "/api/v1/plex/corrections/{correction_id}/undo": {
+      "post": {
+        "description": "Put the previous match back (FR-021). Undoing an automatic correction keeps the item away\nfrom automatic corrections for good (FR-022). Allowed in every mode: undoing is always safe.",
+        "operationId": "undo_api_v1_plex_corrections__correction_id__undo_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "correction_id",
+            "required": true,
+            "schema": {
+              "title": "Correction Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Queued"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Undo",
+        "tags": [
+          "plex"
+        ]
+      }
+    },
     "/api/v1/plex/libraries": {
       "get": {
         "operationId": "plex_libraries_api_v1_plex_libraries_get",
@@ -4939,6 +5586,232 @@
         ]
       }
     },
+    "/api/v1/plex/scans": {
+      "get": {
+        "operationId": "list_match_scans_api_v1_plex_scans_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MatchScanOut"
+                  },
+                  "title": "Response List Match Scans Api V1 Plex Scans Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Match Scans",
+        "tags": [
+          "plex"
+        ]
+      },
+      "post": {
+        "description": "Check every movie or series of a root folder against Plex. Changes nothing in Plex.",
+        "operationId": "start_match_scan_api_v1_plex_scans_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchScanOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Match Scan",
+        "tags": [
+          "plex"
+        ]
+      }
+    },
+    "/api/v1/plex/scans/{scan_id}": {
+      "delete": {
+        "description": "Removes a finished scan; its open problems leave the list, corrections stay in the history.",
+        "operationId": "delete_match_scan_api_v1_plex_scans__scan_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "title": "Scan Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Match Scan",
+        "tags": [
+          "plex"
+        ]
+      },
+      "get": {
+        "operationId": "get_match_scan_api_v1_plex_scans__scan_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "title": "Scan Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchScanOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Match Scan",
+        "tags": [
+          "plex"
+        ]
+      }
+    },
+    "/api/v1/plex/scans/{scan_id}/cancel": {
+      "post": {
+        "operationId": "cancel_match_scan_api_v1_plex_scans__scan_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "title": "Scan Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchScanOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Match Scan",
+        "tags": [
+          "plex"
+        ]
+      }
+    },
+    "/api/v1/plex/scans/{scan_id}/fix-certain": {
+      "post": {
+        "description": "Correct every wrong or unmatched item of the scan whose right title Plex finds alone.",
+        "operationId": "fix_certain_api_v1_plex_scans__scan_id__fix_certain_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "title": "Scan Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FixedCount"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Fix Certain",
+        "tags": [
+          "plex"
+        ]
+      }
+    },
     "/api/v1/plex/summary": {
       "get": {
         "description": "The dashboard's count of open Plex problems (FR-015) and the status page's last check.",
@@ -4956,6 +5829,32 @@
           }
         },
         "summary": "Summary",
+        "tags": [
+          "plex"
+        ]
+      }
+    },
+    "/api/v1/plex/tips": {
+      "get": {
+        "description": "Radarr or Sonarr folder names without the id Plex matches on, and what to add.",
+        "operationId": "plex_tips_api_v1_plex_tips_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/NamingTipOut"
+                  },
+                  "title": "Response Plex Tips Api V1 Plex Tips Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Plex Tips",
         "tags": [
           "plex"
         ]

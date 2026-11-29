@@ -1,4 +1,4 @@
-"""Append-only trail of every move and owner action (FR-031)."""
+"""Append-only trail of every move, Plex correction and owner action (FR-031, 002 FR-021)."""
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,6 +17,7 @@ async def record(
     to_path: str | None = None,
     result: str = "ok",
     detail: str | None = None,
+    match_check_id: int | None = None,
 ) -> None:
     db.add(
         AuditEvent(
@@ -29,6 +30,7 @@ async def record(
             to_path=to_path,
             result=result,
             detail=detail,
+            match_check_id=match_check_id,
         )
     )
     await db.flush()

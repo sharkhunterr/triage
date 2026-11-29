@@ -262,10 +262,44 @@ class DemoSonarr:
 
 
 class DemoPlex:
-    """Read-only in the demo too: a correction would change nothing here."""
+    """A Plex in memory: corrections and undos change its items, nothing leaves the process."""
 
     def __init__(self, library: dict[int, RadarrMovie]) -> None:
         self.items: dict[str, PlexItem] = {}
+        # what Plex's Fix Match can find: every demo title, and the look-alikes the items start with
+        self.catalog: dict[str, tuple[str, str, int | None, ExternalIds]] = {
+            f"plex://movie/demo{m.id}": (
+                "movie",
+                m.title,
+                m.year,
+                ExternalIds(tmdb=m.tmdb_id, imdb=m.imdb_id),
+            )
+            for m in library.values()
+        }
+        self.catalog["plex://movie/demo-heat-1986"] = (
+            "movie",
+            "Heat",
+            1986,
+            ExternalIds(tmdb=42020, imdb="tt0093164"),
+        )
+        self.catalog["plex://show/demo-uk"] = (
+            "show",
+            "The Office",
+            2001,
+            ExternalIds(tmdb=2996, imdb="tt0290978", tvdb=78107),
+        )
+        self.catalog["plex://show/demo-us"] = (
+            "show",
+            "The Office (US)",
+            2005,
+            ExternalIds(tmdb=2316, imdb="tt0386676", tvdb=73244),
+        )
+        self.catalog["plex://show/demo-bb"] = (
+            "show",
+            "Breaking Bad",
+            2008,
+            ExternalIds(tmdb=1396, tvdb=81189),
+        )
         for movie in library.values():
             if movie.id == 4 or not movie.path:
                 continue  # Roger Rabbit: Plex has not picked it up yet
@@ -273,7 +307,7 @@ class DemoPlex:
             rating_key = str(100 + movie.id)
             if movie.id == 2:
                 item = PlexItem(
-                    rating_key, "1", "movie", "Heat", 1986, f"plex://movie/demo{movie.id}",
+                    rating_key, "1", "movie", "Heat", 1986, "plex://movie/demo-heat-1986",
                     ExternalIds(tmdb=42020, imdb="tt0093164"), (folder,),
                 )  # fmt: skip
             elif movie.id == 3:
@@ -325,13 +359,28 @@ class DemoPlex:
         return self.items.get(rating_key)
 
     async def matches(self, rating_key: str, title: str, agent: str) -> list[PlexCandidate]:
-        return []
+        item = self.items.get(rating_key)
+        kind, _, value = title.partition("-")
+        if item is None or kind not in ("imdb", "tmdb", "tvdb"):
+            return []
+        return [
+            PlexCandidate(guid, name, year, 100)
+            for guid, (plex_type, name, year, ids) in self.catalog.items()
+            if plex_type == item.type and str(getattr(ids, kind)) == value
+        ]
 
     async def match(self, rating_key: str, guid: str, name: str, year: int | None) -> None:
-        raise ServiceError("Plex", "the demo changes nothing", retryable=False)
+        item, known = self.items.get(rating_key), self.catalog.get(guid)
+        if item is None or known is None:
+            raise ServiceError("Plex", "answered HTTP 400", retryable=False)
+        _, title, known_year, ids = known
+        self.items[rating_key] = replace(item, guid=guid, title=title, year=known_year, ids=ids)
 
     async def unmatch(self, rating_key: str) -> None:
-        raise ServiceError("Plex", "the demo changes nothing", retryable=False)
+        item = self.items.get(rating_key)
+        if item is None:
+            raise ServiceError("Plex", "not found", retryable=False)
+        self.items[rating_key] = replace(item, guid=f"local://{rating_key}", ids=ExternalIds())
 
     def web_url(self, rating_key: str, server_id: str) -> str:
         return f"http://plex.demo/web/index.html#!/server/{server_id}/details?key=%2Flibrary%2Fmetadata%2F{rating_key}"
