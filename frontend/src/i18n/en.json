@@ -751,7 +751,6 @@
   "nav.space.plex": "Matching",
   "nav.plexMatches": "Matches",
   "nav.plexNaming": "Naming",
-  "nav.more": "More",
   "nav.system": "System",
   "nav.sectionNav": "{name}: pages",
   "nav.sortingCount": "{count, plural, one {# item to settle in sorting} other {# items to settle in sorting}}",
@@ -759,7 +758,6 @@
   "naming.subtitle": "Gaps between how Radarr and Sonarr name the folders and what Plex needs to match them for sure.",
   "naming.emptyTitle": "The naming check is coming",
   "naming.emptyHint": "Triage will check that Radarr's and Sonarr's folder formats include the “tmdb-…” and “tvdb-…” ids Plex uses to match a title for sure, and tell you how to add them.",
-  "settings.tabs": "Settings sections",
   "settings.tab.general": "General",
   "settings.tab.connections": "Connections",
   "settings.tab.sorting": "Movie sorting",
@@ -769,5 +767,7 @@
   "settings.generalHint": "The address Triage is reached at: used in the links of the emails and the webhook addresses.",
   "settings.intakeSection": "Intake folders",
   "nav.activityNow": "Now",
-  "nav.space.plexShort": "Matching"
+  "nav.space.plexShort": "Matching",
+  "settings.display": "Display and account",
+  "settings.displayHint": "Language and theme of this browser, and signing out."
 }

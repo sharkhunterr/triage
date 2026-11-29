@@ -751,7 +751,6 @@
   "nav.space.plex": "Correspondances",
   "nav.plexMatches": "Associations",
   "nav.plexNaming": "Nommage",
-  "nav.more": "Plus",
   "nav.system": "Système",
   "nav.sectionNav": "{name} : pages",
   "nav.sortingCount": "{count, plural, one {# élément à régler dans le tri} other {# éléments à régler dans le tri}}",
@@ -759,7 +758,6 @@
   "naming.subtitle": "Les écarts entre la façon dont Radarr et Sonarr nomment les dossiers et ce dont Plex a besoin pour les associer à coup sûr.",
   "naming.emptyTitle": "La vérification du nommage arrive",
   "naming.emptyHint": "Triage vérifiera que les formats de dossiers de Radarr et Sonarr contiennent les identifiants « tmdb-… » et « tvdb-… » qu'utilise Plex pour associer un titre à coup sûr, et vous dira comment les ajouter.",
-  "settings.tabs": "Sections des réglages",
   "settings.tab.general": "Général",
   "settings.tab.connections": "Connexions",
   "settings.tab.sorting": "Tri des films",
@@ -769,5 +767,7 @@
   "settings.generalHint": "L'adresse à laquelle on joint Triage : elle sert aux liens des emails et aux adresses des webhooks.",
   "settings.intakeSection": "Dossiers d'entrée",
   "nav.activityNow": "En cours",
-  "nav.space.plexShort": "Corresp."
+  "nav.space.plexShort": "Corresp.",
+  "settings.display": "Affichage et compte",
+  "settings.displayHint": "Langue et thème de ce navigateur, et déconnexion."
 }

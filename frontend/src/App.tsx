@@ -17,7 +17,6 @@ import { StatusPage } from './features/status/StatusPage'
 import { I18nProvider } from './i18n'
 import { AuthGate } from './shell/AuthGate'
 import { Layout } from './shell/Layout'
-import { MorePage } from './shell/MorePage'
 import { ThemeProvider } from './shell/theme'
 import { WizardGate } from './shell/WizardGate'
 
@@ -53,7 +52,6 @@ export function App() {
                       <Route path="categories" element={<CategoriesPage />} />
                       <Route path="settings" element={<SettingsPage />} />
                       <Route path="settings/:tab" element={<SettingsPage />} />
-                      <Route path="more" element={<MorePage />} />
                       <Route path="status" element={<StatusPage />} />
                       <Route path="activity" element={<ActivityPage />} />
                       <Route path="*" element={<Navigate to="/" replace />} />

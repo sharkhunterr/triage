@@ -23,7 +23,7 @@ export type NavItem = {
   also?: string[]
 }
 export type Space = {
-  id: 'sorting' | 'plex' | 'activity'
+  id: 'sorting' | 'plex' | 'activity' | 'settings'
   key: string
   short: string
   icon: LucideIcon
@@ -92,17 +92,31 @@ export const ACTIVITY: Space = {
   ],
 }
 
+/** The settings' sections and the services' status: one link, tabs at every width. */
+export const SETTINGS: Space = {
+  id: 'settings',
+  key: 'nav.settings',
+  short: 'nav.settings',
+  icon: Settings,
+  to: '/settings',
+  paths: ['/settings', '/status'],
+  tabsAlways: true,
+  items: [
+    ...(['general', 'connections', 'sorting', 'plex', 'notifications'] as const).map((tab) => ({
+      to: `/settings/${tab}`,
+      key: `settings.tab.${tab}`,
+      icon: Settings,
+    })),
+    { to: '/status', key: 'nav.status', icon: Activity },
+  ],
+}
+
 export const SYSTEM: NavItem[] = [
   { to: '/activity', key: 'nav.activity', icon: ListTree, also: ACTIVITY.paths },
-  { to: '/status', key: 'nav.status', icon: Activity },
-  { to: '/settings', key: 'nav.settings', icon: Settings },
+  { to: '/settings', key: 'nav.settings', icon: Settings, also: SETTINGS.paths },
 ]
 
 export const under = (pathname: string, path: string) => pathname === path || pathname.startsWith(`${path}/`)
 
 export const spaceOf = (pathname: string) =>
-  [...SPACES, ACTIVITY].find((s) => s.paths.some((p) => under(pathname, p)))
-
-/** "More" on a phone: what the bottom bar has no room for. */
-export const MORE_PATHS = ['/more', '/status', '/settings']
-export const inMore = (pathname: string) => MORE_PATHS.some((p) => under(pathname, p))
+  [...SPACES, ACTIVITY, SETTINGS].find((s) => s.paths.some((p) => under(pathname, p)))

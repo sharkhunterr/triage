@@ -37,7 +37,7 @@ export async function expectAccessible(page: Page) {
   expect(serious.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
 }
 
-/** The space a page belongs to on a phone (its bottom-bar tab), and the "More" page. */
+/** The space a page belongs to on a phone (its bottom-bar tab) and the tabs that lead to it. */
 const SPACE: Record<string, { tab: string; pages?: string }> = {
   Review: { tab: 'Sorting', pages: 'Movie sorting: pages' },
   Check: { tab: 'Sorting', pages: 'Movie sorting: pages' },
@@ -45,22 +45,20 @@ const SPACE: Record<string, { tab: string; pages?: string }> = {
   Categories: { tab: 'Sorting', pages: 'Movie sorting: pages' },
   Plex: { tab: 'Matching' },
   Naming: { tab: 'Matching', pages: 'Matching: pages' },
-  Settings: { tab: 'More' },
-  Status: { tab: 'More' },
+  Status: { tab: 'Settings', pages: 'Settings: pages' },
 }
 /** The sidebar's name of a page, where it differs. */
 const SIDEBAR: Record<string, string> = { Plex: 'Matches' }
 
 export async function go(page: Page, label: string) {
-  // The grouped sidebar on desktop; on a phone, the bottom bar's space, then the page's tab
-  // (or the "More" page).
+  // The grouped sidebar on desktop; on a phone, the bottom bar's space, then the page's tab.
   const main = page.getByRole('navigation', { name: 'Main navigation' })
   const space = SPACE[label]
   if (await page.locator('aside').isVisible()) {
-    // History lives behind Activity's tabs on every width
-    const viaTab = space?.tab === 'Activity'
+    // History and Status live behind the tabs of Activity and Settings, on every width
+    const viaTab = space?.tab === 'Activity' || space?.tab === 'Settings'
     await main
-      .getByRole('link', { name: viaTab ? 'Activity' : (SIDEBAR[label] ?? label) })
+      .getByRole('link', { name: viaTab ? space.tab : (SIDEBAR[label] ?? label) })
       .first()
       .click()
     if (viaTab && space.pages) {
@@ -69,16 +67,14 @@ export async function go(page: Page, label: string) {
     return
   }
   await main.getByRole('link', { name: space?.tab ?? label }).click()
-  if (space?.tab === 'More') {
-    await page.getByRole('main').getByRole('link', { name: label }).click()
-  } else if (space?.pages) {
+  if (space?.pages) {
     await page.getByRole('navigation', { name: space.pages }).getByRole('link', { name: label }).click()
   }
 }
 
 /** One tab of the settings. */
 export async function settingsTab(page: Page, label: string) {
-  await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('link', { name: label }).click()
+  await page.getByRole('navigation', { name: 'Settings: pages' }).getByRole('link', { name: label }).click()
 }
 
 export const test = base

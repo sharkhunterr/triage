@@ -23,7 +23,7 @@ import {
   useToast,
 } from '../../design-system'
 import { useT } from '../../i18n'
-import { TabLinks } from '../../shell/TabLinks'
+import { Preferences } from '../../shell/Preferences'
 import { RefreshFolders } from '../categories/RefreshFolders'
 import { ModeSwitch } from './ModeSwitch'
 import { MatchCheckSection, PathMappingsSection, PlexSection, SonarrSection } from './PlexSettings'
@@ -87,8 +87,8 @@ export function SettingsPage() {
 
   // the Plex links of before the tabs (#plex-match-check), and unknown tabs
   if (hash === '#plex-match-check') return <Navigate to="/settings/plex" replace />
-  if (params.tab !== undefined && !isTab(params.tab)) return <Navigate to="/settings" replace />
-  const tab: Tab = isTab(params.tab) ? params.tab : 'general'
+  if (!isTab(params.tab)) return <Navigate to="/settings/general" replace />
+  const tab: Tab = params.tab
 
   if (settings.isPending) return <Spinner label={t('common.loading')} />
   if (settings.isError || !view)
@@ -141,6 +141,13 @@ export function SettingsPage() {
             <Wand2 className="size-4" aria-hidden />
             {t('wizard.title')}
           </Link>
+        </Card>
+        <Card className="flex flex-col gap-2">
+          <div>
+            <h2 className="text-lg font-semibold">{t('settings.display')}</h2>
+            <p className="text-sm text-muted">{t('settings.displayHint')}</p>
+          </div>
+          <Preferences />
         </Card>
       </div>
     ),
@@ -582,14 +589,6 @@ export function SettingsPage() {
   return (
     <>
       <PageHeader title={t('settings.title')} description={t('settings.subtitle')} />
-      <TabLinks
-        className="mb-4"
-        label={t('settings.tabs')}
-        items={TABS.map((id) => ({
-          to: `/settings/${id}`,
-          label: t(`settings.tab.${id}`),
-        }))}
-      />
       <div id="settings-panel">{panels[tab]}</div>
     </>
   )
