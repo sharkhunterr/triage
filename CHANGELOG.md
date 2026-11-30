@@ -3,6 +3,13 @@
 All notable changes to Triage. The release pages (GitLab, GitHub) show the curated notes of
 [GITHUB_RELEASES.md](GITHUB_RELEASES.md); this file is generated from the commits by `npm run release`.
 
+## [0.12.0](https://github.com/sharkhunterr/triage/compare/v0.11.1...v0.12.0) (2026-11-30)
+
+
+### Features
+
+* **plex:** tell which side of a wrong match is wrong, with both sides and their posters ([9a01458](https://github.com/sharkhunterr/triage/commit/9a014580221bf0900cbe85a1d907b60fbf313e1a))
+
 ### [0.11.1](https://github.com/sharkhunterr/triage/compare/v0.11.0...v0.11.1) (2026-11-30)
 
 
