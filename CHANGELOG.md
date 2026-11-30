@@ -3,6 +3,13 @@
 All notable changes to Triage. The release pages (GitLab, GitHub) show the curated notes of
 [GITHUB_RELEASES.md](GITHUB_RELEASES.md); this file is generated from the commits by `npm run release`.
 
+### [0.11.1](https://github.com/sharkhunterr/triage/compare/v0.11.0...v0.11.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **activity:** work planned for later is shown apart, not as a stuck run ([9b62464](https://github.com/sharkhunterr/triage/commit/9b62464b6377619fe64c359b60930608987aee83))
+
 ## [0.11.0](https://github.com/sharkhunterr/triage/compare/v0.10.0...v0.11.0) (2026-11-30)
 
 
