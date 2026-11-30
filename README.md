@@ -139,6 +139,10 @@ or Sonarr root folder with Plex (it changes nothing by itself) and tells you whe
 lack the `{tmdb-…}` / `{tvdb-…}` id that lets Plex match for sure. Plex corrections appear in
 *Activity › History* (filter *Matching*).
 
+| Matching › To settle | A wrong match, fixed in one tap |
+|---|---|
+| ![Plex matches to settle](docs/images/plex.png) | ![Fix a wrong match](docs/images/plex-fix.png) |
+
 ## Configuration
 
 | Variable | Default | |

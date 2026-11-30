@@ -96,6 +96,17 @@ await shot(page, 'dashboard')
 await page.goto(`${base}/settings`)
 await settle(page)
 await shot(page, 'settings')
+
+// Plex matches: what to settle, then a wrong match and its fix
+await page.goto(`${base}/plex`)
+await page.getByRole('button', { name: /Heat \(1995\)/ }).waitFor()
+await settle(page)
+await shot(page, 'plex')
+await page.getByRole('button', { name: /Heat \(1995\)/ }).click()
+await page.getByRole('dialog').getByText('Plex will show Heat (1995).').waitFor()
+await settle(page)
+await shot(page, 'plex-fix')
+await page.keyboard.press('Escape')
 await context.close()
 
 // Phone
