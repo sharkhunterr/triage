@@ -3,6 +3,25 @@
 All notable changes to Triage. The release pages (GitLab, GitHub) show the curated notes of
 [GITHUB_RELEASES.md](GITHUB_RELEASES.md); this file is generated from the commits by `npm run release`.
 
+## [0.11.0](https://github.com/sharkhunterr/triage/compare/v0.10.0...v0.11.0) (2026-11-30)
+
+
+### Features
+
+* **plex:** a wrong Plex match on a new arrival is caught and listed in the Plex tab ([7b67656](https://github.com/sharkhunterr/triage/commit/7b676565ebf1926f5974ed818d2fe3eafd6ac350))
+* **plex:** connect Plex and Sonarr, map their paths, compare matches by external ids ([6c0acc5](https://github.com/sharkhunterr/triage/commit/6c0acc5ffc2b20fef65c3941cee57fd005ce0914))
+* **plex:** fix on click with undo, automatic corrections, library checks and the naming tip ([47ca2fc](https://github.com/sharkhunterr/triage/commit/47ca2fc600a51f4554f4e9a9519076d7ed8ab5a2))
+* **plex:** Matching space with To settle and Check tabs, fixes, undo and corrections in the history ([332eb8d](https://github.com/sharkhunterr/triage/commit/332eb8d93eb861e06d64347a8b628a32efd5a2b1))
+* **ui:** activity and history in one place, as two tabs ([5a11f37](https://github.com/sharkhunterr/triage/commit/5a11f378266d9144a2c45f8df6d93dfb88d1ca35))
+* **ui:** navigation grouped by space, settings in tabs ([9d60b57](https://github.com/sharkhunterr/triage/commit/9d60b57e2da679fbe8382d12755c2ca25480b855))
+* **ui:** no More page: Status is a settings tab, display and sign-out in General ([8a9ebd1](https://github.com/sharkhunterr/triage/commit/8a9ebd149898c48d305d11d644e9767f6cff815a))
+* **ui:** the Plex space is named Matching / Correspondances ([99413f4](https://github.com/sharkhunterr/triage/commit/99413f490e4142456e585e282386768330ebff74))
+
+
+### Bug Fixes
+
+* **activity:** Plex match checks and Seerr steps show words, not raw keys ([4332e30](https://github.com/sharkhunterr/triage/commit/4332e30f4feefb49f45031a6bf536bb0c2e89518))
+
 ## [0.10.0](https://github.com/sharkhunterr/triage/compare/v0.9.1...v0.10.0) (2026-11-17)
 
 
