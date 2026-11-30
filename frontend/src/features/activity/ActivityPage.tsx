@@ -83,8 +83,17 @@ export function ActivityPage() {
                         : t(`activity.queue.${group.kind}`)}
                     </p>
                     <p className="text-xs text-muted">
-                      {t('activity.queue.count', { count: group.count })}
-                      {group.stoppable ? null : ` · ${t('activity.queue.always')}`}
+                      {[
+                        group.count > 0 && t('activity.queue.count', { count: group.count }),
+                        group.scheduled > 0 &&
+                          t('activity.queue.scheduled', {
+                            count: group.scheduled,
+                            time: clockTime(group.next_at),
+                          }),
+                        group.count > 0 && !group.stoppable && t('activity.queue.always'),
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </p>
                   </div>
                   {group.stoppable && (
@@ -179,6 +188,11 @@ function RunCard({ activity }: { activity: Activity }) {
         {t('activity.counts', { pending: run.pending, failed: run.failed })} ·{' '}
         {t('activity.since', { time: new Date(run.started_at).toLocaleTimeString() })}
       </p>
+      {run.scheduled > 0 && (
+        <p className="mt-1 text-xs text-muted">
+          {t('activity.scheduled', { count: run.scheduled, time: clockTime(run.next_at) })}
+        </p>
+      )}
     </Card>
   )
 }
@@ -200,6 +214,9 @@ function EntryView({ entry, expanded = false }: { entry: ActivityEntry; expanded
           </Link>
         ) : (
           <span className="font-medium">{title}</span>
+        )}
+        {entry.trigger && (
+          <span className="text-xs text-muted">{t(`activity.trigger.${entry.trigger}`)}</span>
         )}
         {entry.outcome &&
           (DECISION_STATUSES.has(entry.outcome) ? (
@@ -249,7 +266,11 @@ function EntryView({ entry, expanded = false }: { entry: ActivityEntry; expanded
 function StepDetail({ step }: { step: Step }) {
   const t = useT()
   const detail =
-    step.state === 'skipped' && step.detail ? t(`activity.skip.${step.detail}`) : (step.detail ?? null)
+    step.state === 'skipped' && step.detail
+      ? t(`activity.skip.${step.detail}`)
+      : step.name === 'plex' && step.detail && PLEX_OUTCOMES.has(step.detail)
+        ? t(`activity.outcome.${step.detail}`)
+        : (step.detail ?? null)
   return (
     <>
       {detail && <span className="text-muted">· {detail}</span>}
@@ -268,5 +289,21 @@ function StepIcon({ step, small = false }: { step: Step; small?: boolean }) {
   if (step.state === 'skipped') return <MinusCircle className={cx(size, 'text-muted')} aria-hidden />
   return <CircleDashed className={size} aria-hidden />
 }
+
+/** The outcomes of a Plex match check, shown in words on its Plex step. */
+const PLEX_OUTCOMES = new Set([
+  'correct',
+  'wrong_match',
+  'unmatched',
+  'not_in_plex',
+  'folder_not_found',
+  'merged',
+  'split',
+  'cannot_verify',
+  'waiting',
+])
+
+const clockTime = (iso?: string | null) =>
+  iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'
 
 const formatMs = (ms: number) => (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`)

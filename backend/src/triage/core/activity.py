@@ -42,6 +42,7 @@ class Entry:
     error: str | None = None
     retry: bool = False
     scan_id: int | None = None  # the check it belongs to
+    trigger: str | None = None  # why a Plex match check ran (import, scan, recheck, after_fix, daily)
 
 
 @dataclass
@@ -145,7 +146,7 @@ def skip(name: str, reason: str) -> None:
 
 
 def note(**fields: Any) -> None:
-    """Fills in the current job: title, radarr_id, outcome, decision_id."""
+    """Fills in the current job: title, radarr_id, outcome, decision_id, trigger."""
     entry = current_entry.get()
     if entry is not None:
         for key, value in fields.items():

@@ -134,6 +134,26 @@ async def next_due(db: AsyncSession) -> datetime | None:
     return due
 
 
+async def due_now(db: AsyncSession) -> int:
+    """Pending items whose time has come: the work of the current run."""
+    n = await db.scalar(
+        select(func.count()).where(WorkItem.state == PENDING, WorkItem.next_attempt_at <= clock.now())
+    )
+    return int(n or 0)
+
+
+async def scheduled(db: AsyncSession) -> tuple[int, datetime | None]:
+    """Pending items planned for later (a Plex re-check, a retry) and the earliest of them."""
+    row = (
+        await db.execute(
+            select(func.count(), func.min(WorkItem.next_attempt_at, type_=UTCDateTime())).where(
+                WorkItem.state == PENDING, WorkItem.next_attempt_at > clock.now()
+            )
+        )
+    ).one()
+    return int(row[0] or 0), row[1]
+
+
 async def counts(db: AsyncSession) -> dict[str, int]:
     rows = await db.execute(select(WorkItem.state, func.count()).group_by(WorkItem.state))
     return {state: int(n) for state, n in rows.all()}

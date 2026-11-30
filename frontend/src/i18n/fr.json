@@ -861,5 +861,14 @@
   "activity.outcome.applied": "corrigé dans Plex",
   "activity.outcome.failed": "non corrigé",
   "activity.outcome.undone": "annulé",
-  "activity.outcome.undo_failed": "annulation impossible"
+  "activity.outcome.undo_failed": "annulation impossible",
+  "activity.scheduled": "{count, plural, one {# vérification programmée plus tard} other {# vérifications programmées plus tard}} · prochaine à {time}",
+  "activity.queue.scheduled": "{count, plural, one {programmée à {time}} other {# programmées, la prochaine à {time}}}",
+  "activity.trigger.import": "après un ajout",
+  "activity.trigger.scan": "contrôle de dossier",
+  "activity.trigger.recheck": "nouvelle vérification",
+  "activity.trigger.after_fix": "après une correction",
+  "activity.trigger.daily": "vérification quotidienne",
+  "matchScan.emptyFolderMovies": "Radarr ne range aucun film dans ce dossier : rien à vérifier. Choisissez un dossier où vos films sont classés.",
+  "matchScan.emptyFolderSeries": "Sonarr ne range aucune série dans ce dossier : rien à vérifier."
 }

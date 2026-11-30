@@ -64,11 +64,15 @@ function StartScan() {
   const radarr = useRootFolders()
   const sonarr = useSonarrRootFolders(manager === 'sonarr')
   const folders = (manager === 'radarr' ? radarr.data : sonarr.data)?.map((f) => f.path) ?? []
+  // Triage's intake folder only holds the movies not sorted yet: the libraries come first
+  const intake = new Set(
+    manager === 'radarr' ? radarr.data?.filter((f) => f.is_intake).map((f) => f.path) : [],
+  )
   const [folder, setFolder] = useState('')
   const start = useStartMatchScan()
   useEffect(() => {
-    if (!folders.includes(folder)) setFolder(folders[0] ?? '')
-  }, [folders, folder])
+    if (!folders.includes(folder)) setFolder(folders.find((f) => !intake.has(f)) ?? folders[0] ?? '')
+  }, [folders, folder, intake])
   return (
     <Card className="flex flex-col gap-3">
       <div>
@@ -95,6 +99,7 @@ function StartScan() {
               {folders.map((path) => (
                 <option key={path} value={path}>
                   {path}
+                  {intake.has(path) ? ` — ${t('scans.intake')}` : ''}
                 </option>
               ))}
             </Select>
@@ -173,7 +178,14 @@ function ScanCard({ scan, canFix }: { scan: MatchScan; canFix: boolean }) {
             ))}
           </ul>
         ) : (
-          !running && <p className="text-sm text-success">{t('matchScan.noProblem')}</p>
+          !running &&
+          (scan.total === 0 && scan.state === 'done' ? (
+            <p className="text-sm text-muted">
+              {t(scan.manager === 'sonarr' ? 'matchScan.emptyFolderSeries' : 'matchScan.emptyFolderMovies')}
+            </p>
+          ) : (
+            <p className="text-sm text-success">{t('matchScan.noProblem')}</p>
+          ))
         )}
         <div className="flex flex-wrap gap-2">
           {problems.length > 0 && (

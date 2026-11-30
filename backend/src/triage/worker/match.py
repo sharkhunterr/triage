@@ -273,7 +273,11 @@ async def match_check_job(ctx: JobContext, item: WorkItem) -> None:
     if target is None:
         await _close_gone(ctx.db, kind, manager_id)
         return
-    note(title=target.title, radarr_id=target.id if kind == mc.MOVIE else None)
+    note(
+        title=target.title,
+        radarr_id=target.id if kind == mc.MOVIE else None,
+        trigger="daily" if ref.get("daily") else trigger,
+    )
     request = await _request(adapters, target)
     try:
         with step("plex") as plex_step:
@@ -298,6 +302,7 @@ async def match_check_job(ctx: JobContext, item: WorkItem) -> None:
         check = await record(ctx.db, target, mc.WAITING, outcome, trigger, ref.get("check_id"))
         next_at = min(now + wait_delay(attempt), until)
         await _follow_up(ctx.db, ref, next_at - now, check_id=check.id, attempt=attempt + 1, outages=0)
+        note(outcome=mc.WAITING)
         return
     check = await record(ctx.db, target, outcome.kind, outcome, trigger, ref.get("check_id"))
     if outcome.kind == mc.NOT_IN_PLEX:

@@ -28,16 +28,30 @@ def group_of(kind: str) -> str:
 
 
 async def queued(db: AsyncSession) -> list[dict[str, Any]]:
-    """What waits, by group (a check apart from another), in the order it was queued."""
+    """What waits, by group (a check apart from another), in the order it was queued: the items
+    due now apart from those planned for later."""
     groups: dict[tuple[str, int | None], dict[str, Any]] = {}
+    now = clock.now()
     for item in await queue.pending(db):
         group = group_of(item.kind)
         scan_id = item.ref.get("scan_id") if group == "scan" else None
         entry = groups.setdefault(
             (group, scan_id),
-            {"kind": group, "scan_id": scan_id, "folder": None, "count": 0, "stoppable": group in GROUPS},
+            {
+                "kind": group,
+                "scan_id": scan_id,
+                "folder": None,
+                "count": 0,
+                "scheduled": 0,
+                "next_at": None,
+                "stoppable": group in GROUPS,
+            },
         )
-        entry["count"] += 1
+        if item.next_attempt_at <= now:
+            entry["count"] += 1
+        else:  # planned for later: a Plex re-check, a retry
+            entry["scheduled"] += 1
+            entry["next_at"] = min(filter(None, (entry["next_at"], item.next_attempt_at)))
     scans = [g for g in groups.values() if g["scan_id"] is not None]
     if scans:
         rows = await db.execute(

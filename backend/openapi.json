@@ -1855,11 +1855,23 @@
               }
             ],
             "title": "Title"
+          },
+          "trigger": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trigger"
           }
         },
         "required": [
           "id",
           "kind",
+          "trigger",
           "title",
           "radarr_id",
           "started_at",
@@ -2920,6 +2932,18 @@
             "title": "Kind",
             "type": "string"
           },
+          "next_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next At"
+          },
           "scan_id": {
             "anyOf": [
               {
@@ -2931,6 +2955,10 @@
             ],
             "title": "Scan Id"
           },
+          "scheduled": {
+            "title": "Scheduled",
+            "type": "integer"
+          },
           "stoppable": {
             "title": "Stoppable",
             "type": "boolean"
@@ -2941,6 +2969,8 @@
           "scan_id",
           "folder",
           "count",
+          "scheduled",
+          "next_at",
           "stoppable"
         ],
         "title": "QueuedOut",
@@ -3327,8 +3357,24 @@
             ],
             "title": "Finished At"
           },
+          "next_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next At"
+          },
           "pending": {
             "title": "Pending",
+            "type": "integer"
+          },
+          "scheduled": {
+            "title": "Scheduled",
             "type": "integer"
           },
           "started_at": {
@@ -3342,7 +3388,9 @@
           "finished_at",
           "done",
           "failed",
-          "pending"
+          "pending",
+          "scheduled",
+          "next_at"
         ],
         "title": "RunOut",
         "type": "object"

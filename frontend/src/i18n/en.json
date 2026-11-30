@@ -861,5 +861,14 @@
   "activity.outcome.applied": "corrected in Plex",
   "activity.outcome.failed": "not corrected",
   "activity.outcome.undone": "undone",
-  "activity.outcome.undo_failed": "undo failed"
+  "activity.outcome.undo_failed": "undo failed",
+  "activity.scheduled": "{count, plural, one {# check planned for later} other {# checks planned for later}} · next at {time}",
+  "activity.queue.scheduled": "{count, plural, one {planned for {time}} other {# planned, the next at {time}}}",
+  "activity.trigger.import": "after an import",
+  "activity.trigger.scan": "folder check",
+  "activity.trigger.recheck": "re-check",
+  "activity.trigger.after_fix": "after a fix",
+  "activity.trigger.daily": "daily check",
+  "matchScan.emptyFolderMovies": "Radarr keeps no movie in this folder: nothing to check. Pick a folder where your movies are sorted.",
+  "matchScan.emptyFolderSeries": "Sonarr keeps no series in this folder: nothing to check."
 }

@@ -1821,6 +1821,8 @@ export interface components {
             stoppable: boolean;
             /** Title */
             title: string | null;
+            /** Trigger */
+            trigger: string | null;
         };
         /** ExpectedOut */
         ExpectedOut: {
@@ -2164,8 +2166,12 @@ export interface components {
             folder: string | null;
             /** Kind */
             kind: string;
+            /** Next At */
+            next_at: string | null;
             /** Scan Id */
             scan_id: number | null;
+            /** Scheduled */
+            scheduled: number;
             /** Stoppable */
             stoppable: boolean;
         };
@@ -2338,8 +2344,12 @@ export interface components {
             failed: number;
             /** Finished At */
             finished_at: string | null;
+            /** Next At */
+            next_at: string | null;
             /** Pending */
             pending: number;
+            /** Scheduled */
+            scheduled: number;
             /**
              * Started At
              * Format: date-time

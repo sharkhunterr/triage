@@ -30,7 +30,10 @@ async def test_the_activity_lists_what_waits_and_queued_analyses_stop(owner: Asy
     await poll_only(env)
 
     queued = (await owner.get("/api/v1/activity")).json()["queue"]
-    assert queued == [{"kind": "classify", "scan_id": None, "folder": None, "count": 2, "stoppable": True}]
+    idle = {"scheduled": 0, "next_at": None}
+    assert queued == [
+        {"kind": "classify", "scan_id": None, "folder": None, "count": 2, **idle, "stoppable": True}
+    ]
 
     response = await owner.post("/api/v1/activity/stop", json={"kind": "classify"})
     assert response.status_code == 200 and response.json() == {"stopped": 2}
@@ -59,7 +62,8 @@ async def test_a_check_stops_with_its_queued_movies(owner: AsyncClient, env: Env
 
     queued = (await owner.get("/api/v1/activity")).json()["queue"]
     assert queued == [
-        {"kind": "scan", "scan_id": scan_id, "folder": FILMS_FOLDER, "count": 2, "stoppable": True}
+        {"kind": "scan", "scan_id": scan_id, "folder": FILMS_FOLDER, "count": 2}
+        | {"scheduled": 0, "next_at": None, "stoppable": True}
     ]
     response = await owner.post("/api/v1/activity/stop", json={"kind": "scan", "scan_id": scan_id})
     assert response.json() == {"stopped": 2}

@@ -62,7 +62,7 @@ async def match_scan_item_job(ctx: JobContext, item: WorkItem) -> None:
     with step("manager"):
         target = await manager_item(ctx.adapters, kind, manager_id)
     if target is not None:
-        note(title=target.title, radarr_id=target.id if kind == mc.MOVIE else None)
+        note(title=target.title, radarr_id=target.id if kind == mc.MOVIE else None, trigger="scan")
         with step("plex") as comparing:
             # the index read at the start (Plex down: this item is tried again later)
             index, _ = await load_index(plex, ctx.settings, mc.PLEX_TYPE[kind], max_age=SCAN_INDEX_AGE)

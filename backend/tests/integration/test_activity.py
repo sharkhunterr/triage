@@ -70,3 +70,22 @@ async def test_an_analysis_from_the_movie_page_shows_in_the_activity(owner: Asyn
     assert manual["kind"] == "analyze" and manual["title"] == "Perfect Blue"
     assert [s["name"] for s in manual["steps"]] == ["radarr", "metadata", "rules", "ai", "decision"]
     assert manual["outcome"] == "held" and manual["decision_id"]
+
+
+async def test_work_planned_for_later_is_not_part_of_the_current_run(owner: AsyncClient, env: Env):
+    """A Plex re-check planned in 10 min must not keep the run "in progress" (#37)."""
+    from triage.worker import queue
+
+    await seed_categories(env)
+    add_toy_story(env)
+    env.fakes.ollama = FakeOllama(AiVerdict("films", 1.0, "never asked"))
+    await env.state.worker.tick(poll=True)
+    async with env.state.session_factory() as db:
+        await queue.enqueue(db, "match_check", {"kind": "series", "manager_id": 7}, delay_s=600)
+        await db.commit()
+
+    activity = (await owner.get("/api/v1/activity")).json()
+    run = activity["run"]
+    assert run["pending"] == 0 and run["scheduled"] == 1 and run["next_at"] is not None
+    (group,) = [g for g in activity["queue"] if g["kind"] == "match_check"]
+    assert group["count"] == 0 and group["scheduled"] == 1 and group["next_at"] == run["next_at"]
