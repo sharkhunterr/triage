@@ -3,6 +3,14 @@
 All notable changes to Triage. The release pages (GitLab, GitHub) show the curated notes of
 [GITHUB_RELEASES.md](GITHUB_RELEASES.md); this file is generated from the commits by `npm run release`.
 
+## [0.13.0](https://github.com/sharkhunterr/triage/compare/v0.12.0...v0.13.0) (2026-11-30)
+
+
+### Features
+
+* **plex:** Seerr's missing Plex link flags titles to check; the request counts as evidence ([f5037c1](https://github.com/sharkhunterr/triage/commit/f5037c10970585bbad7cd8eb039ea41c3e89ca9f))
+* **plex:** the Matching pages in Triage's look, with the sorting's choice line ([4c29fee](https://github.com/sharkhunterr/triage/commit/4c29fee9d1d252b8855cd1a64d141cf795e5a901))
+
 ## [0.12.0](https://github.com/sharkhunterr/triage/compare/v0.11.1...v0.12.0) (2026-11-30)
 
 
