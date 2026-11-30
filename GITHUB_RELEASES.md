@@ -1,3 +1,23 @@
+# v0.11.1
+
+## 🎬 Triage 0.11.1 — a Plex re-check planned for later no longer looks stuck
+
+### Closed issues
+
+#### Fixed
+
+- `bug` A Plex match re-check planned a few minutes ahead (while Plex picks the files up) kept the
+  activity at "1 / 2" with "Waiting for the next one…". Only the work due now counts in the run;
+  checks planned for later are shown apart with their time, and each check says why it ran. A
+  library check of a folder with nothing in it (such as the intake folder, no longer picked by
+  default) now says so instead of "No problem found".
+
+### 🐳 Update
+
+```bash
+docker pull sharkhunterr/triage:0.11.1
+```
+
 # v0.11.0
 
 ## 🎬 Triage 0.11.0 — Plex matches checked, and a navigation by space
