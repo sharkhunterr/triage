@@ -1,3 +1,45 @@
+# v0.11.0
+
+## 🎬 Triage 0.11.0 — Plex matches checked, and a navigation by space
+
+### ✨ Features
+
+- **Plex match check** — when Radarr or Sonarr imports a movie or a series, Triage waits for Plex to
+  pick the files up, then checks that Plex matched it to the same title by its TMDB, IMDb and TVDB
+  ids, and to what was requested in Overseerr / Jellyseerr. Wrong matches, unidentified items,
+  merged or split items and imports Plex has not picked up yet are listed in *Matching › To settle*,
+  with what was compared and a link to the item in Plex.
+- **Three correction modes** — *Observation* (Triage informs, you fix in Plex), *Fix on click* (one
+  tap per item) or *Automatic* (only when the right title is certain, the rest waits for you).
+  Triage only calls Plex's own Fix Match, checks the result, puts the previous match back if it did
+  not work, and every correction is in *Activity › History* and can be undone. An item whose
+  automatic correction you undid is never corrected alone again.
+- **Check a whole library** — *Matching › Check* compares a Radarr or Sonarr root folder with Plex
+  (it changes nothing by itself) and tells you when the folder names lack the `{tmdb-…}` /
+  `{tvdb-…}` id that lets Plex match for sure.
+- **Plex and Sonarr connections** — Settings › Connections adds Plex (address, token, libraries to
+  watch) and Sonarr; Settings › Matching sets the path mappings (with a preview on a real folder),
+  the correction mode and the Radarr / Sonarr webhook addresses. Without the webhooks Triage reads
+  the import history at each poll.
+- **Navigation by space** — the menu is grouped into *Movie sorting* and *Matching*; Activity and
+  History are two tabs of one page; the settings are split into tabs (General, Connections, Movie
+  sorting, Matching, Notifications, Status). On a phone the bottom bar has Home, Sorting, Matching,
+  Activity and Settings; the language, theme and sign-out are in Settings › General.
+
+### Closed issues
+
+#### New
+
+- `feat` Movies and series Plex matched to the wrong title are detected on arrival or by a check,
+  and can be fixed on click or automatically, with an undo.
+- `feat` The navigation is grouped by space and the settings are split into tabs.
+
+### 🐳 Update
+
+```bash
+docker pull sharkhunterr/triage:0.11.0
+```
+
 # v0.10.0
 
 ## 🎬 Triage 0.10.0 — delete the checks you no longer need
