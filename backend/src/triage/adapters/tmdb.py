@@ -55,6 +55,9 @@ def _images(data: dict[str, Any]) -> tuple[str, ...]:
     return tuple(b["file_path"] for b in ranked if b.get("file_path"))[:IMAGES]
 
 
+POSTER_BASE = "https://image.tmdb.org/t/p/w342"
+
+
 def parse_details(data: dict[str, Any], language: str = "en-US") -> TmdbDetails:
     lang, _, country = language.partition("-")
     # the country's ratings, else the US ones (TMDB's most complete)
@@ -71,6 +74,8 @@ def parse_details(data: dict[str, Any], language: str = "en-US") -> TmdbDetails:
         title=_translated(data, lang, country, "title"),
         images=_images(data),
         wikidata_id=(data.get("external_ids") or {}).get("wikidata_id") or None,
+        runtime=data["runtime"] if isinstance(data.get("runtime"), int) and data["runtime"] > 0 else None,
+        poster_url=f"{POSTER_BASE}{data['poster_path']}" if data.get("poster_path") else None,
     )
 
 

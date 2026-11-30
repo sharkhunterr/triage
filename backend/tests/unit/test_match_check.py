@@ -179,6 +179,8 @@ def test_the_facts_tell_the_whole_chain():
         "year": 2021,
         "ids": {"tmdb": 438631, "imdb": "tt1160419", "tvdb": None},
         "folder": "/movies/Dune (2021)",
+        "runtime": None,
+        "file_s": None,
     }
     assert facts["plex_folder"] == "/data/movies/Dune (2021)"
     assert facts["mapping"] == {"plex_prefix": "/data/movies", "manager_prefix": "/movies"}

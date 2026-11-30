@@ -134,6 +134,14 @@ the libraries to watch) and Sonarr. Settings › Matching:
 - **Webhooks**: copy the Radarr and Sonarr addresses into each app (Settings › Connect › Webhook,
   *On Import* and *On Upgrade*). Without them Triage reads the import history at each poll.
 
+A wrong match only says that Radarr/Sonarr and Plex point to different titles; it does not say
+which one is right. Each wrong match therefore shows both sides side by side (posters, runtimes,
+files, overviews) and says which side is probably wrong. It compares the real length of the file
+with each title's official runtime, and the folder name with each title. When Radarr/Sonarr seem
+to hold the wrong title (an old match to a short film of the same name, for instance), Triage never
+fixes Plex automatically and asks you to fix it in Radarr/Sonarr instead. Triage never writes to
+Radarr/Sonarr itself.
+
 *Matching › To settle* lists what was found on arrival; *Matching › Check* compares a whole Radarr
 or Sonarr root folder with Plex (it changes nothing by itself) and tells you when the folder names
 lack the `{tmdb-…}` / `{tvdb-…}` id that lets Plex match for sure. Plex corrections appear in

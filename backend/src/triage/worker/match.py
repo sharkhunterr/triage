@@ -206,13 +206,24 @@ async def manager_item(adapters: Adapters, kind: str, manager_id: int) -> mc.Man
         if movie is None:
             return None
         ids = ExternalIds(tmdb=movie.tmdb_id, imdb=movie.imdb_id)
-        return mc.ManagerItem(mc.MOVIE, movie.id, movie.title, movie.year, ids, movie.path or "")
+        return mc.ManagerItem(
+            mc.MOVIE,
+            movie.id,
+            movie.title,
+            movie.year,
+            ids,
+            movie.path or "",
+            runtime=movie.runtime,
+            file_s=movie.file_runtime_s,
+        )
     assert adapters.sonarr is not None
     series = await adapters.sonarr.series(manager_id)
     if series is None:
         return None
     ids = ExternalIds(tmdb=series.tmdb_id, imdb=series.imdb_id, tvdb=series.tvdb_id)
-    return mc.ManagerItem(mc.SERIES, series.id, series.title, series.year, ids, series.path or "")
+    return mc.ManagerItem(
+        mc.SERIES, series.id, series.title, series.year, ids, series.path or "", runtime=series.runtime
+    )
 
 
 async def _request(adapters: Adapters, target: mc.ManagerItem) -> mc.RequestRef | None:

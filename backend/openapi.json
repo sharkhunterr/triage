@@ -559,6 +559,17 @@
             "title": "Trigger",
             "type": "string"
           },
+          "verdict": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict"
+          },
           "year": {
             "anyOf": [
               {
@@ -587,6 +598,7 @@
           "plex",
           "plex_count",
           "plex_web_url",
+          "verdict",
           "manager_folder",
           "plex_folder",
           "mapping",
@@ -719,6 +731,17 @@
             "title": "Trigger",
             "type": "string"
           },
+          "verdict": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict"
+          },
           "year": {
             "anyOf": [
               {
@@ -746,7 +769,8 @@
           "expected",
           "plex",
           "plex_count",
-          "plex_web_url"
+          "plex_web_url",
+          "verdict"
         ],
         "title": "CheckSummary",
         "type": "object"
@@ -3631,6 +3655,148 @@
         "title": "SetupStatus",
         "type": "object"
       },
+      "SideOut": {
+        "description": "One side of a check as its app describes it: what the owner recognises a title by.",
+        "properties": {
+          "files": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "ids": {
+            "$ref": "#/components/schemas/IdsOut",
+            "default": {}
+          },
+          "overview": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overview"
+          },
+          "poster_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poster Url"
+          },
+          "runtime": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runtime"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "title": "SideOut",
+        "type": "object"
+      },
+      "SidesOut": {
+        "properties": {
+          "file_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File S"
+          },
+          "folder": {
+            "title": "Folder",
+            "type": "string"
+          },
+          "manager": {
+            "$ref": "#/components/schemas/SideOut"
+          },
+          "plex": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SideOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "unavailable": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unavailable",
+            "type": "array"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict"
+          }
+        },
+        "required": [
+          "manager",
+          "plex",
+          "folder",
+          "file_s",
+          "verdict",
+          "reasons",
+          "unavailable"
+        ],
+        "title": "SidesOut",
+        "type": "object"
+      },
       "SonarrRootFolderOut": {
         "properties": {
           "accessible": {
@@ -5445,6 +5611,49 @@
         ]
       }
     },
+    "/api/v1/plex/checks/{check_id}/sides": {
+      "get": {
+        "description": "Both sides of a check read afresh \u2014 posters, overviews, runtimes, files \u2014 and, for a wrong\nmatch, which side the evidence says is wrong. Reads only; a service down falls back to what\nthe check stored.",
+        "operationId": "check_sides_api_v1_plex_checks__check_id__sides_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "check_id",
+            "required": true,
+            "schema": {
+              "title": "Check Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SidesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Sides",
+        "tags": [
+          "plex"
+        ]
+      }
+    },
     "/api/v1/plex/corrections": {
       "get": {
         "description": "Every correction made in Plex, newest first, for the history.",
@@ -5562,6 +5771,43 @@
           }
         },
         "summary": "Undo",
+        "tags": [
+          "plex"
+        ]
+      }
+    },
+    "/api/v1/plex/items/{rating_key}/poster": {
+      "get": {
+        "description": "A Plex item's poster, read by Triage so that the Plex token never reaches the browser.",
+        "operationId": "plex_poster_api_v1_plex_items__rating_key__poster_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rating_key",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]{1,12}$",
+              "title": "Rating Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Plex Poster",
         "tags": [
           "plex"
         ]

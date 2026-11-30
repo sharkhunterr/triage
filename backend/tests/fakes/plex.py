@@ -31,6 +31,7 @@ class FakePlex:
         self.titles: dict[str, tuple[str, int | None, ExternalIds]] = {}
         self.ignore_matches = False
         self.fail_matches = False
+        self.posters: dict[str, tuple[bytes, str]] = {}
 
     # ------------------------------------------------------------------ seeding
     def add_movie(
@@ -134,6 +135,10 @@ class FakePlex:
         if item is None:
             raise ServiceError("Plex", "not found", retryable=False)
         self.items[rating_key] = replace(item, guid=f"local://{rating_key}", ids=ExternalIds())
+
+    async def poster(self, rating_key: str) -> tuple[bytes, str] | None:
+        self._guard("poster", rating_key)
+        return self.posters.get(rating_key)
 
     def web_url(self, rating_key: str, server_id: str) -> str:
         return f"http://plex.test/web/index.html#!/server/{server_id}/details?key=%2Flibrary%2Fmetadata%2F{rating_key}"

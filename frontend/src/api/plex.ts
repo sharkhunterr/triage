@@ -55,6 +55,8 @@ export function useRegenerateMatchWebhookSecret() {
 // ---------------------------------------------------------------------- the Plex tab
 export type CheckSummary = Schemas['CheckSummary']
 export type CheckDetail = Schemas['CheckDetail']
+export type CheckSides = Schemas['SidesOut']
+export type CheckSide = Schemas['SideOut']
 export type ChecksPage = Schemas['ChecksPage']
 export type PlexSummary = Schemas['PlexSummary']
 export type Outcome = (typeof OUTCOMES)[number]
@@ -223,3 +225,13 @@ export function useScanAction() {
     onSuccess: () => after(),
   })
 }
+
+/** Both sides of a check read afresh (posters, overviews, runtimes) and which side is wrong (#38). */
+export const useCheckSides = (id: number | null) =>
+  useQuery({
+    queryKey: ['plex-check-sides', id],
+    queryFn: () => api<CheckSides>(`/plex/checks/${id}/sides`),
+    enabled: id !== null,
+    retry: false,
+    staleTime: 60_000,
+  })

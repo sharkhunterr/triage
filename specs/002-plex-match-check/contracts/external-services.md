@@ -10,7 +10,8 @@ here is forbidden.
 | `GET /identity` | connection test, server id for web links |
 | `GET /library/sections` | list libraries (`type`, `agent`, `Location`) |
 | `GET /library/sections/{id}/all?includeGuids=1` + `X-Plex-Container-Start/Size` | library index (ids, guid, Media/Part files, Location) |
-| `GET /library/metadata/{ratingKey}?includeGuids=1` | one item, post-check after a correction |
+| `GET /library/metadata/{ratingKey}?includeGuids=1` | one item, post-check after a correction; the check sheet's Plex side (`summary`, `thumb`, `duration`, Media/Part files) (#38) |
+| `GET /photo/:/transcode?width=342&height=513&minSize=1&upscale=1&url=<item thumb>` | the item's poster, read by Triage for the check sheet; the token stays in the header, never in the browser (#38) |
 | `GET /library/metadata/{ratingKey}/matches?manual=1&title=<imdb-…\|tmdb-…\|tvdb-…>&agent=<agent>` | candidates for a correction |
 | `PUT /library/metadata/{ratingKey}/match?guid=…&name=…&year=…` | **write** — correction or undo (only after FR-018/FR-019 checks) |
 | `PUT /library/metadata/{ratingKey}/unmatch` | **write** — undo when the previous state was unmatched |
@@ -36,6 +37,7 @@ Read-only: Triage never writes to Sonarr.
 |---|---|
 | `GET /api/v3/history/since?date=…&eventType=downloadFolderImported` | import fallback |
 | `GET /api/v3/config/naming` | prevention tip |
+| `GET /api/v3/movie/{id}` | `runtime` (minutes) and `movieFile.relativePath` / `movieFile.mediaInfo.runTime`: which side of a wrong match is wrong (#38) |
 
 Existing calls (movies, root folders, editor move) unchanged; the match check never moves movies.
 

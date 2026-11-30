@@ -152,6 +152,10 @@ class DemoRadarr:
                 overview=s.overview,
                 added=ADDED - timedelta(days=s.id, hours=s.id * 3),
                 path=f"{s.folder}/{s.title} ({s.year})",
+                # Heat: its runtime and its file's length tell that Plex, not Radarr, is wrong
+                runtime=170 if s.id == 2 else None,
+                file_name=f"{s.title} ({s.year}).mkv" if s.id == 2 else None,
+                file_runtime_s=170 * 60 if s.id == 2 else None,
             )
             for s in SAMPLES
         }
@@ -309,6 +313,8 @@ class DemoPlex:
                 item = PlexItem(
                     rating_key, "1", "movie", "Heat", 1986, "plex://movie/demo-heat-1986",
                     ExternalIds(tmdb=42020, imdb="tt0093164"), (folder,),
+                    duration_ms=170 * 60_000, files=("Heat (1995).mkv",),
+                    summary="A Las Vegas bodyguard takes on the mob to avenge a friend.",
                 )  # fmt: skip
             elif movie.id == 3:
                 item = PlexItem(
@@ -381,6 +387,9 @@ class DemoPlex:
         if item is None:
             raise ServiceError("Plex", "not found", retryable=False)
         self.items[rating_key] = replace(item, guid=f"local://{rating_key}", ids=ExternalIds())
+
+    async def poster(self, rating_key: str) -> tuple[bytes, str] | None:
+        return None  # no artwork here: the interface shows its placeholder
 
     def web_url(self, rating_key: str, server_id: str) -> str:
         return f"http://plex.demo/web/index.html#!/server/{server_id}/details?key=%2Flibrary%2Fmetadata%2F{rating_key}"

@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from triage.adapters.types import ExternalIds, PlexItem, PlexLibrary
+from triage.domain.match_judge import Judgement, judge
 from triage.domain.paths import Mapping, is_under, normalize, translate
 
 MOVIE, SERIES = "movie", "series"
@@ -55,6 +56,8 @@ class ManagerItem:
     year: int | None
     ids: ExternalIds
     folder: str
+    runtime: int | None = None  # minutes, the official runtime of the title it holds
+    file_s: int | None = None  # movie: the real length of its file, when Radarr knows it
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -64,6 +67,8 @@ class ManagerItem:
             "year": self.year,
             "ids": self.ids.as_dict(),
             "folder": self.folder,
+            "runtime": self.runtime,
+            "file_s": self.file_s,
         }
 
 
@@ -88,6 +93,8 @@ def item_dict(item: PlexItem) -> dict[str, Any]:
         "guid": item.guid,
         "ids": item.ids.as_dict(),
         "folders": list(item.folders),
+        "duration_ms": item.duration_ms,
+        "files": list(item.files),
     }
 
 
@@ -218,4 +225,20 @@ def compare(chain: Chain) -> Outcome:
         return done(CANNOT_VERIFY, "no_shared_id_kind")
     if any(row["equal"] for row in facts["compared"]):
         return done(CORRECT)
+    facts["judge"] = judge_items(item, plex).as_dict()
     return done(WRONG_MATCH)
+
+
+def judge_items(item: ManagerItem, plex: PlexItem, plex_runtime: int | None = None) -> Judgement:
+    """Which side is wrong: the file length (Radarr's media info, else Plex's) against each title's
+    runtime, and the folder name against each title. Series: the folder name only."""
+    movie = item.kind == MOVIE
+    file_s = item.file_s or (round(plex.duration_ms / 1000) if plex.duration_ms else None)
+    return judge(
+        folder=item.folder,
+        manager_title=item.title,
+        plex_title=plex.title,
+        file_s=file_s if movie else None,
+        manager_runtime=item.runtime if movie else None,
+        plex_runtime=plex_runtime if movie else None,
+    )

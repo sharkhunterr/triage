@@ -2,14 +2,15 @@
 
 import logging
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import datetime, timedelta
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Path, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import ColumnElement, case, func, or_, select
 
-from triage.adapters.types import ServiceError
+from triage.adapters.types import ExternalIds, PlexItem, ServiceError
 from triage.api.deps import AdaptersDep, Db, Owner, Settings, State
 from triage.api.settings import ServiceUnavailable
 from triage.core import clock
@@ -222,6 +223,7 @@ class CheckSummary(BaseModel):
     plex: PlexSideOut | None  # the Plex item (the first one when several)
     plex_count: int
     plex_web_url: str | None
+    verdict: str | None  # a wrong match: which side the evidence says is wrong (#38)
 
 
 class CheckDetail(CheckSummary):
@@ -303,7 +305,13 @@ def _summary(check: MatchCheck, link: Callable[[str], str] | None) -> CheckSumma
         plex=first,
         plex_count=len(items),
         plex_web_url=link(first.rating_key) if link and first else None,
+        verdict=_verdict(check.facts),
     )
+
+
+def _verdict(facts: object) -> str | None:
+    judged = facts.get("judge") if isinstance(facts, dict) else None
+    return str(judged["verdict"]) if isinstance(judged, dict) and judged.get("verdict") else None
 
 
 def _actions(check: MatchCheck, settings: Settings, web_url: str | None) -> list[str]:
@@ -402,6 +410,147 @@ async def get_check(check_id: int, db: Db, settings: Settings, adapters: Adapter
         auto_fix_blocked=check.auto_fix_blocked,
         superseded_by=check.superseded_by,
     )
+
+
+class SideOut(BaseModel):
+    """One side of a check as its app describes it: what the owner recognises a title by."""
+
+    title: str | None = None
+    year: int | None = None
+    poster_url: str | None = None  # Plex: Triage's own poster address, never Plex's
+    overview: str | None = None
+    runtime: int | None = None  # minutes, the official runtime of the title (TMDB)
+    files: list[str] = []
+    ids: IdsOut = IdsOut()
+
+
+class SidesOut(BaseModel):
+    manager: SideOut
+    plex: SideOut | None
+    folder: str
+    file_s: int | None  # the real length of the file, seconds
+    verdict: str | None  # manager_wrong | plex_wrong | unsure — wrong matches only
+    reasons: list[str]
+    unavailable: list[str]  # the services that did not answer: their side is what was stored
+
+
+@router.get("/plex/checks/{check_id}/sides", response_model=SidesOut)
+async def check_sides(check_id: int, db: Db, adapters: AdaptersDep) -> SidesOut:
+    """Both sides of a check read afresh — posters, overviews, runtimes, files — and, for a wrong
+    match, which side the evidence says is wrong. Reads only; a service down falls back to what
+    the check stored."""
+    check = await _check(db, check_id)
+    unavailable: list[str] = []
+    stored_ids = _ids(check.manager_ids)
+    manager = SideOut(title=check.manager_title, year=check.manager_year, ids=stored_ids)
+    target = mc.ManagerItem(
+        check.kind,
+        check.manager_id,
+        check.manager_title,
+        check.manager_year,
+        ExternalIds(**stored_ids.model_dump()),
+        check.manager_folder,
+    )
+    try:
+        if check.kind == mc.MOVIE and adapters.radarr is not None:
+            movie = await adapters.radarr.movie(check.manager_id)
+            if movie is not None:
+                manager = SideOut(
+                    title=movie.title,
+                    year=movie.year,
+                    poster_url=_https(movie.poster_url),
+                    overview=movie.overview,
+                    runtime=movie.runtime,
+                    files=[movie.file_name] if movie.file_name else [],
+                    ids=IdsOut(tmdb=movie.tmdb_id, imdb=movie.imdb_id),
+                )
+                target = replace(
+                    target, title=movie.title, runtime=movie.runtime, file_s=movie.file_runtime_s
+                )
+        elif check.kind == mc.SERIES and adapters.sonarr is not None:
+            series = await adapters.sonarr.series(check.manager_id)
+            if series is not None:
+                manager = SideOut(
+                    title=series.title,
+                    year=series.year,
+                    poster_url=_https(series.poster_url),
+                    overview=series.overview,
+                    runtime=series.runtime,
+                    ids=IdsOut(tmdb=series.tmdb_id, imdb=series.imdb_id, tvdb=series.tvdb_id),
+                )
+                target = replace(target, title=series.title, runtime=series.runtime)
+    except ServiceError as exc:
+        unavailable.append(exc.service)
+
+    stored = next((i for i in check.plex_items if isinstance(i, dict) and i.get("rating_key")), None)
+    plex_side: SideOut | None = None
+    plex_item: PlexItem | None = None
+    if stored is not None:
+        plex_side = SideOut(title=stored.get("title"), year=stored.get("year"), ids=_ids(stored.get("ids")))
+        if adapters.plex is not None:
+            try:
+                plex_item = await adapters.plex.item(str(stored["rating_key"]))
+            except ServiceError as exc:
+                unavailable.append(exc.service)
+        if plex_item is not None:
+            plex_side = SideOut(
+                title=plex_item.title,
+                year=plex_item.year,
+                poster_url=f"/api/v1/plex/items/{plex_item.rating_key}/poster" if plex_item.thumb else None,
+                overview=plex_item.summary,
+                files=list(plex_item.files),
+                ids=IdsOut(**plex_item.ids.as_dict()),
+            )
+    plex_runtime = None
+    if check.kind == mc.MOVIE and plex_side is not None and plex_side.ids.tmdb and adapters.tmdb is not None:
+        try:
+            details = await adapters.tmdb.details(plex_side.ids.tmdb)
+            plex_runtime = details.runtime
+            if plex_side.poster_url is None:
+                plex_side.poster_url = details.poster_url
+        except ServiceError as exc:
+            unavailable.append(exc.service)
+    if plex_side is not None:
+        plex_side.runtime = plex_runtime
+
+    judged = None
+    if check.outcome == mc.WRONG_MATCH and plex_item is not None:
+        judged = mc.judge_items(target, plex_item, plex_runtime)
+    file_s = target.file_s or (
+        round(plex_item.duration_ms / 1000) if plex_item is not None and plex_item.duration_ms else None
+    )
+    stored_judge = (check.facts or {}).get("judge") if check.outcome == mc.WRONG_MATCH else None
+    return SidesOut(
+        manager=manager,
+        plex=plex_side,
+        folder=check.manager_folder,
+        file_s=file_s if check.kind == mc.MOVIE else None,
+        verdict=judged.verdict if judged else _verdict(check.facts) if stored_judge else None,
+        reasons=list(judged.reasons) if judged else list((stored_judge or {}).get("reasons") or []),
+        unavailable=list(dict.fromkeys(unavailable)),
+    )
+
+
+def _https(url: str | None) -> str | None:
+    """Only web addresses go to the browser (a poster address comes from another app)."""
+    return url if url and url.startswith("https://") else None
+
+
+@router.get("/plex/items/{rating_key}/poster", response_class=Response)
+async def plex_poster(
+    rating_key: Annotated[str, Path(pattern=r"^[0-9]{1,12}$")], adapters: AdaptersDep
+) -> Response:
+    """A Plex item's poster, read by Triage so that the Plex token never reaches the browser."""
+    if adapters.plex is None:
+        raise NotFound("Plex is not connected")
+    try:
+        found = await adapters.plex.poster(rating_key)
+    except ServiceError as exc:
+        raise ServiceUnavailable(f"{exc.service}: {exc.message}") from exc
+    if found is None:
+        raise NotFound("No poster")
+    content, media_type = found
+    return Response(content, media_type=media_type, headers={"Cache-Control": "private, max-age=86400"})
 
 
 @router.post("/plex/checks/{check_id}/recheck", status_code=202, response_model=Queued)

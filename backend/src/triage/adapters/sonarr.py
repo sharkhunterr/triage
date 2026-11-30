@@ -33,6 +33,12 @@ def parse_series(data: dict[str, Any]) -> SonarrSeries:
         imdb_id=data.get("imdbId") or None,
         path=data.get("path") or None,
         root_folder_path=data.get("rootFolderPath") or None,
+        overview=data.get("overview") or None,
+        poster_url=data.get("remotePoster")
+        or next(
+            (i.get("remoteUrl") for i in data.get("images") or [] if i.get("coverType") == "poster"), None
+        ),
+        runtime=_id(data.get("runtime")),
     )
 
 

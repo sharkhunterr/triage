@@ -97,6 +97,9 @@ async def test_plex_movie_section_ids_and_folders():
     assert dune.guid == "plex://movie/5d776b59ad5437001f79c6f8" and not dune.unmatched
     assert dune.ids == ExternalIds(tmdb=438631, imdb="tt1160419", tvdb=13383)
     assert dune.folders == ("/data/movies/Dune (2021)",)
+    # what the check sheet shows and the judgement weighs (#38)
+    assert dune.duration_ms == 9000000 and dune.files == ("Dune (2021) - 2160p.mkv",)
+    assert dune.thumb == "/library/metadata/101/thumb/1732000000" and dune.summary
 
     assert items["103"].unmatched and items["103"].ids == ExternalIds()
     assert items["104"].folders == ("/data/movies/Halloween (2018)", "/data/movies/Halloween (2007)")
@@ -296,3 +299,43 @@ async def test_radarr_imports_since_and_naming():
     assert events[0].date == datetime(2026, 11, 8, 11, 40, tzinfo=UTC)
     assert query(rec.requests[0])["eventType"] == "downloadFolderImported"
     assert (await radarr.naming_config()).folder_format == "{Movie Title} ({Release Year})"
+
+
+def test_radarr_runtime_and_file_length_are_read():
+    """Radarr's MovieResource: ``runtime`` (minutes) and ``movieFile.mediaInfo.runTime``."""
+    from triage.adapters.radarr import parse_movie, parse_run_time
+
+    movie = parse_movie(
+        {
+            "id": 1,
+            "title": "Une proposition",
+            "runtime": 12,
+            "movieFile": {"relativePath": "La Proposition (2009).mkv", "mediaInfo": {"runTime": "1:48:12"}},
+        }
+    )
+    assert movie.runtime == 12 and movie.file_name == "La Proposition (2009).mkv"
+    assert movie.file_runtime_s == 6492
+    assert parse_run_time("01:48:12.345") == 6492 and parse_run_time("") is None
+    assert parse_run_time("n/a") is None
+    bare = parse_movie({"id": 2, "title": "No file", "runtime": 0})
+    assert bare.runtime is None and bare.file_name is None and bare.file_runtime_s is None
+
+
+async def test_plex_posters_are_resized_by_plex_with_the_token_in_a_header():
+    rec = Recorder(
+        {
+            ("GET", "/library/metadata/101"): {
+                "MediaContainer": {
+                    "Metadata": [{"ratingKey": "101", "thumb": "/library/metadata/101/thumb/1"}]
+                }
+            },
+            ("GET", "/photo/:/transcode"): httpx.Response(
+                200, content=b"jpeg", headers={"content-type": "image/jpeg"}
+            ),
+        }
+    )
+    found = await plex(rec).poster("101")
+    assert found == (b"jpeg", "image/jpeg")
+    request = rec.requests[-1]
+    assert query(request)["url"] == "/library/metadata/101/thumb/1"
+    assert "X-Plex-Token" not in str(request.url) and request.headers["X-Plex-Token"]

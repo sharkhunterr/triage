@@ -590,6 +590,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plex/checks/{check_id}/sides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check Sides
+         * @description Both sides of a check read afresh — posters, overviews, runtimes, files — and, for a wrong
+         *     match, which side the evidence says is wrong. Reads only; a service down falls back to what
+         *     the check stored.
+         */
+        get: operations["check_sides_api_v1_plex_checks__check_id__sides_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plex/corrections": {
         parameters: {
             query?: never;
@@ -625,6 +647,26 @@ export interface paths {
          *     from automatic corrections for good (FR-022). Allowed in every mode: undoing is always safe.
          */
         post: operations["undo_api_v1_plex_corrections__correction_id__undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plex/items/{rating_key}/poster": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Plex Poster
+         * @description A Plex item's poster, read by Triage so that the Plex token never reaches the browser.
+         */
+        get: operations["plex_poster_api_v1_plex_items__rating_key__poster_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1423,6 +1465,8 @@ export interface components {
             title: string;
             /** Trigger */
             trigger: string;
+            /** Verdict */
+            verdict: string | null;
             /** Year */
             year: number | null;
         };
@@ -1481,6 +1525,8 @@ export interface components {
             title: string;
             /** Trigger */
             trigger: string;
+            /** Verdict */
+            verdict: string | null;
             /** Year */
             year: number | null;
         };
@@ -2456,6 +2502,44 @@ export interface components {
         SetupStatus: {
             /** Needs Setup */
             needs_setup: boolean;
+        };
+        /**
+         * SideOut
+         * @description One side of a check as its app describes it: what the owner recognises a title by.
+         */
+        SideOut: {
+            /**
+             * Files
+             * @default []
+             */
+            files: string[];
+            /** @default {} */
+            ids: components["schemas"]["IdsOut"];
+            /** Overview */
+            overview?: string | null;
+            /** Poster Url */
+            poster_url?: string | null;
+            /** Runtime */
+            runtime?: number | null;
+            /** Title */
+            title?: string | null;
+            /** Year */
+            year?: number | null;
+        };
+        /** SidesOut */
+        SidesOut: {
+            /** File S */
+            file_s: number | null;
+            /** Folder */
+            folder: string;
+            manager: components["schemas"]["SideOut"];
+            plex: components["schemas"]["SideOut"] | null;
+            /** Reasons */
+            reasons: string[];
+            /** Unavailable */
+            unavailable: string[];
+            /** Verdict */
+            verdict: string | null;
         };
         /** SonarrRootFolderOut */
         SonarrRootFolderOut: {
@@ -3552,6 +3636,37 @@ export interface operations {
             };
         };
     };
+    check_sides_api_v1_plex_checks__check_id__sides_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                check_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SidesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_corrections_api_v1_plex_corrections_get: {
         parameters: {
             query?: {
@@ -3604,6 +3719,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Queued"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    plex_poster_api_v1_plex_items__rating_key__poster_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rating_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

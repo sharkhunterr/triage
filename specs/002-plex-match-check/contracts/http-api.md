@@ -18,7 +18,9 @@ generated OpenAPI client).
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/plex/checks` | current checks; query `outcome` (repeatable), `kind` (`movie\|series`), `state` (default `open`), `scan` (one scan's results), `page`, `size` (12–96) → `{items, total, counts_by_outcome}`; correct items only in `counts_by_outcome` |
-| GET | `/plex/checks/{id}` | full chain, facts, Plex link (`plex_web_url`), corrections, allowed actions |
+| GET | `/plex/checks/{id}` | full chain, facts, Plex link (`plex_web_url`), corrections, allowed actions; `verdict` (also in the list) for a wrong match: `manager_wrong` \| `plex_wrong` \| `unsure` (#38) |
+| GET | `/plex/checks/{id}/sides` | both sides read afresh (#38): `manager`/`plex` `{title, year, poster_url, overview, runtime, files, ids}`, `file_s`, `verdict`, `reasons`, `unavailable` (a service down: the stored side) |
+| GET | `/plex/items/{rating_key}/poster` | the Plex poster through Triage (digits only, owner session, `Cache-Control: private`); 404 without one |
 | POST | `/plex/checks/{id}/recheck` | enqueue a re-check → 202 |
 | POST | `/plex/checks/{id}/fix` | body `{candidate_guid?}` (only a title Plex itself offers is applied); 403 `report_mode` in Observation; 409 `not_fixable` unless open `wrong_match`/`unmatched` with one Plex item; → 202 `{queued}` (the worker applies, verifies, reverts on failure) |
 | GET | `/plex/checks/{id}/candidates` | Plex candidates for the expected ids (owner chooses when several) |

@@ -42,7 +42,28 @@ def parse_movie(data: dict[str, Any]) -> RadarrMovie:
         added=parse_time(data.get("added")),
         imdb_id=data.get("imdbId") or None,
         path=data.get("path") or None,
+        runtime=_positive(data.get("runtime")),
+        file_name=(data.get("movieFile") or {}).get("relativePath") or None,
+        file_runtime_s=parse_run_time(((data.get("movieFile") or {}).get("mediaInfo") or {}).get("runTime")),
     )
+
+
+def _positive(value: Any) -> int | None:
+    return value if isinstance(value, int) and value > 0 else None
+
+
+def parse_run_time(value: Any) -> int | None:
+    """Radarr's media info length, "1:48:12" or "01:48:12.345", in seconds."""
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        parts = [float(p) for p in value.split(":")]
+    except ValueError:
+        return None
+    seconds = 0.0
+    for part in parts:
+        seconds = seconds * 60 + part
+    return round(seconds) or None
 
 
 class RadarrClient:

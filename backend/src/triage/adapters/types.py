@@ -45,6 +45,9 @@ class RadarrMovie:
     added: datetime | None = None
     imdb_id: str | None = None
     path: str | None = None  # the movie's own folder, where its files are
+    runtime: int | None = None  # minutes, the official runtime of the title Radarr holds (TMDB)
+    file_name: str | None = None  # the movie file, relative to its folder
+    file_runtime_s: int | None = None  # the real length of that file (Radarr's media info)
 
 
 @dataclass(frozen=True)
@@ -69,6 +72,9 @@ class SonarrSeries:
     imdb_id: str | None
     path: str | None
     root_folder_path: str | None
+    overview: str | None = None
+    poster_url: str | None = None
+    runtime: int | None = None  # minutes, one episode
 
 
 @dataclass(frozen=True)
@@ -105,6 +111,10 @@ class PlexItem:
     guid: str  # plex://movie/…, local://… (unmatched), com.plexapp.agents.*://… (legacy agents)
     ids: ExternalIds
     folders: tuple[str, ...]  # movie: each file's folder; show: the series folder(s)
+    duration_ms: int | None = None  # movie: the real length of its file
+    files: tuple[str, ...] = ()  # movie: the file names (without their folder)
+    thumb: str | None = None  # Plex's own poster path (/library/metadata/…/thumb/…)
+    summary: str | None = None
 
     @property
     def unmatched(self) -> bool:
@@ -132,6 +142,8 @@ class TmdbDetails:
     title: str | None = None  # in the configured language, when TMDB has a translation
     images: tuple[str, ...] = ()  # backdrop file paths, stills without text first
     wikidata_id: str | None = None  # "Q3286391": where Wikidata and Wikipedia describe the movie
+    runtime: int | None = None  # minutes
+    poster_url: str | None = None
 
 
 @dataclass(frozen=True)
@@ -208,6 +220,7 @@ class Plex(Protocol):
     async def matches(self, rating_key: str, title: str, agent: str) -> list[PlexCandidate]: ...
     async def match(self, rating_key: str, guid: str, name: str, year: int | None) -> None: ...
     async def unmatch(self, rating_key: str) -> None: ...
+    async def poster(self, rating_key: str) -> tuple[bytes, str] | None: ...
     def web_url(self, rating_key: str, server_id: str) -> str: ...
 
 

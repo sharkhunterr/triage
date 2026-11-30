@@ -6,6 +6,7 @@ import { Card, cx, EmptyState, ErrorState, Field, PageHeader, Select, Spinner } 
 import { useT } from '../../i18n'
 import { Pager, PER_PAGE } from '../review/ReviewPage'
 import { CheckSheet } from './CheckSheet'
+import { VerdictBadge } from './Evidence'
 import { KindIcon, OutcomeBadge, titled, webLink } from './parts'
 
 const PER_KEY = 'triage.plex.perPage'
@@ -43,6 +44,12 @@ function CheckRow({ check, onOpen }: { check: CheckSummary; onOpen: () => void }
         </span>
         <span className="flex shrink-0 flex-col items-end gap-1">
           <OutcomeBadge check={check} />
+          {check.outcome === 'wrong_match' && check.verdict === 'manager_wrong' && (
+            <VerdictBadge
+              verdict={check.verdict}
+              manager={t(check.kind === 'series' ? 'service.sonarr' : 'service.radarr')}
+            />
+          )}
           <span className="text-xs text-muted">{date}</span>
         </span>
       </button>

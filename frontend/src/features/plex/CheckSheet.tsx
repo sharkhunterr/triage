@@ -1,16 +1,28 @@
-import { Check, ExternalLink, EyeOff, RefreshCw, Undo2, Wand2, X } from 'lucide-react'
+import {
+  Check,
+  ChevronRight,
+  ExternalLink,
+  EyeOff,
+  RefreshCw,
+  TriangleAlert,
+  Undo2,
+  Wand2,
+  X,
+} from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import {
   type CheckDetail,
   useCandidates,
+  useCheckSides,
   useFix,
   useIgnore,
   usePlexCheck,
   useRecheck,
   useUndoCorrection,
 } from '../../api/plex'
-import { Button, cx, Dialog, ErrorState, Spinner, useToast } from '../../design-system'
+import { Button, Dialog, ErrorState, Spinner, useToast } from '../../design-system'
 import { useT } from '../../i18n'
+import { Evidence, VerdictBadge } from './Evidence'
 import { CorrectionState, KindIcon, OutcomeBadge, titled, webLink } from './parts'
 
 type Compared = { kind: string; manager: string | number; plex: string | number; equal: boolean }
@@ -26,54 +38,6 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-/** The two sides: what Radarr/Sonarr hold, and what Plex shows for the same folder. */
-function Sides({ check }: { check: CheckDetail }) {
-  const t = useT()
-  const manager = t(check.kind === 'series' ? 'service.sonarr' : 'service.radarr')
-  const ids = (value: { tmdb?: number | null; imdb?: string | null; tvdb?: number | null }) =>
-    [
-      value.tmdb && `TMDB ${value.tmdb}`,
-      value.imdb && `IMDb ${value.imdb}`,
-      value.tvdb && `TVDB ${value.tvdb}`,
-    ]
-      .filter(Boolean)
-      .join(' · ') || '—'
-  const plex = check.plex_items[0]
-  return (
-    <div className="grid gap-2 sm:grid-cols-2">
-      <section className="rounded-lg border border-border p-3" aria-labelledby="expected">
-        <h3 id="expected" className="text-xs font-medium text-muted">
-          {t('plex.expected', { manager })}
-        </h3>
-        <p className="mt-1 font-semibold">{titled(check.expected.title, check.expected.year)}</p>
-        <p className="mt-1 text-xs text-muted">{ids(check.expected.ids)}</p>
-      </section>
-      <section
-        className={cx(
-          'rounded-lg border p-3',
-          check.problem ? 'border-danger/40 bg-danger/5' : 'border-border',
-        )}
-        aria-labelledby="plex-shows"
-      >
-        <h3 id="plex-shows" className="text-xs font-medium text-muted">
-          {t('plex.plexShows')}
-        </h3>
-        {plex ? (
-          <>
-            <p className="mt-1 font-semibold">{titled(plex.title, plex.year)}</p>
-            <p className="mt-1 text-xs text-muted">{ids(plex.ids)}</p>
-            {check.plex_items.length > 1 && (
-              <p className="mt-1 text-xs">{t('plex.moreItems', { count: check.plex_items.length - 1 })}</p>
-            )}
-          </>
-        ) : (
-          <p className="mt-1 text-sm text-muted">{t('plex.noPlexItem')}</p>
-        )}
-      </section>
-    </div>
-  )
-}
-
 function Facts({ check }: { check: CheckDetail }) {
   const t = useT()
   const compared = (check.facts.compared as Compared[] | undefined) ?? []
@@ -81,104 +45,108 @@ function Facts({ check }: { check: CheckDetail }) {
   const outage = check.facts.outage as { service: string; message: string } | undefined
   const others = (check.facts.other_folders as string[] | undefined) ?? []
   return (
-    <section aria-labelledby="facts" className="flex flex-col gap-2">
-      <h3 id="facts" className="font-semibold">
+    <details className="group rounded-card border border-border">
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 font-medium hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
+        <ChevronRight className="size-4 text-muted transition-transform group-open:rotate-90" aria-hidden />
         {t('plex.facts')}
-      </h3>
-      {compared.length > 0 && (
-        <table className="w-full text-left text-sm">
-          <caption className="sr-only">{t('plex.idsCompared')}</caption>
-          <thead className="text-xs text-muted">
-            <tr>
-              <th scope="col" className="py-1 font-medium">
-                {t('plex.idKind')}
-              </th>
-              <th scope="col" className="py-1 font-medium">
-                {manager}
-              </th>
-              <th scope="col" className="py-1 font-medium">
-                {t('service.plex')}
-              </th>
-              <th scope="col" className="py-1 font-medium">
-                <span className="sr-only">{t('plex.same')}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {compared.map((row) => (
-              <tr key={row.kind} className="border-t border-border">
-                <th scope="row" className="py-1 font-medium uppercase">
-                  {row.kind}
+      </summary>
+      <div className="flex flex-col gap-2 border-t border-border p-3">
+        {compared.length > 0 && (
+          <table className="w-full text-left text-sm">
+            <caption className="sr-only">{t('plex.idsCompared')}</caption>
+            <thead className="text-xs text-muted">
+              <tr>
+                <th scope="col" className="py-1 font-medium">
+                  {t('plex.idKind')}
                 </th>
-                <td className="py-1 break-all">{row.manager}</td>
-                <td className="py-1 break-all">{row.plex}</td>
-                <td className="py-1">
-                  {row.equal ? (
-                    <Check className="size-4 text-success" aria-label={t('plex.same')} />
-                  ) : (
-                    <X className="size-4 text-danger" aria-label={t('plex.different')} />
-                  )}
-                </td>
+                <th scope="col" className="py-1 font-medium">
+                  {manager}
+                </th>
+                <th scope="col" className="py-1 font-medium">
+                  {t('service.plex')}
+                </th>
+                <th scope="col" className="py-1 font-medium">
+                  <span className="sr-only">{t('plex.same')}</span>
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-        <Row label={t('plex.managerFolder', { manager })}>
-          <code className="text-xs">{check.manager_folder || '—'}</code>
-        </Row>
-        <Row label={t('plex.plexFolder')}>
-          <code className="text-xs">{check.plex_folder || '—'}</code>
-        </Row>
-        <Row label={t('plex.mapping')}>
-          {check.mapping ? (
-            <code className="text-xs">
-              {check.mapping.plex_prefix} ↔ {check.mapping.manager_prefix}
-            </code>
-          ) : (
-            t('plex.noMapping')
-          )}
-        </Row>
-        {check.request && (
-          <Row label={t('plex.request')}>
-            {t('plex.requestBy', {
-              title: check.request.title ?? `TMDB ${check.request.tmdb_id}`,
-              who: check.request.requested_by ?? '—',
-            })}
-          </Row>
+            </thead>
+            <tbody>
+              {compared.map((row) => (
+                <tr key={row.kind} className="border-t border-border">
+                  <th scope="row" className="py-1 font-medium uppercase">
+                    {row.kind}
+                  </th>
+                  <td className="py-1 break-all">{row.manager}</td>
+                  <td className="py-1 break-all">{row.plex}</td>
+                  <td className="py-1">
+                    {row.equal ? (
+                      <Check className="size-4 text-success" aria-label={t('plex.same')} />
+                    ) : (
+                      <X className="size-4 text-danger" aria-label={t('plex.different')} />
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         )}
-        {check.plex_items.length > 1 &&
-          check.plex_items.map((item) => (
-            <Row key={item.rating_key} label={t('plex.plexItem')}>
-              {titled(item.title, item.year)}
-            </Row>
-          ))}
-        {others.length > 0 && (
-          <Row label={t('plex.otherFolders')}>
-            {others.map((folder) => (
-              <code key={folder} className="block text-xs">
-                {folder}
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+          <Row label={t('plex.managerFolder', { manager })}>
+            <code className="text-xs">{check.manager_folder || '—'}</code>
+          </Row>
+          <Row label={t('plex.plexFolder')}>
+            <code className="text-xs">{check.plex_folder || '—'}</code>
+          </Row>
+          <Row label={t('plex.mapping')}>
+            {check.mapping ? (
+              <code className="text-xs">
+                {check.mapping.plex_prefix} ↔ {check.mapping.manager_prefix}
               </code>
-            ))}
+            ) : (
+              t('plex.noMapping')
+            )}
           </Row>
+          {check.request && (
+            <Row label={t('plex.request')}>
+              {t('plex.requestBy', {
+                title: check.request.title ?? `TMDB ${check.request.tmdb_id}`,
+                who: check.request.requested_by ?? '—',
+              })}
+            </Row>
+          )}
+          {check.plex_items.length > 1 &&
+            check.plex_items.map((item) => (
+              <Row key={item.rating_key} label={t('plex.plexItem')}>
+                {titled(item.title, item.year)}
+              </Row>
+            ))}
+          {others.length > 0 && (
+            <Row label={t('plex.otherFolders')}>
+              {others.map((folder) => (
+                <code key={folder} className="block text-xs">
+                  {folder}
+                </code>
+              ))}
+            </Row>
+          )}
+          <Row label={t('plex.checkedAt')}>
+            {when(check.checked_at)} · {t(`plex.trigger.${check.trigger}`)}
+          </Row>
+        </dl>
+        {outage && (
+          <p className="rounded-lg bg-warning/10 p-2 text-sm text-warning">
+            {t('plex.outage', { service: outage.service, message: outage.message })}
+          </p>
         )}
-        <Row label={t('plex.checkedAt')}>
-          {when(check.checked_at)} · {t(`plex.trigger.${check.trigger}`)}
-        </Row>
-      </dl>
-      {outage && (
-        <p className="rounded-lg bg-warning/10 p-2 text-sm text-warning">
-          {t('plex.outage', { service: outage.service, message: outage.message })}
-        </p>
-      )}
-    </section>
+      </div>
+    </details>
   )
 }
 
 /** "Fix in Plex": the title Plex's Fix Match finds for the expected ids; a choice when several. */
-function FixPanel({ check }: { check: CheckDetail }) {
+function FixPanel({ check, verdict }: { check: CheckDetail; verdict?: string | null }) {
   const t = useT()
+  const manager = t(check.kind === 'series' ? 'service.sonarr' : 'service.radarr')
   const toast = useToast()
   const found = useCandidates(check.id, true)
   const fix = useFix()
@@ -197,6 +165,12 @@ function FixPanel({ check }: { check: CheckDetail }) {
       <h3 id="fix" className="font-semibold">
         {t('plex.fixTitle')}
       </h3>
+      {verdict === 'manager_wrong' && (
+        <p className="flex items-start gap-2 rounded-lg bg-warning/10 p-2 text-sm text-warning">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+          {t('plex.fixAgainstEvidence', { manager })}
+        </p>
+      )}
       {found.isPending ? (
         <Spinner label={t('plex.searching')} />
       ) : found.isError ? (
@@ -299,6 +273,7 @@ export function CheckSheet({ id, onClose }: { id: number | null; onClose: () => 
   const t = useT()
   const toast = useToast()
   const detail = usePlexCheck(id)
+  const sides = useCheckSides(id)
   const recheck = useRecheck()
   const ignore = useIgnore()
   const check = detail.data
@@ -313,6 +288,7 @@ export function CheckSheet({ id, onClose }: { id: number | null; onClose: () => 
       onOpenChange={(open) => (open ? undefined : onClose())}
       title={check ? titled(check.title, check.year) : t('plex.title')}
       closeLabel={t('common.close')}
+      wide
     >
       {detail.isPending ? (
         <Spinner label={t('common.loading')} />
@@ -327,6 +303,10 @@ export function CheckSheet({ id, onClose }: { id: number | null; onClose: () => 
           <div className="flex flex-wrap items-center gap-2">
             <KindIcon kind={check.kind} />
             <OutcomeBadge check={check} />
+            <VerdictBadge
+              verdict={check.outcome === 'wrong_match' ? (sides.data?.verdict ?? check.verdict) : null}
+              manager={t(check.kind === 'series' ? 'service.sonarr' : 'service.radarr')}
+            />
             {check.state !== 'open' && (
               <span className="text-xs text-muted">{t(`plex.state.${check.state}`)}</span>
             )}
@@ -339,8 +319,8 @@ export function CheckSheet({ id, onClose }: { id: number | null; onClose: () => 
               })}
             </p>
           )}
-          <Sides check={check} />
-          {allowed.has('fix') && <FixPanel check={check} />}
+          <Evidence check={check} sides={sides.data} loading={sides.isPending} />
+          {allowed.has('fix') && <FixPanel check={check} verdict={sides.data?.verdict ?? check.verdict} />}
           <Corrections check={check} />
           <Facts check={check} />
           <div className="flex flex-wrap gap-2">

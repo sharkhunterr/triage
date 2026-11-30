@@ -19,6 +19,7 @@ from triage.core.activity import note, step
 from triage.core.settings import AppSettings
 from triage.domain import audit
 from triage.domain import match_check as mc
+from triage.domain.match_judge import MANAGER_WRONG
 from triage.models import MatchCheck, PlexCorrection, WorkItem
 from triage.worker import queue
 from triage.worker.match import FIXED, OPEN, current_check, enqueue_check
@@ -132,14 +133,22 @@ async def enqueue_fix(
     return await queue.enqueue(db, FIX, ref)
 
 
+def manager_suspect(check: MatchCheck) -> bool:
+    """The evidence says Radarr/Sonarr hold the wrong title (#38): a Plex fix would make it worse."""
+    judged = (check.facts or {}).get("judge")
+    return isinstance(judged, dict) and judged.get("verdict") == MANAGER_WRONG
+
+
 def auto_fix_allowed(check: MatchCheck, settings: AppSettings) -> bool:
     """Automatic mode corrects alone only a new arrival's wrong or unmatched item, never one the
-    owner put back, never what does not match the request, never during a scan (FR-019, FR-022)."""
+    owner put back, never what does not match the request, never during a scan (FR-019, FR-022),
+    never when Radarr/Sonarr seem to be the wrong side (#38)."""
     return (
         settings.match_check.correction_mode == "fix_auto"
         and fixable(check)
         and not check.request_mismatch
         and not check.auto_fix_blocked
+        and not manager_suspect(check)
         and check.trigger != "scan"
         and check.scan_id is None
     )

@@ -61,6 +61,10 @@ def parse_ids(guid: str, tags: list[str]) -> ExternalIds:
     return ExternalIds(**found)
 
 
+def _positive(value: Any) -> int | None:
+    return value if isinstance(value, int) and value > 0 else None
+
+
 def _folders(data: dict[str, Any]) -> tuple[str, ...]:
     """Movies: the folder of each file; shows: the series folder(s). In Plex's order, once each."""
     if data.get("type") == "show":
@@ -88,6 +92,17 @@ def parse_item(data: dict[str, Any], library_id: str | None = None) -> PlexItem:
         guid=guid,
         ids=parse_ids(guid, tags),
         folders=_folders(data),
+        duration_ms=_positive(data.get("duration")),
+        files=tuple(
+            dict.fromkeys(
+                posixpath.basename(normalize(str(part["file"])))
+                for media in data.get("Media") or []
+                for part in media.get("Part") or []
+                if part.get("file")
+            )
+        ),
+        thumb=str(data["thumb"]) if data.get("thumb") else None,
+        summary=str(data["summary"]) if data.get("summary") else None,
     )
 
 
@@ -193,6 +208,24 @@ class PlexClient:
         if year:
             params["year"] = year
         await self._call("PUT", f"/library/metadata/{quote(rating_key, safe='')}/match", params)
+
+    async def poster(self, rating_key: str) -> tuple[bytes, str] | None:
+        """The item's poster, resized by Plex; read through Triage so the token stays server side."""
+        item = await self.item(rating_key)
+        if item is None or not item.thumb:
+            return None
+        try:
+            response = await self._client.get(
+                f"{self._base}/photo/:/transcode",
+                params={"width": 342, "height": 513, "minSize": 1, "upscale": 1, "url": item.thumb},
+                headers={"X-Plex-Token": self._headers["X-Plex-Token"]},
+            )
+        except httpx.HTTPError as exc:
+            raise ServiceError(SERVICE, "did not answer") from exc
+        if response.status_code != 200:
+            return None
+        kind = response.headers.get("content-type", "image/jpeg").split(";")[0]
+        return (response.content, kind) if kind.startswith("image/") else None
 
     async def unmatch(self, rating_key: str) -> None:
         """Write: put an item back to unmatched (undo of a correction of an unmatched item)."""
