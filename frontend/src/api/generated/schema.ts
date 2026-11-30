@@ -1452,6 +1452,8 @@ export interface components {
             plex_items: components["schemas"]["PlexItemOut"][];
             /** Plex Web Url */
             plex_web_url: string | null;
+            /** Poster Url */
+            poster_url: string | null;
             /** Problem */
             problem: boolean;
             request: components["schemas"]["RequestOut"] | null;
@@ -1515,6 +1517,8 @@ export interface components {
             plex_count: number;
             /** Plex Web Url */
             plex_web_url: string | null;
+            /** Poster Url */
+            poster_url: string | null;
             /** Problem */
             problem: boolean;
             /** Request Mismatch */

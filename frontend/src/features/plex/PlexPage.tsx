@@ -1,12 +1,12 @@
 import { ExternalLink, Settings as SettingsIcon, X } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, Navigate, useSearchParams } from 'react-router'
 import { type CheckSummary, OUTCOMES, useMatchScans, usePlexChecks, usePlexSummary } from '../../api/plex'
 import { Card, cx, EmptyState, ErrorState, Field, PageHeader, Select, Spinner } from '../../design-system'
 import { useT } from '../../i18n'
+import { Poster, useFromHere } from '../decisions/parts'
 import { Pager, PER_PAGE } from '../review/ReviewPage'
-import { CheckSheet } from './CheckSheet'
-import { VerdictBadge } from './Evidence'
+import { ActionBadge, managerName, verdictOf } from './Evidence'
 import { KindIcon, OutcomeBadge, titled, webLink } from './parts'
 
 const PER_KEY = 'triage.plex.perPage'
@@ -21,21 +21,27 @@ function storedPerPage(): number {
   }
 }
 
-/** One line of the list: the item, what Plex shows, the outcome; the whole line opens the sheet. */
-function CheckRow({ check, onOpen }: { check: CheckSummary; onOpen: () => void }) {
+/** One line of the list, like the sorting queue: the poster, the item, what Plex shows, what to do.
+ * The line opens the check's page. */
+function CheckRow({ check }: { check: CheckSummary }) {
   const t = useT()
+  const here = useFromHere()
   const date = new Date(check.checked_at).toLocaleDateString()
   const plexLink = webLink(check.plex_web_url)
+  const verdict = verdictOf(check)
   return (
     <li className="flex items-stretch">
-      <button
-        type="button"
-        onClick={onOpen}
-        className="flex min-w-0 flex-1 items-start gap-3 px-3 py-3 text-left hover:bg-surface-2 focus-visible:outline-2"
+      <Link
+        to={`/plex/checks/${check.id}`}
+        state={here}
+        className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 hover:bg-surface-2 focus-visible:outline-2"
       >
-        <KindIcon kind={check.kind} className="mt-0.5 size-4 shrink-0" />
+        <Poster url={check.poster_url} title={check.title} size="sm" />
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-medium">{titled(check.title, check.year)}</span>
+          <span className="flex min-w-0 items-center gap-1.5">
+            <KindIcon kind={check.kind} className="size-3.5 shrink-0" />
+            <span className="truncate font-medium">{titled(check.title, check.year)}</span>
+          </span>
           <span className="block truncate text-xs text-muted">
             {check.plex
               ? t('plex.rowPlex', { plex: titled(check.plex.title, check.plex.year) })
@@ -43,16 +49,14 @@ function CheckRow({ check, onOpen }: { check: CheckSummary; onOpen: () => void }
           </span>
         </span>
         <span className="flex shrink-0 flex-col items-end gap-1">
-          <OutcomeBadge check={check} />
-          {check.outcome === 'wrong_match' && check.verdict === 'manager_wrong' && (
-            <VerdictBadge
-              verdict={check.verdict}
-              manager={t(check.kind === 'series' ? 'service.sonarr' : 'service.radarr')}
-            />
+          {verdict ? (
+            <ActionBadge verdict={verdict} manager={managerName(check.kind, t)} />
+          ) : (
+            <OutcomeBadge check={check} />
           )}
           <span className="text-xs text-muted">{date}</span>
         </span>
-      </button>
+      </Link>
       {plexLink && (
         <a
           href={plexLink}
@@ -111,6 +115,7 @@ export function PlexPage() {
   }
 
   const header = <PageHeader title={t('plex.title')} description={t('plex.subtitle')} />
+  if (open) return <Navigate to={`/plex/checks/${open}`} replace /> // links of earlier versions
   if (summary.isPending || (checks.isPending && !checks.data))
     return (
       <>
@@ -253,11 +258,7 @@ export function PlexPage() {
               className="divide-y divide-border overflow-hidden rounded-card border border-border bg-surface"
             >
               {data.items.map((check) => (
-                <CheckRow
-                  key={check.id}
-                  check={check}
-                  onOpen={() => update({ check: String(check.id) }, true)}
-                />
+                <CheckRow key={check.id} check={check} />
               ))}
             </ul>
             {data.total > Math.min(...PER_PAGE) && (
@@ -273,7 +274,6 @@ export function PlexPage() {
           </>
         )}
       </div>
-      <CheckSheet id={open} onClose={() => update({ check: null }, true)} />
     </>
   )
 }

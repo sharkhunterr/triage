@@ -140,14 +140,15 @@ files, overviews) and says which side is probably wrong. It compares the real le
 with each title's official runtime, and the folder name with each title. When Radarr/Sonarr seem
 to hold the wrong title (an old match to a short film of the same name, for instance), Triage never
 fixes Plex automatically and asks you to fix it in Radarr/Sonarr instead. Triage never writes to
-Radarr/Sonarr itself.
+Radarr/Sonarr itself. The list says what to do for each one (*Fix in Plex*, *Fix in Radarr*, *To
+check*), and each check opens on its own page: both sides, why, what to do, and what was compared.
 
 *Matching › To settle* lists what was found on arrival; *Matching › Check* compares a whole Radarr
 or Sonarr root folder with Plex (it changes nothing by itself) and tells you when the folder names
 lack the `{tmdb-…}` / `{tvdb-…}` id that lets Plex match for sure. Plex corrections appear in
 *Activity › History* (filter *Matching*).
 
-| Matching › To settle | A wrong match, fixed in one tap |
+| Matching › To settle | A wrong match: which side is wrong, and the fix |
 |---|---|
 | ![Plex matches to settle](docs/images/plex.png) | ![Fix a wrong match](docs/images/plex-fix.png) |
 

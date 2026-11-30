@@ -518,6 +518,17 @@
             ],
             "title": "Plex Web Url"
           },
+          "poster_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poster Url"
+          },
           "problem": {
             "title": "Problem",
             "type": "boolean"
@@ -599,6 +610,7 @@
           "plex_count",
           "plex_web_url",
           "verdict",
+          "poster_url",
           "manager_folder",
           "plex_folder",
           "mapping",
@@ -711,6 +723,17 @@
             ],
             "title": "Plex Web Url"
           },
+          "poster_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poster Url"
+          },
           "problem": {
             "title": "Problem",
             "type": "boolean"
@@ -770,7 +793,8 @@
           "plex",
           "plex_count",
           "plex_web_url",
-          "verdict"
+          "verdict",
+          "poster_url"
         ],
         "title": "CheckSummary",
         "type": "object"

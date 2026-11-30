@@ -7,6 +7,7 @@ import { CategoriesPage } from './features/categories/CategoriesPage'
 import { DashboardPage } from './features/dashboard/DashboardPage'
 import { DecisionPage } from './features/decisions/DecisionPage'
 import { HistoryPage } from './features/decisions/HistoryPage'
+import { PlexCheckPage } from './features/plex/CheckPage'
 import { PlexPage } from './features/plex/PlexPage'
 import { ScansPage as PlexScansPage } from './features/plex/ScansPage'
 import { ReviewPage } from './features/review/ReviewPage'
@@ -49,6 +50,7 @@ export function App() {
                       <Route path="scans" element={<ScansPage />} />
                       <Route path="plex" element={<PlexPage />} />
                       <Route path="plex/scans" element={<PlexScansPage />} />
+                      <Route path="plex/checks/:id" element={<PlexCheckPage />} />
                       <Route path="categories" element={<CategoriesPage />} />
                       <Route path="settings" element={<SettingsPage />} />
                       <Route path="settings/:tab" element={<SettingsPage />} />

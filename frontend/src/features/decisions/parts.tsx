@@ -155,6 +155,8 @@ const ORIGINS: [string, string][] = [
   ['/history', 'nav.history'],
   ['/scans', 'nav.scans'],
   ['/status', 'nav.status'],
+  ['/plex/scans', 'matchScan.title'],
+  ['/plex', 'plex.title'],
 ]
 
 /** The state a link to a movie's sheet carries: the page it is opened from (its list page and filters

@@ -1,11 +1,11 @@
-import { CircleHelp, Clapperboard, FileVideo, Film, ShieldAlert, ShieldCheck } from 'lucide-react'
+import { CircleCheck, CircleDot, Clapperboard, FileVideo, Film, Scale } from 'lucide-react'
 import { useState } from 'react'
-import type { CheckDetail, CheckSide, CheckSides } from '../../api/plex'
-import { Badge, cx, Spinner } from '../../design-system'
+import type { CheckDetail, CheckSide, CheckSides, CheckSummary } from '../../api/plex'
+import { Badge, Card, type Tone } from '../../design-system'
 import { useT } from '../../i18n'
 import { titled } from './parts'
 
-type Verdict = 'manager_wrong' | 'plex_wrong' | 'unsure'
+export type Verdict = 'manager_wrong' | 'plex_wrong' | 'unsure'
 
 /** "1 h 48" or "12 min". */
 export const minutes = (value?: number | null) => {
@@ -15,18 +15,39 @@ export const minutes = (value?: number | null) => {
   return hours ? `${hours} h ${String(rest).padStart(2, '0')}` : `${rest} min`
 }
 
-const folderName = (folder: string) => folder.replace(/\/+$/, '').split('/').pop() ?? folder
+export const folderName = (folder: string) => folder.replace(/\/+$/, '').split('/').pop() ?? folder
 
-/** A wrong match's verdict in a word, for the list and the sheet. */
-export function VerdictBadge({ verdict, manager }: { verdict?: string | null; manager: string }) {
+export const managerName = (kind: string, t: (key: string) => string) =>
+  t(kind === 'series' ? 'service.sonarr' : 'service.radarr')
+
+/** The verdict of a wrong match, when it has one. */
+export const verdictOf = (check: Pick<CheckSummary, 'outcome' | 'verdict'>, sides?: CheckSides) =>
+  check.outcome === 'wrong_match'
+    ? (((sides?.verdict ?? check.verdict) as Verdict | null | undefined) ?? null)
+    : null
+
+const ACTION_TONE: Record<Verdict, Tone> = { plex_wrong: 'info', manager_wrong: 'warning', unsure: 'neutral' }
+
+/** What to do about a wrong match, in a word: fix it in Plex, in Radarr/Sonarr, or look closer. */
+export function ActionBadge({ verdict, manager }: { verdict: Verdict; manager: string }) {
   const t = useT()
-  if (verdict !== 'manager_wrong' && verdict !== 'plex_wrong') return null
-  return (
-    <Badge tone={verdict === 'manager_wrong' ? 'warning' : 'info'}>
-      {t(`plex.verdictBadge.${verdict}`, { manager })}
-    </Badge>
-  )
+  return <Badge tone={ACTION_TONE[verdict]}>{t(`plex.action.${verdict}`, { manager })}</Badge>
 }
+
+/** The verdict line of the header, coloured like the category line of a movie's decision. */
+export const VERDICT_TEXT: Record<Verdict, string> = {
+  plex_wrong: 'text-info',
+  manager_wrong: 'text-warning',
+  unsure: 'text-text',
+}
+
+// the reasons that count against Radarr/Sonarr; every other one counts against Plex
+const AGAINST_MANAGER = new Set([
+  'runtime_far_manager',
+  'runtime_fits_plex',
+  'runtime_closer_plex',
+  'folder_names_plex',
+])
 
 function SidePoster({ url, title }: { url?: string | null; title: string }) {
   const [broken, setBroken] = useState(false)
@@ -36,19 +57,19 @@ function SidePoster({ url, title }: { url?: string | null; title: string }) {
       alt={title}
       loading="lazy"
       onError={() => setBroken(true)}
-      className="mx-auto aspect-[2/3] w-full max-w-44 rounded-lg bg-surface-2 object-cover shadow-sm"
+      className="aspect-[2/3] w-full max-w-40 rounded-md bg-surface-2 object-cover"
     />
   ) : (
     <div
-      className="mx-auto flex aspect-[2/3] w-full max-w-44 items-center justify-center rounded-lg bg-surface-2 text-muted"
+      className="flex aspect-[2/3] w-full max-w-40 items-center justify-center rounded-md bg-surface-2"
       aria-hidden
     >
-      <Film className="size-8" />
+      <Film className="size-6 text-muted" />
     </div>
   )
 }
 
-/** One side: the poster, the title, the official runtime, the file, the overview. */
+/** One side: who says it, the poster, the title, the runtime, the file, the overview. */
 function Side({
   label,
   side,
@@ -56,26 +77,16 @@ function Side({
 }: {
   label: string
   side: CheckSide | null | undefined
-  state: 'wrong' | 'right' | 'neutral'
+  state: 'wrong' | 'right' | null
 }) {
   const t = useT()
   const title = side?.title ?? '—'
   return (
-    <section
-      className={cx(
-        'flex min-w-0 flex-col gap-2 rounded-card border p-3',
-        state === 'wrong' && 'border-danger/50 bg-danger/5',
-        state === 'right' && 'border-success/50 bg-success/5',
-        state === 'neutral' && 'border-border bg-surface',
-      )}
-      aria-label={label}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold tracking-wide text-muted uppercase">{label}</span>
-        {state === 'wrong' && <ShieldAlert className="size-4 text-danger" aria-label={t('plex.sideWrong')} />}
-        {state === 'right' && (
-          <ShieldCheck className="size-4 text-success" aria-label={t('plex.sideRight')} />
-        )}
+    <section className="flex min-w-0 flex-col gap-2 rounded-card border border-border p-3" aria-label={label}>
+      <div className="flex flex-wrap items-center justify-between gap-1">
+        <span className="text-xs font-medium tracking-wide text-muted uppercase">{label}</span>
+        {state === 'wrong' && <Badge tone="danger">{t('plex.sideWrong')}</Badge>}
+        {state === 'right' && <Badge tone="success">{t('plex.sideRight')}</Badge>}
       </div>
       <SidePoster url={side?.poster_url} title={title} />
       <p className="leading-tight font-semibold">
@@ -98,100 +109,81 @@ function Side({
   )
 }
 
-/** Why the evidence points at one side, each reason in a sentence. */
-function Reasons({ sides, manager }: { sides: CheckSides; manager: string }) {
-  const t = useT()
-  const file = minutes(sides.file_s ? sides.file_s / 60 : null)
-  const folder = folderName(sides.folder)
-  return (
-    <ul className="flex list-disc flex-col gap-1 pl-5 text-sm">
-      {sides.reasons.map((reason) => (
-        <li key={reason}>
-          {t(`plex.reason.${reason}`, {
-            manager,
-            file: file ?? '—',
-            folder,
-            runtime: minutes(reason.endsWith('_plex') ? sides.plex?.runtime : sides.manager.runtime) ?? '—',
-          })}
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-const VERDICT_STYLE: Record<Verdict, string> = {
-  manager_wrong: 'border-warning/50 bg-warning/10',
-  plex_wrong: 'border-info/40 bg-info/10',
-  unsure: 'border-border bg-surface-2',
-}
-
-/** Both sides side by side and, for a wrong match, which one the evidence says is wrong. */
-export function Evidence({
+/** Both sides side by side, the wrong one and the right one marked. */
+export function SideBySide({
   check,
   sides,
-  loading,
+  verdict,
 }: {
   check: CheckDetail
   sides?: CheckSides
-  loading: boolean
+  verdict: Verdict | null
 }) {
   const t = useT()
-  const manager = t(check.kind === 'series' ? 'service.sonarr' : 'service.radarr')
-  const verdict = (sides?.verdict ?? check.verdict ?? null) as Verdict | null
+  const manager = managerName(check.kind, t)
   const managerSide = sides?.manager ?? {
     title: check.expected.title,
     year: check.expected.year,
+    poster_url: check.poster_url,
     ids: check.expected.ids,
     files: [],
   }
   const plexSide =
     sides?.plex ??
     (check.plex ? { title: check.plex.title, year: check.plex.year, ids: {}, files: [] } : null)
-  const wrongMatch = check.outcome === 'wrong_match'
   const stateOf = (side: 'manager' | 'plex') => {
-    if (!wrongMatch || !verdict || verdict === 'unsure') return 'neutral'
-    const wrong = verdict === 'manager_wrong' ? 'manager' : 'plex'
-    return side === wrong ? 'wrong' : 'right'
+    if (!verdict || verdict === 'unsure') return null
+    return side === (verdict === 'manager_wrong' ? 'manager' : 'plex') ? 'wrong' : 'right'
   }
-  const file = minutes(sides?.file_s ? sides.file_s / 60 : null)
   return (
-    <div className="flex flex-col gap-3">
-      {wrongMatch && verdict && sides && (
-        <section
-          className={cx('flex flex-col gap-2 rounded-card border p-3', VERDICT_STYLE[verdict])}
-          aria-labelledby="verdict"
-        >
-          <h3 id="verdict" className="flex items-center gap-2 font-semibold">
-            {verdict === 'unsure' ? (
-              <CircleHelp className="size-4 text-muted" aria-hidden />
-            ) : (
-              <ShieldAlert
-                className={cx('size-4', verdict === 'manager_wrong' ? 'text-warning' : 'text-info')}
-                aria-hidden
-              />
-            )}
-            {t(`plex.verdict.${verdict}`, { manager })}
-          </h3>
-          {sides.reasons.length > 0 && <Reasons sides={sides} manager={manager} />}
-          <p className="text-sm text-muted">{t(`plex.advice.${verdict}`, { manager })}</p>
-        </section>
-      )}
-      <div className="grid grid-cols-2 gap-2 sm:gap-3">
-        <Side label={manager} side={managerSide} state={stateOf('manager')} />
-        <Side label={t('service.plex')} side={plexSide} state={stateOf('plex')} />
-      </div>
-      {loading && <Spinner label={t('plex.readingSides')} />}
-      {file && (
-        <p className="flex items-center gap-1.5 text-sm text-muted">
-          <FileVideo className="size-4 shrink-0" aria-hidden />
-          {t('plex.fileLength', { length: file })}
-        </p>
-      )}
-      {sides && sides.unavailable.length > 0 && (
-        <p className="rounded-lg bg-warning/10 p-2 text-sm text-warning">
-          {t('plex.sidesUnavailable', { services: sides.unavailable.join(', ') })}
-        </p>
-      )}
+    <div className="grid grid-cols-2 gap-2 sm:gap-3">
+      <Side label={manager} side={managerSide} state={stateOf('manager')} />
+      <Side label={t('service.plex')} side={plexSide} state={stateOf('plex')} />
     </div>
+  )
+}
+
+/** Why the evidence points at one side: each reason in a sentence, and what to do about it. */
+export function Why({ check, sides, verdict }: { check: CheckDetail; sides: CheckSides; verdict: Verdict }) {
+  const t = useT()
+  const manager = managerName(check.kind, t)
+  const file = minutes(sides.file_s ? sides.file_s / 60 : null)
+  const folder = folderName(sides.folder)
+  const runtimeOf = (reason: string) =>
+    minutes(reason.endsWith('_plex') ? sides.plex?.runtime : sides.manager.runtime) ?? '—'
+  return (
+    <Card className="flex flex-col gap-3">
+      <h2 className="flex items-center gap-2 text-lg font-semibold">
+        <Scale className="size-5" aria-hidden /> {t('plex.why')}
+      </h2>
+      {sides.reasons.length > 0 ? (
+        <ul className="flex flex-col gap-1.5 text-sm">
+          {sides.reasons.map((reason) => {
+            const supports =
+              verdict !== 'unsure' && AGAINST_MANAGER.has(reason) === (verdict === 'manager_wrong')
+            return (
+              <li key={reason} className="flex items-start gap-2">
+                {supports ? (
+                  <CircleCheck className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
+                ) : (
+                  <CircleDot className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden />
+                )}
+                <span>
+                  {t(`plex.reason.${reason}`, {
+                    manager,
+                    file: file ?? '—',
+                    folder,
+                    runtime: runtimeOf(reason),
+                  })}
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted">{t('plex.noEvidence')}</p>
+      )}
+      <p className="text-sm">{t(`plex.advice.${verdict}`, { manager })}</p>
+    </Card>
   )
 }

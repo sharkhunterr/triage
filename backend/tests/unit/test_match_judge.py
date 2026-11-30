@@ -78,3 +78,22 @@ def test_an_extended_cut_with_both_runtimes_far_is_unsure():
         plex_runtime=178,
     )
     assert judged.verdict == UNSURE
+
+
+def test_when_both_runtimes_fit_the_much_closer_one_counts():
+    """Pinocchio (2022): the file runs 1 h 45 — Disney's (1 h 45), not del Toro's (1 h 57)."""
+    judged = judge(
+        folder="/movies/Pinocchio (2022)",
+        manager_title="Pinocchio",
+        plex_title="Pinocchio par Guillermo del Toro",
+        file_s=105 * 60,
+        manager_runtime=105,
+        plex_runtime=117,
+    )
+    assert judged.verdict == PLEX_WRONG
+    assert set(judged.reasons) == {"runtime_closer_manager", "folder_names_manager"}
+    close = judge(
+        folder="/m/A (2000)", manager_title="B", plex_title="C", file_s=100 * 60, manager_runtime=100,
+        plex_runtime=103,
+    )  # fmt: skip
+    assert close.verdict == UNSURE  # 3 min apart: no evidence

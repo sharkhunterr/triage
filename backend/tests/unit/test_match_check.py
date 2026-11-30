@@ -181,6 +181,7 @@ def test_the_facts_tell_the_whole_chain():
         "folder": "/movies/Dune (2021)",
         "runtime": None,
         "file_s": None,
+        "poster_url": None,
     }
     assert facts["plex_folder"] == "/data/movies/Dune (2021)"
     assert facts["mapping"] == {"plex_prefix": "/data/movies", "manager_prefix": "/movies"}

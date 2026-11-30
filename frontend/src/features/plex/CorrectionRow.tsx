@@ -15,7 +15,11 @@ export function CorrectionRow({ correction: c }: { correction: Row }) {
     <div className="flex flex-wrap items-center gap-3 px-3 py-3">
       <KindIcon kind={c.kind} className="size-4 shrink-0" />
       <div className="min-w-0 flex-1">
-        <Link to={`/plex?check=${c.check_id}`} className="font-medium hover:underline">
+        <Link
+          to={`/plex/checks/${c.check_id}`}
+          state={{ from: '/history?type=matching' }}
+          className="font-medium hover:underline"
+        >
           {titled(c.title, c.year)}
         </Link>
         <p className="text-xs text-muted">

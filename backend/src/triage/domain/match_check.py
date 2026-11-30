@@ -58,6 +58,7 @@ class ManagerItem:
     folder: str
     runtime: int | None = None  # minutes, the official runtime of the title it holds
     file_s: int | None = None  # movie: the real length of its file, when Radarr knows it
+    poster_url: str | None = None  # what the owner recognises it by, in the lists
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -69,6 +70,7 @@ class ManagerItem:
             "folder": self.folder,
             "runtime": self.runtime,
             "file_s": self.file_s,
+            "poster_url": self.poster_url,
         }
 
 

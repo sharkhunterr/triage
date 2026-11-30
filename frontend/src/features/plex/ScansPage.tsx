@@ -16,6 +16,7 @@ import {
   Badge,
   Button,
   Card,
+  cx,
   EmptyState,
   ErrorState,
   Field,
@@ -25,7 +26,6 @@ import {
   useToast,
 } from '../../design-system'
 import { useT } from '../../i18n'
-import { outcomeTone } from './parts'
 
 type Manager = 'radarr' | 'sonarr'
 const PROBLEMS_FIRST = [
@@ -43,9 +43,9 @@ function NamingTips({ tips }: { tips: NamingTip[] }) {
   const t = useT()
   if (tips.length === 0) return null
   return (
-    <Card className="flex flex-col gap-2 border-info/40 bg-info/5">
+    <Card className="flex flex-col gap-2">
       <h2 className="flex items-center gap-2 font-semibold">
-        <Lightbulb className="size-4 text-info" aria-hidden /> {t('naming.title')}
+        <Lightbulb className="size-4 text-accent" aria-hidden /> {t('naming.title')}
       </h2>
       {tips.map((tip) => (
         <p key={tip.service} className="text-sm">
@@ -57,7 +57,16 @@ function NamingTips({ tips }: { tips: NamingTip[] }) {
   )
 }
 
-function StartScan() {
+// problems in colour, the rest in the text colour (the tiles of a finished check)
+const TILE_TEXT: Record<string, string> = {
+  wrong_match: 'text-danger',
+  unmatched: 'text-warning',
+  merged: 'text-warning',
+  split: 'text-warning',
+  request_mismatch: 'text-danger',
+}
+
+function StartScan({ hint }: { hint: string }) {
   const t = useT()
   const toast = useToast()
   const [manager, setManager] = useState<Manager>('radarr')
@@ -106,6 +115,7 @@ function StartScan() {
           )}
         </Field>
         <Button
+          variant="primary"
           icon={<Play className="size-4" aria-hidden />}
           disabled={!folder}
           loading={start.isPending}
@@ -122,6 +132,7 @@ function StartScan() {
           {t('matchScan.start')}
         </Button>
       </div>
+      <p className="text-xs text-muted">{hint}</p>
     </Card>
   )
 }
@@ -168,12 +179,13 @@ function ScanCard({ scan, canFix }: { scan: MatchScan; canFix: boolean }) {
           </p>
         </div>
         {problems.length > 0 ? (
-          <ul className="flex flex-wrap gap-1.5" aria-label={t('matchScan.results')}>
+          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label={t('matchScan.results')}>
             {problems.map((outcome) => (
-              <li key={outcome}>
-                <Badge tone={outcomeTone(outcome)}>
-                  {t(`plex.outcome.${outcome}`)} · {scan.counts[outcome]}
-                </Badge>
+              <li key={outcome} className="rounded-lg bg-surface-2 px-3 py-2">
+                <span className={cx('block text-lg font-semibold tabular-nums', TILE_TEXT[outcome])}>
+                  {scan.counts[outcome]}
+                </span>
+                <span className="block text-xs text-muted">{t(`plex.outcome.${outcome}`)}</span>
               </li>
             ))}
           </ul>
@@ -191,7 +203,7 @@ function ScanCard({ scan, canFix }: { scan: MatchScan; canFix: boolean }) {
           {problems.length > 0 && (
             <Link
               to={`/plex?scan=${scan.id}`}
-              className="inline-flex h-9 items-center rounded-lg border border-border px-3 text-sm font-medium hover:bg-surface-2"
+              className="inline-flex h-9 items-center rounded-lg bg-accent px-3 text-sm font-medium text-accent-contrast hover:opacity-90"
             >
               {t('matchScan.see')}
             </Link>
@@ -262,9 +274,7 @@ export function ScansPage() {
     <>
       {header}
       <div className="flex flex-col gap-4">
-        <NamingTips tips={tips.data ?? []} />
-        <StartScan />
-        <p className="text-sm text-muted">{canFix ? t('matchScan.safe') : t('matchScan.observation')}</p>
+        <StartScan hint={canFix ? t('matchScan.safe') : t('matchScan.observation')} />
         {scans.isPending ? (
           <Spinner label={t('common.loading')} />
         ) : scans.isError ? (
@@ -282,6 +292,7 @@ export function ScansPage() {
             ))}
           </ul>
         )}
+        <NamingTips tips={tips.data ?? []} />
       </div>
     </>
   )

@@ -53,6 +53,7 @@ async def test_radarr_holding_the_wrong_title_is_said_and_never_fixed_in_plex(ow
 
     listed = (await owner.get("/api/v1/plex/checks")).json()["items"][0]
     assert listed["verdict"] == "manager_wrong"
+    assert listed["poster_url"] == "https://image.tmdb.org/t/p/w342/short.jpg"
 
     sides = (await owner.get(f"/api/v1/plex/checks/{check.id}/sides")).json()
     assert sides["verdict"] == "manager_wrong" and sides["unavailable"] == []

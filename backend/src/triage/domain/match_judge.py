@@ -18,6 +18,7 @@ UNSURE = "unsure"
 
 FIT_MIN, FIT_SHARE = 12, 0.15  # a runtime within 12 min or 15 % of the file fits
 FAR_MIN, FAR_SHARE = 20, 0.30  # beyond 20 min and 30 % it is another title
+CLOSER_MIN = 6  # both fit, but one is closer to the file by at least this many minutes
 
 _GROUPS = re.compile(r"\{[^}]*\}|\[[^\]]*\]")  # {tmdb-…}, [1080p] …
 _YEAR_TAIL = re.compile(r"\s*\((?:19|20)\d{2}\).*$")
@@ -91,6 +92,13 @@ def judge(
         against_plex.append("runtime_fits_manager")
     if plex_fit == "fits" and manager_fit != "fits":
         against_manager.append("runtime_fits_plex")
+    if manager_fit == plex_fit == "fits" and file_s and manager_runtime and plex_runtime:
+        manager_gap = abs(file_s / 60 - manager_runtime)
+        plex_gap = abs(file_s / 60 - plex_runtime)
+        if plex_gap - manager_gap >= CLOSER_MIN:
+            against_plex.append("runtime_closer_manager")
+        elif manager_gap - plex_gap >= CLOSER_MIN:
+            against_manager.append("runtime_closer_plex")
     named = folder_title(folder)
     by_manager = bool(named) and named == normalize_title(manager_title)
     by_plex = bool(named) and plex_title is not None and named == normalize_title(plex_title)

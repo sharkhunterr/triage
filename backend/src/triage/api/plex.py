@@ -224,6 +224,7 @@ class CheckSummary(BaseModel):
     plex_count: int
     plex_web_url: str | None
     verdict: str | None  # a wrong match: which side the evidence says is wrong (#38)
+    poster_url: str | None  # the Radarr/Sonarr poster, as of the check (#39)
 
 
 class CheckDetail(CheckSummary):
@@ -306,7 +307,14 @@ def _summary(check: MatchCheck, link: Callable[[str], str] | None) -> CheckSumma
         plex_count=len(items),
         plex_web_url=link(first.rating_key) if link and first else None,
         verdict=_verdict(check.facts),
+        poster_url=_https(_manager_poster(check.facts)),
     )
+
+
+def _manager_poster(facts: object) -> str | None:
+    manager = facts.get("manager") if isinstance(facts, dict) else None
+    poster = manager.get("poster_url") if isinstance(manager, dict) else None
+    return str(poster) if poster else None
 
 
 def _verdict(facts: object) -> str | None:
@@ -442,7 +450,12 @@ async def check_sides(check_id: int, db: Db, adapters: AdaptersDep) -> SidesOut:
     check = await _check(db, check_id)
     unavailable: list[str] = []
     stored_ids = _ids(check.manager_ids)
-    manager = SideOut(title=check.manager_title, year=check.manager_year, ids=stored_ids)
+    manager = SideOut(
+        title=check.manager_title,
+        year=check.manager_year,
+        poster_url=_https(_manager_poster(check.facts)),
+        ids=stored_ids,
+    )
     target = mc.ManagerItem(
         check.kind,
         check.manager_id,
