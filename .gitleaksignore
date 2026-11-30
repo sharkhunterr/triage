@@ -1,2 +1,3 @@
 # Reviewed false positives (gitleaks fingerprints). A fake key in a test that checks secrets never leave the server:
 ed787dee7dcc428791843a4575fb11afa7beed5e:backend/tests/integration/test_settings.py:generic-api-key:14
+6c0acc5ffc2b20fef65c3941cee57fd005ce0914:backend/tests/integration/test_plex_settings.py:generic-api-key:22
