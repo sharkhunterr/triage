@@ -1,3 +1,34 @@
+# v0.12.0
+
+## 🎬 Triage 0.12.0 — which side of a wrong match is wrong
+
+### ✨ Features
+
+- **Which side is wrong** — a wrong match only said that Radarr/Sonarr and Plex point to different
+  titles. Triage now weighs the evidence: the real length of the file against each title's official
+  runtime, and the folder name against each title. It then says *Plex picked the wrong title*,
+  *Radarr probably holds the wrong title* or *can't tell*, with the reasons. When Radarr/Sonarr seem
+  to be the wrong side, Plex is never fixed automatically, a warning shows before a fix on click,
+  and the sheet explains how to fix it in Radarr/Sonarr. Triage never writes to Radarr/Sonarr itself.
+- **Both sides, side by side** — the check sheet shows the Radarr/Sonarr title and the Plex title
+  with their posters, official runtimes, file names and overviews. The side that is wrong is marked
+  in red and the right one in green. The technical facts (ids, folders, path mapping) are folded
+  under *What was compared*. Plex posters are read through Triage, so the Plex token never reaches
+  the browser.
+
+### Closed issues
+
+#### New
+
+- `feat` A wrong match tells which side is wrong (Radarr/Sonarr or Plex) and shows both sides with
+  their posters and details.
+
+### 🐳 Update
+
+```bash
+docker pull sharkhunterr/triage:0.12.0
+```
+
 # v0.11.1
 
 ## 🎬 Triage 0.11.1 — a Plex re-check planned for later no longer looks stuck
