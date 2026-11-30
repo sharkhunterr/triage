@@ -1,3 +1,39 @@
+# v0.13.0
+
+## 🎬 Triage 0.13.0 — the Matching pages in Triage's look, and Seerr's missing Plex links
+
+### ✨ Features
+
+- **A page per check, like a movie's decision** — a header with the poster and the verdict, then
+  *Your decision*, *Why*, *Side by side*, *More actions*, the corrections and what was compared.
+- **The sorting's choice line, for Plex too** — *Your decision* is the same slider as in the movie
+  sorting: the title Plex shows now (the pin) and the titles Plex finds for the Radarr/Sonarr ids,
+  with the thumb on the one the evidence points at. Slide, then confirm; staying on the pin leaves
+  Plex as it is.
+- **What to do, at a glance** — the list shows each poster and a badge that says what to do (*Fix in
+  Plex*, *Fix in Radarr*, *To check*) instead of a red "wrong match" on every line. Neutral cards
+  replace the coloured boxes. The library check looks like the sorting check, with its results in
+  tiles.
+- **Seerr's missing Plex links** — with Seerr on Plex, a request that is available without its
+  "Play on Plex" link means Plex has no item with that id. Triage checks those titles each hour
+  without a whole scan, shows on each check who asked for it and whether the link exists, and
+  counts a requested title as evidence for Radarr/Sonarr.
+- **Finer judgement** — when both runtimes fit the file but one is much closer, it counts too.
+
+### Closed issues
+
+#### New
+
+- `feat` The Matching pages follow Triage's look, with the sorting's choice line to pick the title
+  Plex should show.
+- `feat` Seerr's missing Plex link flags titles to check, and the request counts as evidence.
+
+### 🐳 Update
+
+```bash
+docker pull sharkhunterr/triage:0.13.0
+```
+
 # v0.12.0
 
 ## 🎬 Triage 0.12.0 — which side of a wrong match is wrong
