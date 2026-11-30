@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from triage.adapters.types import SeerrRequest, ServiceCheck, ServiceError
+from triage.adapters.types import SeerrMedia, SeerrRequest, ServiceCheck, ServiceError
 
 
 class FakeSeerr:
@@ -11,6 +11,9 @@ class FakeSeerr:
         self.lookups: list[int] = []
         self.sweeps = 0  # reads of every request at once
         self.down = False
+        self.media: list[SeerrMedia] = []  # what Seerr marks available, with or without a Plex link
+        self.media_server_plex = True
+        self.media_reads = 0
 
     def add(
         self,
@@ -39,3 +42,14 @@ class FakeSeerr:
         if self.down:
             raise ServiceError("Seerr", "unreachable (ConnectError)")
         return dict(self.requests)
+
+    async def plex_server(self) -> bool:
+        if self.down:
+            raise ServiceError("Seerr", "unreachable (ConnectError)")
+        return self.media_server_plex
+
+    async def available_media(self) -> list[SeerrMedia]:
+        self.media_reads += 1
+        if self.down:
+            raise ServiceError("Seerr", "unreachable (ConnectError)")
+        return list(self.media)

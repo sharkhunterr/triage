@@ -143,6 +143,10 @@ fixes Plex automatically and asks you to fix it in Radarr/Sonarr instead. Triage
 Radarr/Sonarr itself. The list says what to do for each one (*Fix in Plex*, *Fix in Radarr*, *To
 check*), and each check opens on its own page: both sides, why, what to do, and what was compared.
 
+With Seerr on Plex, a request that is available without its "Play on Plex" link means Plex has no
+item with that id: Triage checks those titles each hour without a whole scan, shows the link on
+each check, and counts a requested title as evidence for Radarr/Sonarr.
+
 *Matching › To settle* lists what was found on arrival; *Matching › Check* compares a whole Radarr
 or Sonarr root folder with Plex (it changes nothing by itself) and tells you when the folder names
 lack the `{tmdb-…}` / `{tvdb-…}` id that lets Plex match for sure. Plex corrections appear in

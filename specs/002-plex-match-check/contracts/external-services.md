@@ -45,3 +45,8 @@ Existing calls (movies, root folders, editor move) unchanged; the match check ne
 
 `request_for(tmdb_id)` reused to fill the chain's request step (movies); for series, the request
 lookup uses the series' TMDB id when Sonarr provides it. Read-only.
+
+| Call | Purpose |
+|---|---|
+| `GET /api/v1/settings/public` | `mediaServerType` (1 = Plex): the Plex link means something only with Plex (#40) |
+| `GET /api/v1/media?take=100&skip=…&filter=allavailable&sort=mediaAdded` | available titles (`status` 4/5) and their Plex link (`ratingKey`), read at most hourly for detection and cached 10 min for the checks (#40) |

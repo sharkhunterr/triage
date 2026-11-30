@@ -904,5 +904,11 @@
   "plex.slider.leave": "Leave Plex as it is",
   "plex.slider.apply": "Match to {title}",
   "plex.leftAsIs": "Plex stays as it is; the problem leaves the list.",
-  "plex.moreActions": "More actions"
+  "plex.moreActions": "More actions",
+  "plex.seerr.requestedBy": "Requested by {who}",
+  "plex.seerr.linked": "Available, with its Plex link",
+  "plex.seerr.unlinked": "Available, no Plex link: Plex doesn't have this title",
+  "plex.trigger.seerr": "flagged by Seerr",
+  "activity.trigger.seerr": "flagged by Seerr",
+  "plex.reason.request_names_manager": "The {manager} title is the one requested in Seerr."
 }

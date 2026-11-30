@@ -25,6 +25,9 @@ test('the Plex tab lists a wrong match and opens its page', async ({ page }) => 
   await expect(page.getByRole('heading', { name: 'Heat (1995)', level: 1 })).toBeVisible()
   await expect(page.getByText('Plex picked the wrong title')).toBeVisible()
   await expect(page.getByText(/runtime of the Radarr title \(2 h 50\) matches the file/)).toBeVisible()
+  // what Seerr says: the household asked for Radarr's title, and Seerr has no Plex link for it
+  await expect(page.getByText('The Radarr title is the one requested in Seerr.')).toBeVisible()
+  await expect(page.getByText(/Available, no Plex link/)).toBeVisible()
   await expect(page.getByRole('region', { name: 'Radarr' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Plex', exact: true })).toBeVisible()
   await page.getByText('What was compared').click()

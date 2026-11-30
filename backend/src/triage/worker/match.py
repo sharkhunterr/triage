@@ -13,7 +13,7 @@ from typing import Any
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from triage.adapters.types import Adapters, ExternalIds, Plex, ServiceError
+from triage.adapters.types import Adapters, ExternalIds, Plex, SeerrMedia, ServiceError
 from triage.core import clock
 from triage.core.activity import note, step
 from triage.core.settings import AppSettings
@@ -23,6 +23,7 @@ from triage.models import MatchCheck, Setting, WorkItem
 from triage.worker import queue
 from triage.worker.plex_index import MAX_AGE, load_index
 from triage.worker.runner import JobContext
+from triage.worker.seerr_links import lookup, seerr_index
 
 log = logging.getLogger(__name__)
 
@@ -36,7 +37,7 @@ STALE_MISS = timedelta(minutes=1)  # a cached index older than this is read agai
 OUTAGE_MAX = timedelta(hours=1)
 
 OPEN, FIXED, CLOSED, IGNORED = "open", "fixed", "closed", "ignored"
-TRIGGERS = ("import", "scan", "recheck", "after_fix")
+TRIGGERS = ("import", "scan", "recheck", "after_fix", "seerr")
 CURSOR_KEY = "match_imports"  # when the import history of each manager was last read
 
 
@@ -260,15 +261,21 @@ async def _request(adapters: Adapters, target: mc.ManagerItem) -> mc.RequestRef 
 
 
 async def build(
-    plex: Plex, settings: AppSettings, target: mc.ManagerItem, request: mc.RequestRef | None, *, fresh: bool
+    plex: Plex,
+    settings: AppSettings,
+    target: mc.ManagerItem,
+    request: mc.RequestRef | None,
+    *,
+    fresh: bool,
+    seerr: SeerrMedia | None = None,
 ) -> mc.Chain:
     plex_type = mc.PLEX_TYPE[target.kind]
     mappings = [Mapping(m.plex_prefix, m.manager_prefix) for m in settings.path_mappings]
     index, read_at = await load_index(plex, settings, plex_type, max_age=None if fresh else MAX_AGE)
-    chain = mc.build_chain(target, request, index, mappings)
+    chain = mc.build_chain(target, request, index, mappings, seerr)
     if not chain.plex_items and not fresh and clock.now() - read_at >= STALE_MISS:
         index, _ = await load_index(plex, settings, plex_type, max_age=None)
-        chain = mc.build_chain(target, request, index, mappings)
+        chain = mc.build_chain(target, request, index, mappings, seerr)
     return chain
 
 
@@ -278,7 +285,7 @@ async def match_check_job(ctx: JobContext, item: WorkItem) -> None:
     kind, manager_id = str(ref["kind"]), int(ref["manager_id"])
     trigger = str(ref.get("trigger") or "import")
     settings, adapters = ctx.settings, ctx.adapters
-    if not settings.match_check.enabled and (trigger == "import" or ref.get("daily")):
+    if not settings.match_check.enabled and (trigger in ("import", "seerr") or ref.get("daily")):
         return  # turned off: no new automatic check; the owner's re-checks still run
     manager = adapters.radarr if kind == mc.MOVIE else adapters.sonarr
     if adapters.plex is None or manager is None:
@@ -298,6 +305,7 @@ async def match_check_job(ctx: JobContext, item: WorkItem) -> None:
         trigger="daily" if ref.get("daily") else trigger,
     )
     request = await _request(adapters, target)
+    seerr = lookup(await seerr_index(adapters.seerr, settings), target)
     try:
         with step("plex") as plex_step:
             chain = await build(
@@ -306,6 +314,7 @@ async def match_check_job(ctx: JobContext, item: WorkItem) -> None:
                 target,
                 request,
                 fresh=trigger in ("recheck", "after_fix") and not ref.get("daily"),
+                seerr=seerr,
             )
             outcome = mc.compare(chain)
             plex_step.detail = outcome.kind

@@ -304,6 +304,26 @@ function Corrections({ check }: { check: CheckDetail }) {
   )
 }
 
+/** What Seerr says (#40): who asked for it, and whether its Plex link exists — none when Plex holds
+ * no item with the Radarr/Sonarr id. */
+function SeerrFact({ check }: { check: CheckDetail }) {
+  const t = useT()
+  const seerr = check.facts.seerr as { status: string; plex_linked: boolean } | null | undefined
+  const by = check.request?.requested_by
+  if (!seerr && !check.request) return null
+  return (
+    <div className="min-w-0">
+      <p className="mb-1 text-xs font-medium tracking-wide text-muted uppercase">{t('service.seerr')}</p>
+      {by && <p className="truncate text-sm">{t('plex.seerr.requestedBy', { who: by })}</p>}
+      {seerr && (
+        <p className={seerr.plex_linked ? 'text-sm' : 'text-sm text-warning'}>
+          {t(seerr.plex_linked ? 'plex.seerr.linked' : 'plex.seerr.unlinked')}
+        </p>
+      )}
+    </div>
+  )
+}
+
 /** The header, like a movie's decision: poster, title, badges, and what to do in one line. */
 function Header({
   check,
@@ -345,7 +365,7 @@ function Header({
           )}
         </div>
       </div>
-      <div className="grid gap-4 border-t border-border pt-4 sm:grid-cols-2">
+      <div className="grid gap-4 border-t border-border pt-4 sm:grid-cols-3">
         <div>
           <p className="mb-1 text-xs font-medium tracking-wide text-muted uppercase">{t('plex.theFile')}</p>
           <p className="text-sm">{file ? t('plex.fileRuns', { length: file }) : '—'}</p>
@@ -356,6 +376,7 @@ function Header({
             {folderName(check.manager_folder) || '—'}
           </p>
         </div>
+        <SeerrFact check={check} />
       </div>
     </Card>
   )

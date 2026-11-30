@@ -77,6 +77,7 @@ def judge(
     file_s: int | None,
     manager_runtime: int | None,
     plex_runtime: int | None = None,
+    requested_manager: bool = False,
 ) -> Judgement:
     """Weigh the evidence of a wrong match. Each reason counts once for one side; the side with
     more evidence against it is the wrong one, a tie is unsure."""
@@ -99,6 +100,8 @@ def judge(
             against_plex.append("runtime_closer_manager")
         elif manager_gap - plex_gap >= CLOSER_MIN:
             against_manager.append("runtime_closer_plex")
+    if requested_manager:  # the household asked for this very title in Seerr
+        against_plex.append("request_names_manager")
     named = folder_title(folder)
     by_manager = bool(named) and named == normalize_title(manager_title)
     by_plex = bool(named) and plex_title is not None and named == normalize_title(plex_title)

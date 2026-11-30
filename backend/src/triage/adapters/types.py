@@ -172,6 +172,18 @@ class SeerrRequest:
 
 
 @dataclass(frozen=True)
+class SeerrMedia:
+    """A title Seerr marks available (Radarr/Sonarr have it), and whether its Plex link exists: the
+    link appears only when Plex holds an item with this very id (#40)."""
+
+    kind: str  # movie | series
+    tmdb_id: int | None
+    tvdb_id: int | None
+    status: str  # available | partially_available
+    plex_linked: bool
+
+
+@dataclass(frozen=True)
 class EmailMessage:
     subject: str
     text: str
@@ -244,6 +256,8 @@ class Seerr(Protocol):
     async def check(self) -> ServiceCheck: ...
     async def request_for(self, tmdb_id: int) -> SeerrRequest | None: ...
     async def movie_requests(self) -> dict[int, SeerrRequest]: ...
+    async def plex_server(self) -> bool: ...
+    async def available_media(self) -> list[SeerrMedia]: ...
 
 
 class Mailer(Protocol):

@@ -21,6 +21,7 @@ from triage.adapters.types import (
     PlexLibrary,
     RadarrMovie,
     RootFolder,
+    SeerrMedia,
     SeerrRequest,
     ServiceCheck,
     ServiceError,
@@ -210,6 +211,17 @@ class DemoSeerr:
 
     async def movie_requests(self) -> dict[int, SeerrRequest]:
         return dict(self.requests)
+
+    async def plex_server(self) -> bool:
+        return True
+
+    async def available_media(self) -> list[SeerrMedia]:
+        # the requested movies are available; Plex holds Heat, Perfect Blue and Roger Rabbit under
+        # no id of theirs (wrong match, unidentified, not picked up): Seerr has no Plex link for them
+        return [
+            SeerrMedia("movie", tmdb_id, None, "available", plex_linked=r.id not in (2, 3, 4))
+            for tmdb_id, r in self.requests.items()
+        ]
 
 
 class DemoTmdb:

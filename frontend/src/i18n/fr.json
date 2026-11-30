@@ -904,5 +904,11 @@
   "plex.slider.leave": "Laisser Plex tel quel",
   "plex.slider.apply": "Associer à {title}",
   "plex.leftAsIs": "Plex reste tel quel ; le problème quitte la liste.",
-  "plex.moreActions": "Autres actions"
+  "plex.moreActions": "Autres actions",
+  "plex.seerr.requestedBy": "Demandé par {who}",
+  "plex.seerr.linked": "Disponible, avec son lien Plex",
+  "plex.seerr.unlinked": "Disponible, sans lien Plex : Plex n'a pas ce titre",
+  "plex.trigger.seerr": "signalé par Seerr",
+  "activity.trigger.seerr": "signalé par Seerr",
+  "plex.reason.request_names_manager": "Le titre de {manager} est celui demandé dans Seerr."
 }

@@ -10,7 +10,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from triage.adapters.types import ExternalIds, PlexItem, PlexLibrary
+from triage.adapters.types import ExternalIds, PlexItem, PlexLibrary, SeerrMedia
 from triage.domain.match_judge import Judgement, judge
 from triage.domain.paths import Mapping, is_under, normalize, translate
 
@@ -152,6 +152,7 @@ class Chain:
     plex_items: tuple[PlexItem, ...]
     in_watched_library: bool
     libraries: tuple[str, ...]  # the watched libraries of the item's kind
+    seerr: SeerrMedia | None = None  # the title in Seerr, available, with or without its Plex link
 
 
 @dataclass(frozen=True)
@@ -162,7 +163,11 @@ class Outcome:
 
 
 def build_chain(
-    item: ManagerItem, request: RequestRef | None, index: LibraryIndex, mappings: Iterable[Mapping]
+    item: ManagerItem,
+    request: RequestRef | None,
+    index: LibraryIndex,
+    mappings: Iterable[Mapping],
+    seerr: SeerrMedia | None = None,
 ) -> Chain:
     plex_type = PLEX_TYPE[item.kind]
     plex_folder, mapping = translate(item.folder, mappings, to="plex")
@@ -174,6 +179,7 @@ def build_chain(
         plex_items=index.items_in(plex_folder, plex_type),
         in_watched_library=index.covers(plex_folder, plex_type),
         libraries=tuple(index.library_ids(plex_type)),
+        seerr=seerr,
     )
 
 
@@ -200,6 +206,7 @@ def compare(chain: Chain) -> Outcome:
         "plex_items": [item_dict(i) for i in chain.plex_items],
         "compared": [],
         "reason": None,
+        "seerr": seerr_fact(chain.seerr),
     }
     mismatch = bool(
         chain.request is not None and item.ids.tmdb is not None and chain.request.tmdb_id != item.ids.tmdb
@@ -227,11 +234,19 @@ def compare(chain: Chain) -> Outcome:
         return done(CANNOT_VERIFY, "no_shared_id_kind")
     if any(row["equal"] for row in facts["compared"]):
         return done(CORRECT)
-    facts["judge"] = judge_items(item, plex).as_dict()
+    requested = chain.request is not None and chain.request.tmdb_id == item.ids.tmdb
+    facts["judge"] = judge_items(item, plex, requested=requested).as_dict()
     return done(WRONG_MATCH)
 
 
-def judge_items(item: ManagerItem, plex: PlexItem, plex_runtime: int | None = None) -> Judgement:
+def seerr_fact(media: SeerrMedia | None) -> dict[str, Any] | None:
+    """What Seerr says of the title: available (or partly), and whether its Plex link exists (#40)."""
+    return {"status": media.status, "plex_linked": media.plex_linked} if media else None
+
+
+def judge_items(
+    item: ManagerItem, plex: PlexItem, plex_runtime: int | None = None, *, requested: bool = False
+) -> Judgement:
     """Which side is wrong: the file length (Radarr's media info, else Plex's) against each title's
     runtime, and the folder name against each title. Series: the folder name only."""
     movie = item.kind == MOVIE
@@ -243,4 +258,5 @@ def judge_items(item: ManagerItem, plex: PlexItem, plex_runtime: int | None = No
         file_s=file_s if movie else None,
         manager_runtime=item.runtime if movie else None,
         plex_runtime=plex_runtime if movie else None,
+        requested_manager=requested,
     )

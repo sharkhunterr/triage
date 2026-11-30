@@ -98,9 +98,12 @@ async def owner(client: AsyncClient) -> AsyncClient:
 
 @pytest.fixture(autouse=True)
 def _fresh_plex_index() -> Iterator[None]:
-    """The Plex library index is cached between jobs: never between tests."""
+    """The Plex library index and Seerr's Plex links are cached between jobs: never between tests."""
+    from triage.worker import seerr_links
     from triage.worker.plex_index import clear_cache
 
     clear_cache()
+    seerr_links.clear_cache()
     yield
     clear_cache()
+    seerr_links.clear_cache()

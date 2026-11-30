@@ -8,13 +8,32 @@ from typing import Any
 import httpx
 
 from triage.adapters.http import parse_time, request_json, timed_check
-from triage.adapters.types import SeerrRequest, ServiceCheck
+from triage.adapters.types import SeerrMedia, SeerrRequest, ServiceCheck
 
 SERVICE = "Seerr"
 PAGE = 100
 MAX_PAGES = 20
 _EPOCH = datetime.min.replace(tzinfo=UTC)
 STATUSES = {1: "pending", 2: "approved", 3: "declined", 4: "failed", 5: "completed"}
+MEDIA_AVAILABLE = {4: "partially_available", 5: "available"}  # MediaStatus
+MEDIA_PAGES = 100  # up to 10 000 available titles
+PLEX = 1  # MediaServerType
+
+
+def _positive(value: Any) -> int | None:
+    return value if isinstance(value, int) and value > 0 else None
+
+
+def parse_media(data: dict[str, Any]) -> SeerrMedia | None:
+    """An available title of ``/api/v1/media``; ``ratingKey`` is set only when Plex holds it."""
+    status = MEDIA_AVAILABLE.get(data.get("status"))  # type: ignore[arg-type]
+    kind = {"movie": "movie", "tv": "series"}.get(str(data.get("mediaType")))
+    if status is None or kind is None:
+        return None
+    tmdb, tvdb = _positive(data.get("tmdbId")), _positive(data.get("tvdbId"))
+    if tmdb is None and tvdb is None:
+        return None
+    return SeerrMedia(kind, tmdb, tvdb, status, plex_linked=bool(data.get("ratingKey")))
 
 
 def parse_request(data: dict[str, Any]) -> SeerrRequest | None:
@@ -74,6 +93,25 @@ class SeerrClient:
             if request.tmdb_id == tmdb_id:
                 return request
         return None
+
+    async def plex_server(self) -> bool:
+        """Whether Seerr's media server is Plex: only then does its Plex link mean anything."""
+        public = await self._get("/api/v1/settings/public")
+        return isinstance(public, dict) and public.get("mediaServerType") == PLEX
+
+    async def available_media(self) -> list[SeerrMedia]:
+        """Every title Seerr marks available or partly available, a page at a time."""
+        found: list[SeerrMedia] = []
+        for page in range(MEDIA_PAGES):
+            data = await self._get(
+                "/api/v1/media",
+                {"take": PAGE, "skip": page * PAGE, "filter": "allavailable", "sort": "mediaAdded"},
+            )
+            results = (data or {}).get("results") or []
+            found.extend(m for m in (parse_media(item) for item in results) if m is not None)
+            if len(results) < PAGE:
+                break
+        return found
 
     async def movie_requests(self) -> dict[int, SeerrRequest]:
         """Each requested movie's latest request, by TMDB id — read in one pass."""

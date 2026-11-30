@@ -528,7 +528,9 @@ async def check_sides(check_id: int, db: Db, adapters: AdaptersDep) -> SidesOut:
 
     judged = None
     if check.outcome == mc.WRONG_MATCH and plex_item is not None:
-        judged = mc.judge_items(target, plex_item, plex_runtime)
+        request = check.request if isinstance(check.request, dict) else {}
+        requested = bool(target.ids.tmdb) and request.get("tmdb_id") == target.ids.tmdb
+        judged = mc.judge_items(target, plex_item, plex_runtime, requested=requested)
     file_s = target.file_s or (
         round(plex_item.duration_ms / 1000) if plex_item is not None and plex_item.duration_ms else None
     )

@@ -339,3 +339,47 @@ async def test_plex_posters_are_resized_by_plex_with_the_token_in_a_header():
     request = rec.requests[-1]
     assert query(request)["url"] == "/library/metadata/101/thumb/1"
     assert "X-Plex-Token" not in str(request.url) and request.headers["X-Plex-Token"]
+
+
+def test_seerr_available_media_and_their_plex_link():
+    """``/api/v1/media`` (MediaInfo): status 5 available, 4 partly; ``ratingKey`` only when Plex holds it."""
+    from triage.adapters.seerr import parse_media
+
+    linked = parse_media({"mediaType": "movie", "tmdbId": 438631, "status": 5, "ratingKey": "101"})
+    assert linked is not None and linked.kind == "movie" and linked.plex_linked
+    partly = parse_media({"mediaType": "tv", "tmdbId": 2316, "tvdbId": 73244, "status": 4, "ratingKey": None})
+    assert partly is not None and (partly.kind, partly.tvdb_id, partly.status) == (
+        "series",
+        73244,
+        "partially_available",
+    )
+    assert not partly.plex_linked
+    assert parse_media({"mediaType": "movie", "tmdbId": 1, "status": 3}) is None  # processing
+    assert parse_media({"mediaType": "music", "tmdbId": 1, "status": 5}) is None
+
+
+async def test_seerr_media_are_read_page_by_page_and_only_for_plex():
+    from triage.adapters import seerr as seerr_module
+    from triage.adapters.seerr import SeerrClient
+
+    page = [{"mediaType": "movie", "tmdbId": i + 1, "status": 5} for i in range(seerr_module.PAGE)]
+    seen: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if request.url.path == "/api/v1/settings/public":
+            return httpx.Response(200, json={"mediaServerType": 1})
+        first = query(request)["skip"] == "0"
+        return httpx.Response(200, json={"results": page if first else page[:3]})
+
+    client = SeerrClient(
+        "http://seerr:5055", "seerr-key", httpx.AsyncClient(transport=httpx.MockTransport(answer))
+    )
+    assert await client.plex_server() is True
+    media = await client.available_media()
+    assert len(media) == seerr_module.PAGE + 3
+    assert all(r.headers["X-Api-Key"] == "seerr-key" for r in seen)
+    params = [query(r) for r in seen if r.url.path == "/api/v1/media"]
+    assert params[0]["filter"] == "allavailable" and params[1]["skip"] == str(seerr_module.PAGE)
+    jellyfin = Recorder({("GET", "/api/v1/settings/public"): {"mediaServerType": 2}})
+    assert await SeerrClient("http://seerr:5055", "k", jellyfin.client()).plex_server() is False

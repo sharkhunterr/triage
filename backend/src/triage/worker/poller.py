@@ -14,6 +14,7 @@ from triage.worker import queue
 from triage.worker.match import poll_imports
 from triage.worker.requests import look_up_requests
 from triage.worker.runner import JobContext
+from triage.worker.seerr_links import poll_seerr_links
 
 log = logging.getLogger(__name__)
 
@@ -28,6 +29,7 @@ async def poll(ctx: JobContext) -> None:
         await ctx.db.rollback()
         failure = exc
     await poll_imports(ctx)
+    await poll_seerr_links(ctx)  # titles available in Seerr without their Plex link (#40)
     if failure is not None:
         await ctx.db.commit()
         raise failure

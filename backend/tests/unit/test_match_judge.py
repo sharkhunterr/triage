@@ -97,3 +97,11 @@ def test_when_both_runtimes_fit_the_much_closer_one_counts():
         plex_runtime=103,
     )  # fmt: skip
     assert close.verdict == UNSURE  # 3 min apart: no evidence
+
+
+def test_the_title_the_household_asked_for_counts_against_plex():
+    judged = judge(
+        folder="/movies/Dune (2021)", manager_title="Dune", plex_title="Dune", file_s=None,
+        manager_runtime=None, requested_manager=True,
+    )  # fmt: skip
+    assert judged.verdict == PLEX_WRONG and judged.reasons == ("request_names_manager",)
