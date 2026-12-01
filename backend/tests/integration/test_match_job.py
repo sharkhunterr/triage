@@ -102,7 +102,8 @@ async def test_not_in_plex_at_the_end_of_the_window_then_checked_daily(env: Env)
     await run(env, minutes=2)
 
     check = await current(env)
-    assert check is not None and (check.outcome, check.state) == ("not_in_plex", "open")
+    # not a problem to settle: closed, out of the list, still looked at daily
+    assert check is not None and (check.outcome, check.state) == ("not_in_plex", "closed")
     (daily,) = await pending_checks(env)
     assert daily.next_attempt_at == env.clock.current + timedelta(days=1)
 

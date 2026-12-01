@@ -66,15 +66,16 @@ async def test_radarr_holding_the_wrong_title_is_said_and_never_fixed_in_plex(ow
     assert sides["plex"]["overview"].startswith("Margaret")
 
 
-async def test_same_names_and_no_runtimes_leave_it_unsure(owner: AsyncClient, env: Env):
+async def test_same_names_and_no_runtimes_point_at_plex(owner: AsyncClient, env: Env):
     await connect(env)
     add_dune(env, "wrong")  # folder "Dune (2021)", both titles "Dune": no evidence either way
     await queue_check(env)
     await run(env, minutes=1)
     check = await current(env)
-    assert check is not None and check.facts["judge"]["verdict"] == "unsure"
+    assert check is not None and check.facts["judge"]["verdict"] == "plex_wrong"
     sides = (await owner.get(f"/api/v1/plex/checks/{check.id}/sides")).json()
-    assert sides["verdict"] == "unsure" and sides["plex"]["poster_url"] is None
+    assert sides["verdict"] == "plex_wrong" and sides["reasons"] == []
+    assert sides["plex"]["poster_url"] is None
 
 
 async def test_plex_down_the_sides_fall_back_to_what_was_stored(owner: AsyncClient, env: Env):
@@ -106,3 +107,29 @@ async def test_posters_need_a_signed_in_owner(client: AsyncClient, env: Env):
     plex, _ = await connect(env)
     plex.posters["101"] = (b"img", "image/jpeg")
     assert (await client.get("/api/v1/plex/items/101/poster")).status_code == 401
+
+
+async def test_a_file_of_another_title_merged_by_plex_points_at_radarr(owner: AsyncClient, env: Env):
+    """Chocolat's folder holds a Rogue One file: Plex filed it with its Rogue One (#38)."""
+    plex, _ = await connect(env)
+    assert env.fakes.radarr is not None
+    env.fakes.radarr.add(
+        30, "Chocolat", folder="/movies", year=2016, tmdb_id=360814, imdb_id="tt4192812",
+        runtime=119, file_name="Rogue One - A Star Wars Story (2016).mkv",
+    )  # fmt: skip
+    env.fakes.radarr.add(31, "Rogue One", folder="/movies", year=2016, tmdb_id=330459, imdb_id="tt3748528")
+    item = plex.add_movie(
+        "301", "Rogue One : A Star Wars Story", 2016, "/data/movies/Rogue One (2016)",
+        "/data/movies/Chocolat (2016)", tmdb=330459, imdb="tt3748528",
+    )  # fmt: skip
+    plex.items["301"] = replace(item, files=("Rogue One (2016) Bluray-2160p.mkv",))
+    await queue_check(env, manager_id=30)
+    await run(env, minutes=1)
+    check = await current(env, manager_id=30)
+    assert check is not None and check.outcome == "merged"
+    assert check.facts["judge"]["verdict"] == "manager_wrong"
+    assert "file_names_plex" in check.facts["judge"]["reasons"]
+    listed = (await owner.get("/api/v1/plex/checks")).json()["items"]
+    assert [(i["outcome"], i["verdict"]) for i in listed] == [("merged", "manager_wrong")]
+    sides = (await owner.get(f"/api/v1/plex/checks/{check.id}/sides")).json()
+    assert sides["verdict"] == "manager_wrong" and sides["file_s"] is None  # Plex's length is not this file's

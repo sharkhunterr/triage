@@ -40,7 +40,7 @@ async def seed(env: Env, outcome: str, manager_id: int, *, kind: str = "movie", 
         return check.id
 
 
-async def test_the_list_shows_problems_first_and_counts_the_correct(owner: AsyncClient, env: Env):
+async def test_the_list_shows_problems_first_and_counts_the_rest(owner: AsyncClient, env: Env):
     await connect(env)
     for manager_id, outcome in enumerate(
         [
@@ -66,11 +66,10 @@ async def test_the_list_shows_problems_first_and_counts_the_correct(owner: Async
         "split",
         "correct",  # correct in Plex, but Radarr is not what was requested
         "cannot_verify",
-        "not_in_plex",
-        "waiting",
-    ]
+    ]  # what Plex has not picked up yet is counted, never listed
     assert page["items"][4]["request_mismatch"] is True
-    assert page["total"] == 8
+    assert page["total"] == 6
+    assert page["counts_by_outcome"]["not_in_plex"] == 1
     assert page["counts_by_outcome"]["correct"] == 3
     assert page["counts_by_outcome"]["wrong_match"] == 1
     assert page["counts_by_outcome"]["request_mismatch"] == 1

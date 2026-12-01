@@ -310,15 +310,19 @@ def test_radarr_runtime_and_file_length_are_read():
             "id": 1,
             "title": "Une proposition",
             "runtime": 12,
+            "originalTitle": "Une proposition",
+            "alternateTitles": [{"title": "A Proposal", "sourceType": "tmdb"}, {"title": "A Proposal"}],
             "movieFile": {"relativePath": "La Proposition (2009).mkv", "mediaInfo": {"runTime": "1:48:12"}},
         }
     )
     assert movie.runtime == 12 and movie.file_name == "La Proposition (2009).mkv"
+    assert movie.other_titles == ("A Proposal",)  # the original title is the title itself
     assert movie.file_runtime_s == 6492
     assert parse_run_time("01:48:12.345") == 6492 and parse_run_time("") is None
     assert parse_run_time("n/a") is None
     bare = parse_movie({"id": 2, "title": "No file", "runtime": 0})
     assert bare.runtime is None and bare.file_name is None and bare.file_runtime_s is None
+    assert bare.other_titles == ()
 
 
 async def test_plex_posters_are_resized_by_plex_with_the_token_in_a_header():

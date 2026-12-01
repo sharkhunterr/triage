@@ -45,7 +45,16 @@ def parse_movie(data: dict[str, Any]) -> RadarrMovie:
         runtime=_positive(data.get("runtime")),
         file_name=(data.get("movieFile") or {}).get("relativePath") or None,
         file_runtime_s=parse_run_time(((data.get("movieFile") or {}).get("mediaInfo") or {}).get("runTime")),
+        other_titles=_other_titles(data),
     )
+
+
+def _other_titles(data: dict[str, Any]) -> tuple[str, ...]:
+    """The original title and the alternative ones, once each, without the title itself."""
+    titles = [data.get("originalTitle")]
+    titles += [t.get("title") for t in data.get("alternateTitles") or [] if isinstance(t, dict)]
+    own = data.get("title")
+    return tuple(dict.fromkeys(t for t in titles if isinstance(t, str) and t and t != own))
 
 
 def _positive(value: Any) -> int | None:

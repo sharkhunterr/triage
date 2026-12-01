@@ -54,7 +54,7 @@ async def test_a_scan_lists_every_gap_and_changes_nothing(owner: AsyncClient, en
     reads = [c for c in env.fakes.plex.calls if c[0] == "library_items"]
     assert reads == [("library_items", "1")]  # one read of the movie library for the whole scan
     listed = (await owner.get(f"/api/v1/plex/checks?scan={scan['id']}")).json()
-    assert [i["title"] for i in listed["items"]] == ["Dune", "Amélie"]
+    assert [i["title"] for i in listed["items"]] == ["Dune"]  # Amélie, not in Plex yet: counted only
 
 
 async def test_fix_all_certain_corrects_only_what_plex_finds_alone(owner: AsyncClient, env: Env):

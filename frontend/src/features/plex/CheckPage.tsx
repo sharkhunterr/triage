@@ -38,6 +38,7 @@ import {
   SideBySide,
   VERDICT_TEXT,
   type Verdict,
+  verdictKey,
   verdictOf,
   Why,
 } from './Evidence'
@@ -349,7 +350,11 @@ function Header({
           </h1>
           <div className="flex flex-wrap items-center gap-1.5">
             <KindIcon kind={check.kind} />
-            {verdict ? <ActionBadge verdict={verdict} manager={manager} /> : <OutcomeBadge check={check} />}
+            {verdict ? (
+              <ActionBadge verdict={verdict} manager={manager} outcome={check.outcome} />
+            ) : (
+              <OutcomeBadge check={check} />
+            )}
             {check.state !== 'open' && (
               <span className="text-xs text-muted">{t(`plex.state.${check.state}`)}</span>
             )}
@@ -357,7 +362,10 @@ function Header({
           <p className="text-sm text-muted">{explain}</p>
           {verdict && (
             <p className={`text-lg font-semibold ${VERDICT_TEXT[verdict]}`}>
-              {t(`plex.verdict.${verdict}`, { manager })}
+              {t(`plex.verdict.${verdictKey(check.outcome, verdict)}`, {
+                manager,
+                plex: titled(check.plex?.title, check.plex?.year),
+              })}
             </p>
           )}
           {check.request_mismatch && (

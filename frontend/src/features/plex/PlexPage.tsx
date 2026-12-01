@@ -50,7 +50,7 @@ function CheckRow({ check }: { check: CheckSummary }) {
         </span>
         <span className="flex shrink-0 flex-col items-end gap-1">
           {verdict ? (
-            <ActionBadge verdict={verdict} manager={managerName(check.kind, t)} />
+            <ActionBadge verdict={verdict} manager={managerName(check.kind, t)} outcome={check.outcome} />
           ) : (
             <OutcomeBadge check={check} />
           )}

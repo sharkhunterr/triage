@@ -4,10 +4,14 @@ from triage.domain.match_judge import (
     MANAGER_WRONG,
     PLEX_WRONG,
     UNSURE,
+    file_title,
+    file_year,
     folder_title,
     judge,
     normalize_title,
     runtime_fit,
+    stored_verdict,
+    verdict_of,
 )
 
 
@@ -53,7 +57,8 @@ def test_plex_matched_to_a_namesake_is_plex_s_mistake():
     assert judged.reasons == ("folder_names_manager",)
 
 
-def test_without_runtimes_the_folder_alone_decides_and_no_evidence_is_unsure():
+def test_a_folder_named_like_plex_s_title_alone_does_not_blame_radarr():
+    """Seven: without the file's length, the folder name is only what led Plex astray."""
     by_folder = judge(
         folder="/movies/Seven (1995)",
         manager_title="Seven Landscapes",
@@ -61,14 +66,71 @@ def test_without_runtimes_the_folder_alone_decides_and_no_evidence_is_unsure():
         file_s=None,
         manager_runtime=None,
     )
-    assert by_folder.verdict == MANAGER_WRONG
+    assert by_folder.verdict == PLEX_WRONG and by_folder.reasons == ("folder_names_plex",)
     nothing = judge(
         folder="/movies/Some Folder", manager_title="A", plex_title="B", file_s=None, manager_runtime=None
     )
-    assert nothing.verdict == UNSURE and nothing.reasons == ()
+    assert nothing.verdict == PLEX_WRONG and nothing.reasons == ()
 
 
-def test_an_extended_cut_with_both_runtimes_far_is_unsure():
+def test_an_english_folder_name_against_a_fitting_runtime_is_plex_s_mistake():
+    """Mascarade (2022): Radarr's folder carries the English title, the one Plex matched."""
+    judged = judge(
+        folder="/movies/movies/Masquerade (2022)",
+        manager_title="Mascarade",
+        plex_title="Masquerade",
+        file_s=134 * 60,
+        manager_runtime=135,
+        plex_runtime=None,
+        file_name="Masquerade (2022) WEBD 1080p.mkv",
+        manager_year=2022,
+        plex_year=2022,
+    )
+    assert judged.verdict == PLEX_WRONG
+    assert set(judged.reasons) == {"folder_names_plex", "runtime_fits_manager"}
+
+
+def test_a_file_named_after_plex_s_year_is_radarr_s_mistake():
+    """Hellboy: Radarr holds the 2004 film, the file is "Hellboy (2019).mkv", Plex shows 2019."""
+    judged = judge(
+        folder="/movies/movies/Hellboy (2004)",
+        manager_title="Hellboy",
+        plex_title="Hellboy",
+        file_s=None,
+        manager_runtime=122,
+        plex_runtime=121,
+        file_name="Hellboy (2019).mkv",
+        manager_year=2004,
+        plex_year=2019,
+    )
+    assert judged.verdict == MANAGER_WRONG and judged.reasons == ("file_year_plex",)
+    renamed = judge(
+        folder="/movies/Hellboy (2004)", manager_title="Hellboy", plex_title="Hellboy", file_s=None,
+        manager_runtime=None, file_name="Hellboy (2004) Bluray-1080p.mkv", manager_year=2004,
+        plex_year=2019,
+    )  # fmt: skip
+    assert renamed.verdict == PLEX_WRONG and renamed.reasons == ("file_year_manager",)
+
+
+def test_the_year_of_a_file_name():
+    assert file_year("Hellboy (2019).mkv") == 2019
+    assert file_year("Blade.Runner.2049.2017.1080p.BluRay.mkv") == 2017
+    assert file_year("Blade Runner 2049 (2017) [2160p].mkv") == 2017
+    assert file_year("/data/2001 A Space Odyssey (1968).mkv") == 1968
+    assert file_year("Movie.1080p.mkv") is None and file_year(None) is None
+
+
+def test_stored_judgements_are_weighed_again():
+    assert stored_verdict({"verdict": UNSURE, "reasons": ["folder_names_plex", "runtime_fits_manager"]}) == (
+        PLEX_WRONG
+    )
+    assert stored_verdict({"verdict": UNSURE, "reasons": []}) == PLEX_WRONG
+    assert stored_verdict({"verdict": MANAGER_WRONG}) == MANAGER_WRONG
+    assert stored_verdict(None) is None
+    assert verdict_of(("runtime_far_manager", "runtime_fits_plex", "folder_names_manager")) == MANAGER_WRONG
+
+
+def test_an_extended_cut_with_both_runtimes_far_is_plex_s_mistake():
     judged = judge(
         folder="/movies/X (2001)",
         manager_title="X",
@@ -77,7 +139,7 @@ def test_an_extended_cut_with_both_runtimes_far_is_unsure():
         manager_runtime=178,
         plex_runtime=178,
     )
-    assert judged.verdict == UNSURE
+    assert judged.verdict == PLEX_WRONG  # nothing in the file speaks against Radarr
 
 
 def test_when_both_runtimes_fit_the_much_closer_one_counts():
@@ -96,7 +158,7 @@ def test_when_both_runtimes_fit_the_much_closer_one_counts():
         folder="/m/A (2000)", manager_title="B", plex_title="C", file_s=100 * 60, manager_runtime=100,
         plex_runtime=103,
     )  # fmt: skip
-    assert close.verdict == UNSURE  # 3 min apart: no evidence
+    assert close.verdict == PLEX_WRONG and close.reasons == ()  # 3 min apart: no evidence
 
 
 def test_the_title_the_household_asked_for_counts_against_plex():
@@ -105,3 +167,37 @@ def test_the_title_the_household_asked_for_counts_against_plex():
         manager_runtime=None, requested_manager=True,
     )  # fmt: skip
     assert judged.verdict == PLEX_WRONG and judged.reasons == ("request_names_manager",)
+
+
+def test_a_file_named_after_another_title_in_radarr_s_folder_is_radarr_s_mistake():
+    """Chocolat (2016): its folder holds "Rogue One - A Star Wars Story (2016).mkv", which Plex
+    merged into Rogue One. The folder's name (Radarr's own) does not weigh."""
+    judged = judge(
+        folder="/movies/movies/Chocolat (2016)",
+        manager_title="Chocolat",
+        plex_title="Rogue One : A Star Wars Story",
+        file_s=None,
+        manager_runtime=119,
+        plex_runtime=133,
+        file_name="Rogue One - A Star Wars Story (2016).mkv",
+        manager_year=2016,
+        plex_year=2016,
+    )
+    assert judged.verdict == MANAGER_WRONG
+    assert set(judged.reasons) == {"file_names_plex", "folder_names_manager"}
+
+
+def test_a_file_named_after_one_of_radarr_s_other_titles_speaks_for_radarr():
+    judged = judge(
+        folder="/movies/Les Évadés (1994)", manager_title="Les Évadés", plex_title="Escape Plan",
+        other_titles=("The Shawshank Redemption",), file_s=None, manager_runtime=None,
+        file_name="The Shawshank Redemption (1994).mkv", manager_year=1994, plex_year=2013,
+    )  # fmt: skip
+    assert judged.verdict == PLEX_WRONG
+    assert set(judged.reasons) == {"file_year_manager", "file_names_manager", "folder_names_manager"}
+
+
+def test_alike_titles_leave_the_file_name_out():
+    assert file_title("Masquerade (2022) WEBD 1080p.mkv") == "masquerade"
+    assert file_title("Rogue.One.A.Star.Wars.Story.2016.2160p.mkv") == "rogue one a star wars story"
+    assert file_title("Hellboy.mkv") is None

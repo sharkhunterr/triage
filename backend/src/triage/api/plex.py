@@ -18,6 +18,7 @@ from triage.core.errors import Conflict, Forbidden, NotFound
 from triage.core.settings import PathMapping
 from triage.domain import match_check as mc
 from triage.domain.health import naming_tips
+from triage.domain.match_judge import stored_verdict
 from triage.domain.paths import Mapping, normalize, translate
 from triage.models import MatchCheck, MatchScan, PlexCorrection
 from triage.models.base import UTCDateTime
@@ -159,8 +160,9 @@ _PRIORITY = case(
     else_=9,
 )
 CURRENT = MatchCheck.superseded_by.is_(None)
-# a correct match is counted, never listed — unless Radarr is not what was requested
-LISTABLE = or_(MatchCheck.outcome != mc.CORRECT, MatchCheck.request_mismatch.is_(True))
+# a correct match, and what Plex has not picked up yet, are counted, never listed — unless Radarr is
+# not what was requested
+LISTABLE = or_(MatchCheck.outcome.notin_((mc.CORRECT, *mc.PENDING)), MatchCheck.request_mismatch.is_(True))
 
 
 class IdsOut(BaseModel):
@@ -318,8 +320,9 @@ def _manager_poster(facts: object) -> str | None:
 
 
 def _verdict(facts: object) -> str | None:
+    """The stored judgement, weighed again from its reasons (the rule may have changed since)."""
     judged = facts.get("judge") if isinstance(facts, dict) else None
-    return str(judged["verdict"]) if isinstance(judged, dict) and judged.get("verdict") else None
+    return stored_verdict(judged)
 
 
 def _actions(check: MatchCheck, settings: Settings, web_url: str | None) -> list[str]:
@@ -437,7 +440,7 @@ class SidesOut(BaseModel):
     plex: SideOut | None
     folder: str
     file_s: int | None  # the real length of the file, seconds
-    verdict: str | None  # manager_wrong | plex_wrong | unsure — wrong matches only
+    verdict: str | None  # manager_wrong | plex_wrong — wrong matches and merged titles only
     reasons: list[str]
     unavailable: list[str]  # the services that did not answer: their side is what was stored
 
@@ -445,8 +448,8 @@ class SidesOut(BaseModel):
 @router.get("/plex/checks/{check_id}/sides", response_model=SidesOut)
 async def check_sides(check_id: int, db: Db, adapters: AdaptersDep) -> SidesOut:
     """Both sides of a check read afresh — posters, overviews, runtimes, files — and, for a wrong
-    match, which side the evidence says is wrong. Reads only; a service down falls back to what
-    the check stored."""
+    match or two titles merged, which side the evidence says is wrong. Reads only; a service down
+    falls back to what the check stored."""
     check = await _check(db, check_id)
     unavailable: list[str] = []
     stored_ids = _ids(check.manager_ids)
@@ -478,7 +481,12 @@ async def check_sides(check_id: int, db: Db, adapters: AdaptersDep) -> SidesOut:
                     ids=IdsOut(tmdb=movie.tmdb_id, imdb=movie.imdb_id),
                 )
                 target = replace(
-                    target, title=movie.title, runtime=movie.runtime, file_s=movie.file_runtime_s
+                    target,
+                    title=movie.title,
+                    runtime=movie.runtime,
+                    file_s=movie.file_runtime_s,
+                    file_name=movie.file_name,
+                    other_titles=movie.other_titles,
                 )
         elif check.kind == mc.SERIES and adapters.sonarr is not None:
             series = await adapters.sonarr.series(check.manager_id)
@@ -527,14 +535,17 @@ async def check_sides(check_id: int, db: Db, adapters: AdaptersDep) -> SidesOut:
         plex_side.runtime = plex_runtime
 
     judged = None
-    if check.outcome == mc.WRONG_MATCH and plex_item is not None:
+    merged = check.outcome == mc.MERGED
+    if plex_item is not None and (
+        check.outcome == mc.WRONG_MATCH or (merged and mc.disputed(target, plex_item))
+    ):
         request = check.request if isinstance(check.request, dict) else {}
         requested = bool(target.ids.tmdb) and request.get("tmdb_id") == target.ids.tmdb
-        judged = mc.judge_items(target, plex_item, plex_runtime, requested=requested)
-    file_s = target.file_s or (
-        round(plex_item.duration_ms / 1000) if plex_item is not None and plex_item.duration_ms else None
-    )
-    stored_judge = (check.facts or {}).get("judge") if check.outcome == mc.WRONG_MATCH else None
+        judged = mc.judge_items(target, plex_item, plex_runtime, requested=requested, merged=merged)
+    file_s = target.file_s
+    if file_s is None and plex_item is not None and plex_item.duration_ms and not merged:
+        file_s = round(plex_item.duration_ms / 1000)  # a merged item's length is not this file's
+    stored_judge = (check.facts or {}).get("judge") if check.outcome in mc.JUDGED else None
     return SidesOut(
         manager=manager,
         plex=plex_side,

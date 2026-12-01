@@ -5,7 +5,7 @@ import { Badge, Card, type Tone } from '../../design-system'
 import { useT } from '../../i18n'
 import { titled } from './parts'
 
-export type Verdict = 'manager_wrong' | 'plex_wrong' | 'unsure'
+export type Verdict = 'manager_wrong' | 'plex_wrong'
 
 /** "1 h 48" or "12 min". */
 export const minutes = (value?: number | null) => {
@@ -20,34 +20,56 @@ export const folderName = (folder: string) => folder.replace(/\/+$/, '').split('
 export const managerName = (kind: string, t: (key: string) => string) =>
   t(kind === 'series' ? 'service.sonarr' : 'service.radarr')
 
-/** The verdict of a wrong match, when it has one. */
-export const verdictOf = (check: Pick<CheckSummary, 'outcome' | 'verdict'>, sides?: CheckSides) =>
-  check.outcome === 'wrong_match'
-    ? (((sides?.verdict ?? check.verdict) as Verdict | null | undefined) ?? null)
-    : null
+/** Which side is wrong: for a wrong match, Plex unless the evidence says Radarr/Sonarr; for two
+ * titles merged into one Plex item, when the evidence was weighed (the ids differ). */
+export const verdictOf = (
+  check: Pick<CheckSummary, 'outcome' | 'verdict'>,
+  sides?: CheckSides,
+): Verdict | null => {
+  const said = sides?.verdict ?? check.verdict
+  if (check.outcome === 'wrong_match') return said === 'manager_wrong' ? 'manager_wrong' : 'plex_wrong'
+  if (check.outcome === 'merged' && (said === 'manager_wrong' || said === 'plex_wrong')) return said
+  return null
+}
 
-const ACTION_TONE: Record<Verdict, Tone> = { plex_wrong: 'info', manager_wrong: 'warning', unsure: 'neutral' }
+/** The texts of a verdict: a merged item's say what to do with the file, or with Plex's item. */
+export const verdictKey = (outcome: string, verdict: Verdict) =>
+  outcome === 'merged' ? `merged_${verdict}` : verdict
 
-/** What to do about a wrong match, in a word: fix it in Plex, in Radarr/Sonarr, or look closer. */
-export function ActionBadge({ verdict, manager }: { verdict: Verdict; manager: string }) {
+const ACTION_TONE: Record<Verdict, Tone> = { plex_wrong: 'info', manager_wrong: 'warning' }
+
+/** What to do, in a word: fix it in Plex, or in Radarr/Sonarr. */
+export function ActionBadge({
+  verdict,
+  manager,
+  outcome,
+}: {
+  verdict: Verdict
+  manager: string
+  outcome: string
+}) {
   const t = useT()
-  return <Badge tone={ACTION_TONE[verdict]}>{t(`plex.action.${verdict}`, { manager })}</Badge>
+  return (
+    <Badge tone={ACTION_TONE[verdict]}>{t(`plex.action.${verdictKey(outcome, verdict)}`, { manager })}</Badge>
+  )
 }
 
 /** The verdict line of the header, coloured like the category line of a movie's decision. */
 export const VERDICT_TEXT: Record<Verdict, string> = {
   plex_wrong: 'text-info',
   manager_wrong: 'text-warning',
-  unsure: 'text-text',
 }
 
-// the reasons that count against Radarr/Sonarr; every other one counts against Plex
+// the reasons that count against Radarr/Sonarr; the folder's name is shown but does not weigh
+// (Radarr/Sonarr name folders after their own title); every other one counts against Plex
 const AGAINST_MANAGER = new Set([
   'runtime_far_manager',
   'runtime_fits_plex',
   'runtime_closer_plex',
-  'folder_names_plex',
+  'file_year_plex',
+  'file_names_plex',
 ])
+const NOT_WEIGHED = new Set(['folder_names_plex', 'folder_names_manager'])
 
 function SidePoster({ url, title }: { url?: string | null; title: string }) {
   const [broken, setBroken] = useState(false)
@@ -132,7 +154,7 @@ export function SideBySide({
     sides?.plex ??
     (check.plex ? { title: check.plex.title, year: check.plex.year, ids: {}, files: [] } : null)
   const stateOf = (side: 'manager' | 'plex') => {
-    if (!verdict || verdict === 'unsure') return null
+    if (!verdict) return null
     return side === (verdict === 'manager_wrong' ? 'manager' : 'plex') ? 'wrong' : 'right'
   }
   return (
@@ -149,8 +171,7 @@ export function Why({ check, sides, verdict }: { check: CheckDetail; sides: Chec
   const manager = managerName(check.kind, t)
   const file = minutes(sides.file_s ? sides.file_s / 60 : null)
   const folder = folderName(sides.folder)
-  const runtimeOf = (reason: string) =>
-    minutes(reason.endsWith('_plex') ? sides.plex?.runtime : sides.manager.runtime) ?? '—'
+  const ofSide = (reason: string) => (reason.endsWith('_plex') ? sides.plex : sides.manager)
   return (
     <Card className="flex flex-col gap-3">
       <h2 className="flex items-center gap-2 text-lg font-semibold">
@@ -160,7 +181,7 @@ export function Why({ check, sides, verdict }: { check: CheckDetail; sides: Chec
         <ul className="flex flex-col gap-1.5 text-sm">
           {sides.reasons.map((reason) => {
             const supports =
-              verdict !== 'unsure' && AGAINST_MANAGER.has(reason) === (verdict === 'manager_wrong')
+              !NOT_WEIGHED.has(reason) && AGAINST_MANAGER.has(reason) === (verdict === 'manager_wrong')
             return (
               <li key={reason} className="flex items-start gap-2">
                 {supports ? (
@@ -173,7 +194,8 @@ export function Why({ check, sides, verdict }: { check: CheckDetail; sides: Chec
                     manager,
                     file: file ?? '—',
                     folder,
-                    runtime: runtimeOf(reason),
+                    runtime: minutes(ofSide(reason)?.runtime) ?? '—',
+                    year: ofSide(reason)?.year ?? '—',
                   })}
                 </span>
               </li>
@@ -183,7 +205,12 @@ export function Why({ check, sides, verdict }: { check: CheckDetail; sides: Chec
       ) : (
         <p className="text-sm text-muted">{t('plex.noEvidence')}</p>
       )}
-      <p className="text-sm">{t(`plex.advice.${verdict}`, { manager })}</p>
+      <p className="text-sm">
+        {t(`plex.advice.${verdictKey(check.outcome, verdict)}`, {
+          manager,
+          plex: titled(sides.plex?.title, sides.plex?.year),
+        })}
+      </p>
     </Card>
   )
 }

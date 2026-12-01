@@ -40,6 +40,7 @@ OUTCOMES = (
 )
 PROBLEMS = (WRONG_MATCH, UNMATCHED, MERGED, SPLIT)  # what the owner has to settle
 PENDING = (WAITING, NOT_IN_PLEX)  # what Plex has not picked up yet
+JUDGED = (WRONG_MATCH, MERGED)  # where one side may hold the wrong title (match_judge)
 
 # The ids compared, in the order they are shown: IMDb is not a show id for Plex's agents, but a
 # Sonarr series may carry it, so it still counts when both sides have it.
@@ -59,6 +60,8 @@ class ManagerItem:
     runtime: int | None = None  # minutes, the official runtime of the title it holds
     file_s: int | None = None  # movie: the real length of its file, when Radarr knows it
     poster_url: str | None = None  # what the owner recognises it by, in the lists
+    file_name: str | None = None  # movie: its file, as Radarr names it
+    other_titles: tuple[str, ...] = ()  # movie: its original and alternative titles
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -71,6 +74,7 @@ class ManagerItem:
             "runtime": self.runtime,
             "file_s": self.file_s,
             "poster_url": self.poster_url,
+            "file_name": self.file_name,
         }
 
 
@@ -224,8 +228,11 @@ def compare(chain: Chain) -> Outcome:
         return done(SPLIT)
     (plex,) = chain.plex_items
     others = [f for f in (normalize(f) for f in plex.folders) if not is_under(f, folder)]
+    requested = chain.request is not None and chain.request.tmdb_id == item.ids.tmdb
     if others:
         facts["other_folders"] = others
+        if disputed(item, plex):  # the file of this folder joined another title's item
+            facts["judge"] = judge_items(item, plex, requested=requested, merged=True).as_dict()
         return done(MERGED)
     if plex.unmatched:
         return done(UNMATCHED)
@@ -234,7 +241,6 @@ def compare(chain: Chain) -> Outcome:
         return done(CANNOT_VERIFY, "no_shared_id_kind")
     if any(row["equal"] for row in facts["compared"]):
         return done(CORRECT)
-    requested = chain.request is not None and chain.request.tmdb_id == item.ids.tmdb
     facts["judge"] = judge_items(item, plex, requested=requested).as_dict()
     return done(WRONG_MATCH)
 
@@ -244,19 +250,39 @@ def seerr_fact(media: SeerrMedia | None) -> dict[str, Any] | None:
     return {"status": media.status, "plex_linked": media.plex_linked} if media else None
 
 
+def disputed(item: ManagerItem, plex: PlexItem) -> bool:
+    """Both sides carry ids of a same kind, and none agree: they name different titles."""
+    rows = _compared(item.kind, item.ids, plex.ids)
+    return bool(rows) and not any(row["equal"] for row in rows)
+
+
 def judge_items(
-    item: ManagerItem, plex: PlexItem, plex_runtime: int | None = None, *, requested: bool = False
+    item: ManagerItem,
+    plex: PlexItem,
+    plex_runtime: int | None = None,
+    *,
+    requested: bool = False,
+    merged: bool = False,
 ) -> Judgement:
     """Which side is wrong: the file length (Radarr's media info, else Plex's) against each title's
-    runtime, and the folder name against each title. Series: the folder name only."""
+    runtime, the title and year in the file's name, the folder name and the request. Series: the
+    folder name and the request only. A merged item holds other files too: only Radarr's own file
+    tells anything."""
     movie = item.kind == MOVIE
-    file_s = item.file_s or (round(plex.duration_ms / 1000) if plex.duration_ms else None)
+    file_s = item.file_s
+    if file_s is None and plex.duration_ms and not merged:
+        file_s = round(plex.duration_ms / 1000)
+    file_name = item.file_name or (plex.files[0] if plex.files and not merged else None)
     return judge(
         folder=item.folder,
         manager_title=item.title,
+        other_titles=item.other_titles,
         plex_title=plex.title,
         file_s=file_s if movie else None,
         manager_runtime=item.runtime if movie else None,
         plex_runtime=plex_runtime if movie else None,
         requested_manager=requested,
+        file_name=file_name if movie else None,
+        manager_year=item.year if movie else None,
+        plex_year=plex.year if movie else None,
     )

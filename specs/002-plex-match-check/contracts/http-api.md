@@ -18,7 +18,7 @@ generated OpenAPI client).
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/plex/checks` | current checks; query `outcome` (repeatable), `kind` (`movie\|series`), `state` (default `open`), `scan` (one scan's results), `page`, `size` (12–96) → `{items, total, counts_by_outcome}`; correct items only in `counts_by_outcome` |
-| GET | `/plex/checks/{id}` | full chain, facts, Plex link (`plex_web_url`), corrections, allowed actions; `verdict` (also in the list) for a wrong match: `manager_wrong` \| `plex_wrong` \| `unsure` (#38); `poster_url` (also in the list): the Radarr/Sonarr poster as of the check (#39) |
+| GET | `/plex/checks/{id}` | full chain, facts, Plex link (`plex_web_url`), corrections, allowed actions; `verdict` (also in the list) for a wrong match, and for a merged item whose ids differ: `manager_wrong` \| `plex_wrong` (#38, #41; no `unsure` since #41); `poster_url` (also in the list): the Radarr/Sonarr poster as of the check (#39) |
 | GET | `/plex/checks/{id}/sides` | both sides read afresh (#38): `manager`/`plex` `{title, year, poster_url, overview, runtime, files, ids}`, `file_s`, `verdict`, `reasons`, `unavailable` (a service down: the stored side) |
 | GET | `/plex/items/{rating_key}/poster` | the Plex poster through Triage (digits only, owner session, `Cache-Control: private`); 404 without one |
 | POST | `/plex/checks/{id}/recheck` | enqueue a re-check → 202 |

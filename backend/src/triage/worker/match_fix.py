@@ -19,7 +19,7 @@ from triage.core.activity import note, step
 from triage.core.settings import AppSettings
 from triage.domain import audit
 from triage.domain import match_check as mc
-from triage.domain.match_judge import MANAGER_WRONG
+from triage.domain.match_judge import MANAGER_WRONG, stored_verdict
 from triage.models import MatchCheck, PlexCorrection, WorkItem
 from triage.worker import queue
 from triage.worker.match import FIXED, OPEN, current_check, enqueue_check
@@ -135,8 +135,7 @@ async def enqueue_fix(
 
 def manager_suspect(check: MatchCheck) -> bool:
     """The evidence says Radarr/Sonarr hold the wrong title (#38): a Plex fix would make it worse."""
-    judged = (check.facts or {}).get("judge")
-    return isinstance(judged, dict) and judged.get("verdict") == MANAGER_WRONG
+    return stored_verdict((check.facts or {}).get("judge")) == MANAGER_WRONG
 
 
 def auto_fix_allowed(check: MatchCheck, settings: AppSettings) -> bool:

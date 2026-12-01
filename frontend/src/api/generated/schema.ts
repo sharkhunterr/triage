@@ -600,8 +600,8 @@ export interface paths {
         /**
          * Check Sides
          * @description Both sides of a check read afresh — posters, overviews, runtimes, files — and, for a wrong
-         *     match, which side the evidence says is wrong. Reads only; a service down falls back to what
-         *     the check stored.
+         *     match or two titles merged, which side the evidence says is wrong. Reads only; a service down
+         *     falls back to what the check stored.
          */
         get: operations["check_sides_api_v1_plex_checks__check_id__sides_get"];
         put?: never;

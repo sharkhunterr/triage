@@ -136,12 +136,19 @@ the libraries to watch) and Sonarr. Settings › Matching:
 
 A wrong match only says that Radarr/Sonarr and Plex point to different titles; it does not say
 which one is right. Each wrong match therefore shows both sides side by side (posters, runtimes,
-files, overviews) and says which side is probably wrong. It compares the real length of the file
-with each title's official runtime, and the folder name with each title. When Radarr/Sonarr seem
-to hold the wrong title (an old match to a short film of the same name, for instance), Triage never
-fixes Plex automatically and asks you to fix it in Radarr/Sonarr instead. Triage never writes to
-Radarr/Sonarr itself. The list says what to do for each one (*Fix in Plex*, *Fix in Radarr*, *To
-check*), and each check opens on its own page: both sides, why, what to do, and what was compared.
+files, overviews) and says which side is wrong. Plex guesses titles from folder and file names,
+while Radarr/Sonarr hold the id of the title that was asked for, so Plex is the wrong side unless
+the file itself speaks against Radarr/Sonarr: its real length against each title's official
+runtime, the title and year in its name (Radarr's original and alternative titles count as its
+own). The folder name is shown but not weighed, since Radarr/Sonarr name folders after their own
+title. When Radarr/Sonarr seem to hold the wrong title (an old match to a short film of the same
+name, a file of another year's film), Triage never fixes Plex automatically and asks you to fix it
+in Radarr/Sonarr instead. The same evidence tells, when Plex merged the file of a folder into
+another title's item, whether that file is really the other title (Radarr imported the wrong file)
+or whether Plex should split the item. Triage never writes to Radarr/Sonarr itself. The list says
+what to do for each one (*Fix in Plex*, *Fix in Radarr*, *Split in Plex*), and each check opens on
+its own page: both sides, why, what to do, and what was compared. Titles Plex has not picked up
+yet are counted but not listed: Triage looks at them again each day.
 
 With Seerr on Plex, a request that is available without its "Play on Plex" link means Plex has no
 item with that id: Triage checks those titles each hour without a whole scan, shows the link on

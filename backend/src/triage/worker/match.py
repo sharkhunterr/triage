@@ -122,7 +122,9 @@ async def record(
     completed in place; otherwise a new check supersedes the previous one, which closes if open,
     and inherits its ``auto_fix_blocked`` (and its dismissal, when nothing changed)."""
     current = await current_check(db, target.kind, target.id)
-    state = CLOSED if outcome_kind == mc.CORRECT and not outcome.request_mismatch else OPEN
+    # nothing to settle: a correct match, or files Plex has not picked up yet (looked at daily)
+    settled = outcome_kind in (mc.CORRECT, mc.NOT_IN_PLEX)
+    state = CLOSED if settled and not outcome.request_mismatch else OPEN
     values: dict[str, Any] = {
         "manager_title": target.title[:300],
         "manager_year": target.year,
@@ -217,6 +219,8 @@ async def manager_item(adapters: Adapters, kind: str, manager_id: int) -> mc.Man
             runtime=movie.runtime,
             file_s=movie.file_runtime_s,
             poster_url=movie.poster_url,
+            file_name=movie.file_name,
+            other_titles=movie.other_titles,
         )
     assert adapters.sonarr is not None
     series = await adapters.sonarr.series(manager_id)

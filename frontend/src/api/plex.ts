@@ -70,8 +70,6 @@ export const OUTCOMES = [
   'request_mismatch',
   'folder_not_found',
   'cannot_verify',
-  'not_in_plex',
-  'waiting',
 ] as const
 
 export type CheckFilters = { outcome?: string; kind?: 'movie' | 'series'; state?: string; scan?: number }

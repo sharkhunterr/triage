@@ -48,6 +48,7 @@ class RadarrMovie:
     runtime: int | None = None  # minutes, the official runtime of the title Radarr holds (TMDB)
     file_name: str | None = None  # the movie file, relative to its folder
     file_runtime_s: int | None = None  # the real length of that file (Radarr's media info)
+    other_titles: tuple[str, ...] = ()  # its original and alternative titles (other languages)
 
 
 @dataclass(frozen=True)

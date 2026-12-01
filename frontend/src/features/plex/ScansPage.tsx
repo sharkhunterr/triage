@@ -28,15 +28,7 @@ import {
 import { useT } from '../../i18n'
 
 type Manager = 'radarr' | 'sonarr'
-const PROBLEMS_FIRST = [
-  'wrong_match',
-  'unmatched',
-  'merged',
-  'split',
-  'folder_not_found',
-  'cannot_verify',
-  'not_in_plex',
-]
+const PROBLEMS_FIRST = ['wrong_match', 'unmatched', 'merged', 'split', 'folder_not_found', 'cannot_verify']
 
 /** Radarr or Sonarr names its folders without the id Plex matches on: what to add, and where. */
 function NamingTips({ tips }: { tips: NamingTip[] }) {
