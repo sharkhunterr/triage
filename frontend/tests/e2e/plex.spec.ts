@@ -28,6 +28,11 @@ test('the Plex tab lists a wrong match and opens its page', async ({ page }) => 
   // what Seerr says: the household asked for Radarr's title, and Seerr has no Plex link for it
   await expect(page.getByText('The Radarr title is the one requested in Seerr.')).toBeVisible()
   await expect(page.getByText(/Available, no Plex link/)).toBeVisible()
+  // the whole chain: the Seerr request, Radarr's title, Plex's
+  const request = page.getByRole('region', { name: 'Seerr request' })
+  await expect(request).toBeVisible()
+  await expect(request).toContainText('Radarr has it')
+  await expect(request).toContainText(/Requested by/)
   await expect(page.getByRole('region', { name: 'Radarr' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Plex', exact: true })).toBeVisible()
   await page.getByText('What was compared').click()

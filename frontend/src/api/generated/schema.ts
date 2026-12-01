@@ -2257,12 +2257,41 @@ export interface components {
         };
         /** RequestOut */
         RequestOut: {
+            /** Requested At */
+            requested_at?: string | null;
             /** Requested By */
             requested_by?: string | null;
             /** Title */
             title?: string | null;
             /** Tmdb Id */
             tmdb_id: number;
+        };
+        /**
+         * RequestSideOut
+         * @description What was asked for in the request portal, as TMDB describes it.
+         */
+        RequestSideOut: {
+            /**
+             * Files
+             * @default []
+             */
+            files: string[];
+            /** @default {} */
+            ids: components["schemas"]["IdsOut"];
+            /** Overview */
+            overview?: string | null;
+            /** Poster Url */
+            poster_url?: string | null;
+            /** Requested At */
+            requested_at?: string | null;
+            /** Requested By */
+            requested_by?: string | null;
+            /** Runtime */
+            runtime?: number | null;
+            /** Title */
+            title?: string | null;
+            /** Year */
+            year?: number | null;
         };
         /** RevertBody */
         RevertBody: {
@@ -2540,6 +2569,7 @@ export interface components {
             plex: components["schemas"]["SideOut"] | null;
             /** Reasons */
             reasons: string[];
+            request: components["schemas"]["RequestSideOut"] | null;
             /** Unavailable */
             unavailable: string[];
             /** Verdict */

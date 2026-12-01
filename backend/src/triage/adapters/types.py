@@ -145,6 +145,7 @@ class TmdbDetails:
     wikidata_id: str | None = None  # "Q3286391": where Wikidata and Wikipedia describe the movie
     runtime: int | None = None  # minutes
     poster_url: str | None = None
+    year: int | None = None  # of the release date
 
 
 @dataclass(frozen=True)

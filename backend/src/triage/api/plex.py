@@ -20,7 +20,7 @@ from triage.domain import match_check as mc
 from triage.domain.health import naming_tips
 from triage.domain.match_judge import stored_verdict
 from triage.domain.paths import Mapping, normalize, translate
-from triage.models import MatchCheck, MatchScan, PlexCorrection
+from triage.models import MatchCheck, MatchScan, MovieRef, PlexCorrection
 from triage.models.base import UTCDateTime
 from triage.worker import match_scan, queue
 from triage.worker.match import CLOSED, IGNORED, OPEN, enqueue_check
@@ -194,6 +194,7 @@ class RequestOut(BaseModel):
     tmdb_id: int
     title: str | None = None
     requested_by: str | None = None
+    requested_at: datetime | None = None
 
 
 class CorrectionOut(BaseModel):
@@ -435,7 +436,15 @@ class SideOut(BaseModel):
     ids: IdsOut = IdsOut()
 
 
+class RequestSideOut(SideOut):
+    """What was asked for in the request portal, as TMDB describes it."""
+
+    requested_by: str | None = None
+    requested_at: datetime | None = None
+
+
 class SidesOut(BaseModel):
+    request: RequestSideOut | None  # movies only: the portal is read for movies
     manager: SideOut
     plex: SideOut | None
     folder: str
@@ -533,6 +542,7 @@ async def check_sides(check_id: int, db: Db, adapters: AdaptersDep) -> SidesOut:
             unavailable.append(exc.service)
     if plex_side is not None:
         plex_side.runtime = plex_runtime
+    request_side = await _request_side(db, adapters, check, manager, unavailable)
 
     judged = None
     merged = check.outcome == mc.MERGED
@@ -547,6 +557,7 @@ async def check_sides(check_id: int, db: Db, adapters: AdaptersDep) -> SidesOut:
         file_s = round(plex_item.duration_ms / 1000)  # a merged item's length is not this file's
     stored_judge = (check.facts or {}).get("judge") if check.outcome in mc.JUDGED else None
     return SidesOut(
+        request=request_side,
         manager=manager,
         plex=plex_side,
         folder=check.manager_folder,
@@ -555,6 +566,52 @@ async def check_sides(check_id: int, db: Db, adapters: AdaptersDep) -> SidesOut:
         reasons=list(judged.reasons) if judged else list((stored_judge or {}).get("reasons") or []),
         unavailable=list(dict.fromkeys(unavailable)),
     )
+
+
+async def _request_side(
+    db: Db, adapters: AdaptersDep, check: MatchCheck, manager: SideOut, unavailable: list[str]
+) -> RequestSideOut | None:
+    """The first link of the chain: the title asked for in the portal. The check stored its TMDB id
+    and who asked; the movie's record knows when (and who, when the check found no request because
+    the portal was down: then it is the Radarr movie that was asked for). TMDB tells the rest."""
+    if check.kind != mc.MOVIE:
+        return None
+    stored = check.request if isinstance(check.request, dict) else {}
+    ref = await db.get(MovieRef, check.manager_id)
+    tmdb_id = stored.get("tmdb_id") if isinstance(stored.get("tmdb_id"), int) else None
+    if tmdb_id is None and ref is not None and ref.requested_by and manager.ids.tmdb:
+        tmdb_id = manager.ids.tmdb
+    if tmdb_id is None:
+        return None
+    same = tmdb_id == manager.ids.tmdb
+    side = RequestSideOut(
+        title=stored.get("title") or (manager.title if same else None),
+        year=manager.year if same else None,
+        ids=IdsOut(tmdb=tmdb_id),
+        requested_by=stored.get("requested_by") or (ref.requested_by if ref and same else None),
+        requested_at=_when(stored.get("requested_at")) or (ref.requested_at if ref and same else None),
+    )
+    if adapters.tmdb is not None:
+        try:
+            details = await adapters.tmdb.details(tmdb_id)
+        except ServiceError as exc:
+            unavailable.append(exc.service)
+        else:
+            side.title = details.title or side.title
+            side.year = details.year or side.year
+            side.poster_url = _https(details.poster_url)
+            side.overview = details.overview
+            side.runtime = details.runtime
+    if side.poster_url is None and same:
+        side.poster_url = manager.poster_url
+    return side
+
+
+def _when(value: Any) -> datetime | None:
+    try:
+        return datetime.fromisoformat(value) if isinstance(value, str) else None
+    except ValueError:
+        return None
 
 
 def _https(url: str | None) -> str | None:

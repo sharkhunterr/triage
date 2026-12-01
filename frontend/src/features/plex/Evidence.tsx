@@ -1,7 +1,7 @@
-import { CircleCheck, CircleDot, Clapperboard, FileVideo, Film, Scale } from 'lucide-react'
-import { useState } from 'react'
-import type { CheckDetail, CheckSide, CheckSides, CheckSummary } from '../../api/plex'
-import { Badge, Card, type Tone } from '../../design-system'
+import { CircleCheck, CircleDot, Clapperboard, FileVideo, Film, Inbox, Scale } from 'lucide-react'
+import { type ReactNode, useState } from 'react'
+import type { CheckDetail, CheckRequestSide, CheckSide, CheckSides, CheckSummary } from '../../api/plex'
+import { Badge, Card, cx, type Tone } from '../../design-system'
 import { useT } from '../../i18n'
 import { titled } from './parts'
 
@@ -71,67 +71,157 @@ const AGAINST_MANAGER = new Set([
 ])
 const NOT_WEIGHED = new Set(['folder_names_plex', 'folder_names_manager'])
 
-function SidePoster({ url, title }: { url?: string | null; title: string }) {
+function SidePoster({ url, title, className }: { url?: string | null; title: string; className?: string }) {
   const [broken, setBroken] = useState(false)
+  const size = cx('aspect-[2/3] w-full max-w-40 rounded-md bg-surface-2', className)
   return url && !broken ? (
     <img
       src={url}
       alt={title}
       loading="lazy"
       onError={() => setBroken(true)}
-      className="aspect-[2/3] w-full max-w-40 rounded-md bg-surface-2 object-cover"
+      className={cx(size, 'object-cover')}
     />
   ) : (
-    <div
-      className="flex aspect-[2/3] w-full max-w-40 items-center justify-center rounded-md bg-surface-2"
-      aria-hidden
-    >
+    <div className={cx(size, 'flex items-center justify-center')} aria-hidden>
       <Film className="size-6 text-muted" />
     </div>
   )
 }
 
-/** One side: who says it, the poster, the title, the runtime, the file, the overview. */
+/** One link of the chain: who says it, the poster, the title, the runtime, the file, the overview.
+ * The request is laid out in a row on a phone (over the two others), in a column beside them. */
 function Side({
   label,
   side,
   state,
+  wide = false,
+  badge,
+  children,
 }: {
   label: string
   side: CheckSide | null | undefined
-  state: 'wrong' | 'right' | null
+  state?: 'wrong' | 'right' | null
+  wide?: boolean
+  badge?: ReactNode
+  children?: ReactNode
 }) {
   const t = useT()
   const title = side?.title ?? '—'
   return (
-    <section className="flex min-w-0 flex-col gap-2 rounded-card border border-border p-3" aria-label={label}>
+    <section
+      className={cx(
+        'flex min-w-0 flex-col gap-2 rounded-card border border-border p-3',
+        wide && 'col-span-2 sm:col-span-1',
+      )}
+      aria-label={label}
+    >
       <div className="flex flex-wrap items-center justify-between gap-1">
         <span className="text-xs font-medium tracking-wide text-muted uppercase">{label}</span>
         {state === 'wrong' && <Badge tone="danger">{t('plex.sideWrong')}</Badge>}
         {state === 'right' && <Badge tone="success">{t('plex.sideRight')}</Badge>}
+        {badge}
       </div>
-      <SidePoster url={side?.poster_url} title={title} />
-      <p className="leading-tight font-semibold">
-        {side ? titled(side.title, side.year) : t('plex.noPlexItem')}
-      </p>
-      {side?.runtime ? (
-        <p className="flex items-center gap-1.5 text-xs text-muted">
-          <Clapperboard className="size-3.5 shrink-0" aria-hidden />
-          {t('plex.officialRuntime', { runtime: minutes(side.runtime) })}
-        </p>
-      ) : null}
-      {side?.files?.map((file) => (
-        <p key={file} className="flex min-w-0 items-start gap-1.5 text-xs text-muted">
-          <FileVideo className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-          <span className="break-all">{file}</span>
-        </p>
-      ))}
-      {side?.overview && <p className="line-clamp-6 text-sm leading-relaxed">{side.overview}</p>}
+      <div
+        className={cx(
+          'flex min-w-0 flex-col gap-2',
+          wide && 'max-sm:flex-row max-sm:items-start max-sm:gap-3',
+        )}
+      >
+        <SidePoster
+          url={side?.poster_url}
+          title={title}
+          className={wide ? 'max-sm:w-20 max-sm:shrink-0' : undefined}
+        />
+        <div className="flex min-w-0 flex-col gap-2">
+          <p className="leading-tight font-semibold">
+            {side ? titled(side.title, side.year) : t('plex.noPlexItem')}
+          </p>
+          {children}
+          {side?.runtime ? (
+            <p className="flex items-center gap-1.5 text-xs text-muted">
+              <Clapperboard className="size-3.5 shrink-0" aria-hidden />
+              {t('plex.officialRuntime', { runtime: minutes(side.runtime) })}
+            </p>
+          ) : null}
+          {side?.files?.map((file) => (
+            <p key={file} className="flex min-w-0 items-start gap-1.5 text-xs text-muted">
+              <FileVideo className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+              <span className="break-all">{file}</span>
+            </p>
+          ))}
+          {side?.overview && (
+            <p
+              className={cx(
+                'text-sm leading-relaxed',
+                wide ? 'line-clamp-3 sm:line-clamp-6' : 'line-clamp-6',
+              )}
+            >
+              {side.overview}
+            </p>
+          )}
+        </div>
+      </div>
     </section>
   )
 }
 
-/** Both sides side by side, the wrong one and the right one marked. */
+/** The first link: what was asked for in the request portal, who asked and when, and whether
+ * Radarr holds that very title. Series requests are not read. */
+function RequestSide({
+  check,
+  request,
+  manager,
+  managerTmdb,
+}: {
+  check: CheckDetail
+  request: CheckRequestSide | null
+  manager: string
+  managerTmdb?: number | null
+}) {
+  const t = useT()
+  const label = t('plex.requestSide')
+  if (!request)
+    return (
+      <section
+        className="col-span-2 flex min-w-0 flex-col gap-2 rounded-card border border-dashed border-border p-3 sm:col-span-1"
+        aria-label={label}
+      >
+        <span className="text-xs font-medium tracking-wide text-muted uppercase">{label}</span>
+        <p className="flex items-start gap-2 text-sm text-muted">
+          <Inbox className="mt-0.5 size-4 shrink-0" aria-hidden />
+          {t(check.kind === 'series' ? 'plex.noRequestSeries' : 'plex.noRequest')}
+        </p>
+      </section>
+    )
+  const same = !managerTmdb || request.ids.tmdb === managerTmdb
+  const at = request.requested_at ? new Date(request.requested_at).toLocaleDateString() : null
+  return (
+    <Side
+      label={label}
+      side={request}
+      wide
+      badge={
+        <Badge tone={same ? 'success' : 'danger'}>
+          {t(same ? 'plex.requestSame' : 'plex.requestDiffers', { manager })}
+        </Badge>
+      }
+    >
+      {(request.requested_by || at) && (
+        <p className="text-xs text-muted">
+          {request.requested_by && at
+            ? t('plex.requestedByOn', { who: request.requested_by, date: at })
+            : request.requested_by
+              ? t('plex.seerr.requestedBy', { who: request.requested_by })
+              : t('plex.requestedOn', { date: at })}
+        </p>
+      )}
+    </Side>
+  )
+}
+
+/** The whole chain side by side: the request, Radarr/Sonarr's title, Plex's; the wrong side and the
+ * right one marked. */
 export function SideBySide({
   check,
   sides,
@@ -153,12 +243,24 @@ export function SideBySide({
   const plexSide =
     sides?.plex ??
     (check.plex ? { title: check.plex.title, year: check.plex.year, ids: {}, files: [] } : null)
+  const requestSide: CheckRequestSide | null = sides
+    ? (sides.request ?? null)
+    : check.request
+      ? {
+          title: check.request.title ?? `TMDB ${check.request.tmdb_id}`,
+          ids: { tmdb: check.request.tmdb_id },
+          files: [],
+          requested_by: check.request.requested_by,
+          requested_at: check.request.requested_at,
+        }
+      : null
   const stateOf = (side: 'manager' | 'plex') => {
     if (!verdict) return null
     return side === (verdict === 'manager_wrong' ? 'manager' : 'plex') ? 'wrong' : 'right'
   }
   return (
-    <div className="grid grid-cols-2 gap-2 sm:gap-3">
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
+      <RequestSide check={check} request={requestSide} manager={manager} managerTmdb={managerSide.ids.tmdb} />
       <Side label={manager} side={managerSide} state={stateOf('manager')} />
       <Side label={t('service.plex')} side={plexSide} state={stateOf('plex')} />
     </div>

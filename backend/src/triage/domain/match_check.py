@@ -8,6 +8,7 @@ correct (FR-007).
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 from triage.adapters.types import ExternalIds, PlexItem, PlexLibrary, SeerrMedia
@@ -85,9 +86,17 @@ class RequestRef:
     tmdb_id: int
     requested_by: str | None = None
     title: str | None = None  # the requested title, when TMDB tells it (shown on a mismatch)
+    requested_at: datetime | None = None
 
     def as_dict(self) -> dict[str, Any]:
-        return {"tmdb_id": self.tmdb_id, "title": self.title, "requested_by": self.requested_by}
+        found: dict[str, Any] = {
+            "tmdb_id": self.tmdb_id,
+            "title": self.title,
+            "requested_by": self.requested_by,
+        }
+        if self.requested_at is not None:
+            found["requested_at"] = self.requested_at.isoformat()
+        return found
 
 
 def item_dict(item: PlexItem) -> dict[str, Any]:

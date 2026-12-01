@@ -261,7 +261,7 @@ async def _request(adapters: Adapters, target: mc.ManagerItem) -> mc.RequestRef 
             title = (await adapters.tmdb.details(found.tmdb_id)).title
         except ServiceError:
             title = None
-    return mc.RequestRef(found.tmdb_id, found.requested_by, title)
+    return mc.RequestRef(found.tmdb_id, found.requested_by, title, found.requested_at)
 
 
 async def build(

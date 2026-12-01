@@ -76,7 +76,14 @@ def parse_details(data: dict[str, Any], language: str = "en-US") -> TmdbDetails:
         wikidata_id=(data.get("external_ids") or {}).get("wikidata_id") or None,
         runtime=data["runtime"] if isinstance(data.get("runtime"), int) and data["runtime"] > 0 else None,
         poster_url=f"{POSTER_BASE}{data['poster_path']}" if data.get("poster_path") else None,
+        year=_year(data.get("release_date")),
     )
+
+
+def _year(date: Any) -> int | None:
+    """The year of TMDB's ``release_date`` (``"2016-12-14"``), when it has one."""
+    head = date[:4] if isinstance(date, str) else ""
+    return int(head) if head.isdigit() else None
 
 
 class RateLimiter:

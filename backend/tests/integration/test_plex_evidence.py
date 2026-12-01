@@ -1,11 +1,13 @@
 """A wrong match tells which side is wrong, both sides are shown, Plex posters go through Triage (#38)."""
 
 from dataclasses import replace
+from datetime import UTC, datetime
 
 from httpx import AsyncClient
 
 from tests.conftest import Env
 from tests.fakes.plex import FakePlex
+from tests.fakes.seerr import FakeSeerr
 from tests.helpers import work_items
 from tests.plex_helpers import add_dune, connect, current, queue_check, run
 
@@ -133,3 +135,42 @@ async def test_a_file_of_another_title_merged_by_plex_points_at_radarr(owner: As
     assert [(i["outcome"], i["verdict"]) for i in listed] == [("merged", "manager_wrong")]
     sides = (await owner.get(f"/api/v1/plex/checks/{check.id}/sides")).json()
     assert sides["verdict"] == "manager_wrong" and sides["file_s"] is None  # Plex's length is not this file's
+
+
+async def test_the_chain_starts_with_the_request_as_tmdb_describes_it(owner: AsyncClient, env: Env):
+    """Seerr asked for one title, Radarr holds another: the request comes first, read from TMDB."""
+    plex, _ = await connect(env)
+    add_proposition(env, plex)
+    env.fakes.seerr = FakeSeerr()
+    asked = datetime(2026, 11, 2, 18, 30, tzinfo=UTC)
+    env.fakes.seerr.add(7, tmdb_id=18240, requested_by="Léo", requested_at=asked, radarr_id=12)
+    assert env.fakes.tmdb is not None
+    env.fakes.tmdb.set(
+        18240,
+        title="La Proposition",
+        year=2009,
+        runtime=108,
+        overview="Margaret, an editor, forces her assistant to marry her.",
+        poster_url="https://image.tmdb.org/t/p/w342/proposal.jpg",
+    )
+    await queue_check(env)
+    await run(env, minutes=1)
+    check = await current(env)
+    assert check is not None and check.request_mismatch is True
+    assert check.request is not None and check.request["requested_at"] == asked.isoformat()
+
+    request = (await owner.get(f"/api/v1/plex/checks/{check.id}/sides")).json()["request"]
+    assert (request["title"], request["year"], request["runtime"]) == ("La Proposition", 2009, 108)
+    assert request["ids"]["tmdb"] == 18240 and request["requested_by"] == "Léo"
+    assert request["poster_url"] == "https://image.tmdb.org/t/p/w342/proposal.jpg"
+    assert request["requested_at"].startswith("2026-11-02T18:30")
+
+
+async def test_no_request_no_first_link(owner: AsyncClient, env: Env):
+    plex, _ = await connect(env)
+    add_proposition(env, plex)
+    await queue_check(env)
+    await run(env, minutes=1)
+    check = await current(env)
+    assert check is not None
+    assert (await owner.get(f"/api/v1/plex/checks/{check.id}/sides")).json()["request"] is None

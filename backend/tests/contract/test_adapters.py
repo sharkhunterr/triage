@@ -96,6 +96,7 @@ async def test_tmdb_details_with_keywords_and_certifications():
     assert "computer animation" in details.keywords
     assert details.companies == ("Pixar",)
     assert details.certifications == ("G",)  # the country of the TMDB language (en-US by default)
+    assert details.year == 1995  # of the release date
     (request,) = rec.requests
     appended = request.url.params["append_to_response"]
     assert appended == "keywords,release_dates,translations,images,external_ids"
