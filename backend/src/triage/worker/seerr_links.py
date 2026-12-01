@@ -10,7 +10,7 @@ is Plex.
 import logging
 from datetime import datetime, timedelta
 
-from triage.adapters.types import Seerr, SeerrMedia, ServiceError
+from triage.adapters.types import Seerr, SeerrMedia, SeerrRequest, ServiceError
 from triage.core import clock
 from triage.core.settings import AppSettings
 from triage.domain import match_check as mc
@@ -25,11 +25,34 @@ RECHECK_AFTER = timedelta(days=1)  # a check that found nothing wrong is looked 
 CURSOR_KEY = "seerr_plex_links"
 
 Index = dict[tuple[str, str, int], SeerrMedia]
+Requests = dict[int, SeerrRequest]
 _cache: dict[str, tuple[datetime, Index | None]] = {}
+_requests: dict[str, tuple[datetime, Requests]] = {}
 
 
 def clear_cache() -> None:
     _cache.clear()
+    _requests.clear()
+
+
+async def request_index(
+    seerr: Seerr | None, settings: AppSettings, *, max_age: timedelta | None = INDEX_AGE
+) -> Requests | None:
+    """Each requested movie's latest request, by TMDB id: one read serves a whole scan (``max_age``
+    none: read now). None without Seerr or while it does not answer (a check never waits for it)."""
+    if seerr is None:
+        return None
+    now = clock.now()
+    cached = _requests.get(settings.seerr.url)
+    if cached is not None and max_age is not None and now - cached[0] < max_age:
+        return cached[1]
+    try:
+        found = await seerr.movie_requests()
+    except ServiceError as exc:
+        log.warning("request portal unavailable for the match check", extra={"error": exc.message})
+        return None
+    _requests[settings.seerr.url] = (now, found)
+    return found
 
 
 async def seerr_index(

@@ -201,3 +201,37 @@ def test_alike_titles_leave_the_file_name_out():
     assert file_title("Masquerade (2022) WEBD 1080p.mkv") == "masquerade"
     assert file_title("Rogue.One.A.Star.Wars.Story.2016.2160p.mkv") == "rogue one a star wars story"
     assert file_title("Hellboy.mkv") is None
+
+
+def test_a_tmdb_id_gone_from_tmdb_settles_which_side_is_wrong():
+    """Mylène Farmer's Music Videos II & III: Radarr's TMDB id no longer exists, Plex's does."""
+    common = {
+        "folder": "/movies/Music Videos II & III (1997)",
+        "manager_title": "Music Videos II & III",
+        "plex_title": "Music Videos II & III",
+        "file_s": 130 * 60,
+        "manager_runtime": 130,
+        "requested_manager": True,
+    }
+    gone = judge(**common, manager_gone=True)  # type: ignore[arg-type]
+    assert "tmdb_gone_manager" in gone.reasons and gone.verdict == MANAGER_WRONG
+    assert judge(**common, plex_gone=True).verdict == PLEX_WRONG  # type: ignore[arg-type]
+    both = judge(**common, manager_gone=True, plex_gone=True)  # type: ignore[arg-type]
+    assert both.verdict == verdict_of([r for r in both.reasons if not r.startswith("tmdb_gone")])
+
+
+def test_without_plex_s_runtime_radarr_s_fitting_runtime_outweighs_the_file_s_year():
+    """Hellboy: Radarr holds the 2004 film (122 min), the file is "Hellboy (2019).mkv" (121 min)."""
+    common = {
+        "folder": "/movies/Hellboy (2004)",
+        "manager_title": "Hellboy",
+        "plex_title": "Hellboy",
+        "file_s": 121 * 60,
+        "manager_runtime": 122,
+        "file_name": "Hellboy (2019).mkv",
+        "manager_year": 2004,
+        "plex_year": 2019,
+    }
+    assert judge(**common).verdict == PLEX_WRONG  # type: ignore[arg-type]  # Plex's runtime unknown
+    known = judge(**common, plex_runtime=121)  # type: ignore[arg-type]
+    assert known.reasons == ("file_year_plex",) and known.verdict == MANAGER_WRONG

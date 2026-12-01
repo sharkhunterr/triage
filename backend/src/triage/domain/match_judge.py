@@ -29,6 +29,9 @@ UNSURE = "unsure"  # earlier versions' tie: read again from its reasons (verdict
 FILE_AGAINST_MANAGER = frozenset(
     {"runtime_far_manager", "runtime_fits_plex", "runtime_closer_plex", "file_year_plex", "file_names_plex"}
 )
+# A TMDB id that TMDB no longer knows (a deleted or merged entry) settles it: that side is wrong,
+# and a Plex fix to it would fail (Mylène Farmer's Music Videos II & III)
+GONE_MANAGER, GONE_PLEX = "tmdb_gone_manager", "tmdb_gone_plex"
 FILE_AGAINST_PLEX = frozenset(
     {
         "runtime_far_plex",
@@ -108,7 +111,10 @@ def runtime_fit(runtime_min: int | None, file_s: int | None) -> str | None:
 
 def verdict_of(reasons: list[str] | tuple[str, ...]) -> str:
     """Radarr/Sonarr are wrong when the file itself speaks against them more than it, and the
-    request, speak against Plex; Plex otherwise, a tie and no evidence included."""
+    request, speak against Plex; Plex otherwise, a tie and no evidence included. A side whose TMDB
+    id TMDB no longer knows is wrong, whatever the rest says."""
+    if (GONE_MANAGER in reasons) != (GONE_PLEX in reasons):
+        return MANAGER_WRONG if GONE_MANAGER in reasons else PLEX_WRONG
     against_manager = sum(r in FILE_AGAINST_MANAGER for r in reasons)
     against_plex = sum(r in AGAINST_PLEX for r in reasons)
     return MANAGER_WRONG if against_manager > against_plex else PLEX_WRONG
@@ -157,10 +163,12 @@ def judge(
     file_name: str | None = None,
     manager_year: int | None = None,
     plex_year: int | None = None,
+    manager_gone: bool = False,
+    plex_gone: bool = False,
 ) -> Judgement:
     """Weigh the evidence of a wrong match. Each reason counts once for one side (verdict_of)."""
-    against_manager: list[str] = []
-    against_plex: list[str] = []
+    against_manager: list[str] = [GONE_MANAGER] if manager_gone else []
+    against_plex: list[str] = [GONE_PLEX] if plex_gone else []
     manager_fit = runtime_fit(manager_runtime, file_s)
     plex_fit = runtime_fit(plex_runtime, file_s)
     if manager_fit == "far":

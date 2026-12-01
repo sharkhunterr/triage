@@ -23,7 +23,7 @@ from triage.domain.paths import Mapping, normalize, translate
 from triage.models import MatchCheck, MatchScan, MovieRef, PlexCorrection
 from triage.models.base import UTCDateTime
 from triage.worker import match_scan, queue
-from triage.worker.match import CLOSED, IGNORED, OPEN, enqueue_check
+from triage.worker.match import CLOSED, IGNORED, OPEN, enqueue_check, tmdb_gone
 from triage.worker.match_fix import (
     APPLIED,
     OWNER,
@@ -531,7 +531,7 @@ async def check_sides(check_id: int, db: Db, adapters: AdaptersDep) -> SidesOut:
                 files=list(plex_item.files),
                 ids=IdsOut(**plex_item.ids.as_dict()),
             )
-    plex_runtime = None
+    plex_runtime, plex_gone = None, False
     if check.kind == mc.MOVIE and plex_side is not None and plex_side.ids.tmdb and adapters.tmdb is not None:
         try:
             details = await adapters.tmdb.details(plex_side.ids.tmdb)
@@ -539,7 +539,9 @@ async def check_sides(check_id: int, db: Db, adapters: AdaptersDep) -> SidesOut:
             if plex_side.poster_url is None:
                 plex_side.poster_url = details.poster_url
         except ServiceError as exc:
-            unavailable.append(exc.service)
+            plex_gone = exc.missing  # TMDB no longer knows Plex's title: an answer, not an outage
+            if not exc.missing:
+                unavailable.append(exc.service)
     if plex_side is not None:
         plex_side.runtime = plex_runtime
     request_side = await _request_side(db, adapters, check, manager, unavailable)
@@ -551,7 +553,14 @@ async def check_sides(check_id: int, db: Db, adapters: AdaptersDep) -> SidesOut:
     ):
         request = check.request if isinstance(check.request, dict) else {}
         requested = bool(target.ids.tmdb) and request.get("tmdb_id") == target.ids.tmdb
-        judged = mc.judge_items(target, plex_item, plex_runtime, requested=requested, merged=merged)
+        manager_gone = (
+            target.kind == mc.MOVIE
+            and adapters.tmdb is not None
+            and bool(target.ids.tmdb)
+            and await tmdb_gone(adapters.tmdb, target.ids.tmdb or 0)
+        )
+        facts = mc.TmdbFacts(plex_runtime=plex_runtime, manager_gone=manager_gone, plex_gone=plex_gone)
+        judged = mc.judge_items(target, plex_item, facts, requested=requested, merged=merged)
     file_s = target.file_s
     if file_s is None and plex_item is not None and plex_item.duration_ms and not merged:
         file_s = round(plex_item.duration_ms / 1000)  # a merged item's length is not this file's

@@ -6,6 +6,7 @@ class FakeTmdb:
         self.details_by_id: dict[int, TmdbDetails] = {}
         self.calls: list[int] = []
         self.down = False
+        self.gone: set[int] = set()  # ids TMDB no longer knows (HTTP 404)
 
     def set(self, tmdb_id: int, **fields: object) -> None:
         self.details_by_id[tmdb_id] = TmdbDetails(
@@ -19,4 +20,6 @@ class FakeTmdb:
         self.calls.append(tmdb_id)
         if self.down:
             raise ServiceError("TMDB", "timed out")
+        if tmdb_id in self.gone:
+            raise ServiceError("TMDB", "not found", retryable=False, missing=True)
         return self.details_by_id.get(tmdb_id, TmdbDetails())

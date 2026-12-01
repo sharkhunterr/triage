@@ -12,7 +12,7 @@ from datetime import datetime
 from typing import Any
 
 from triage.adapters.types import ExternalIds, PlexItem, PlexLibrary, SeerrMedia
-from triage.domain.match_judge import Judgement, judge
+from triage.domain.match_judge import Judgement, judge, normalize_title
 from triage.domain.paths import Mapping, is_under, normalize, translate
 
 MOVIE, SERIES = "movie", "series"
@@ -157,6 +157,16 @@ class LibraryIndex:
 
 
 @dataclass(frozen=True)
+class TmdbFacts:
+    """What TMDB says of the two titles of a disputed movie: the official runtime of Plex's (its
+    Radarr runtime is known already), and whether either id has vanished from TMDB."""
+
+    plex_runtime: int | None = None
+    manager_gone: bool = False
+    plex_gone: bool = False
+
+
+@dataclass(frozen=True)
 class Chain:
     item: ManagerItem
     request: RequestRef | None
@@ -166,6 +176,7 @@ class Chain:
     in_watched_library: bool
     libraries: tuple[str, ...]  # the watched libraries of the item's kind
     seerr: SeerrMedia | None = None  # the title in Seerr, available, with or without its Plex link
+    tmdb: TmdbFacts | None = None  # what TMDB says of both titles, for a disputed movie
 
 
 @dataclass(frozen=True)
@@ -238,20 +249,33 @@ def compare(chain: Chain) -> Outcome:
     (plex,) = chain.plex_items
     others = [f for f in (normalize(f) for f in plex.folders) if not is_under(f, folder)]
     requested = chain.request is not None and chain.request.tmdb_id == item.ids.tmdb
+    tmdb = chain.tmdb or TmdbFacts()
     if others:
         facts["other_folders"] = others
         if disputed(item, plex):  # the file of this folder joined another title's item
-            facts["judge"] = judge_items(item, plex, requested=requested, merged=True).as_dict()
+            facts["judge"] = judge_items(item, plex, tmdb, requested=requested, merged=True).as_dict()
         return done(MERGED)
     if plex.unmatched:
         return done(UNMATCHED)
     facts["compared"] = _compared(item.kind, item.ids, plex.ids)
     if not facts["compared"]:
-        return done(CANNOT_VERIFY, "no_shared_id_kind")
+        return done(CANNOT_VERIFY, TITLES_AGREE if titles_agree(item, plex) else "no_shared_id_kind")
     if any(row["equal"] for row in facts["compared"]):
         return done(CORRECT)
-    facts["judge"] = judge_items(item, plex, requested=requested).as_dict()
+    facts["judge"] = judge_items(item, plex, tmdb, requested=requested).as_dict()
     return done(WRONG_MATCH)
+
+
+TITLES_AGREE = "titles_agree"  # no id to compare, but the same title and year: probably right
+
+
+def titles_agree(item: ManagerItem, plex: PlexItem) -> bool:
+    """Plex's title is Radarr/Sonarr's (or one of its other titles), and the years agree within one
+    (a release date across new year): with no id to compare, the match is probably right."""
+    theirs = normalize_title(plex.title or "")
+    ours = {normalize_title(t) for t in (item.title, *item.other_titles)}
+    years = item.year is None or plex.year is None or abs(item.year - plex.year) <= 1
+    return bool(theirs) and theirs in ours and years
 
 
 def seerr_fact(media: SeerrMedia | None) -> dict[str, Any] | None:
@@ -268,7 +292,7 @@ def disputed(item: ManagerItem, plex: PlexItem) -> bool:
 def judge_items(
     item: ManagerItem,
     plex: PlexItem,
-    plex_runtime: int | None = None,
+    tmdb: TmdbFacts | None = None,
     *,
     requested: bool = False,
     merged: bool = False,
@@ -276,7 +300,8 @@ def judge_items(
     """Which side is wrong: the file length (Radarr's media info, else Plex's) against each title's
     runtime, the title and year in the file's name, the folder name and the request. Series: the
     folder name and the request only. A merged item holds other files too: only Radarr's own file
-    tells anything."""
+    tells anything. TMDB adds the runtime of Plex's title and whether an id has vanished."""
+    tmdb = tmdb or TmdbFacts()
     movie = item.kind == MOVIE
     file_s = item.file_s
     if file_s is None and plex.duration_ms and not merged:
@@ -289,9 +314,11 @@ def judge_items(
         plex_title=plex.title,
         file_s=file_s if movie else None,
         manager_runtime=item.runtime if movie else None,
-        plex_runtime=plex_runtime if movie else None,
+        plex_runtime=tmdb.plex_runtime if movie else None,
         requested_manager=requested,
         file_name=file_name if movie else None,
         manager_year=item.year if movie else None,
         plex_year=plex.year if movie else None,
+        manager_gone=tmdb.manager_gone and movie,
+        plex_gone=tmdb.plex_gone and movie,
     )

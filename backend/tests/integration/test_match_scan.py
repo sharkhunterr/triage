@@ -6,6 +6,7 @@ from httpx import AsyncClient
 from sqlalchemy import select
 
 from tests.conftest import Env
+from tests.fakes.seerr import FakeSeerr
 from tests.integration.test_match_fix import DUNE_2021, offer_dune
 from tests.plex_helpers import add_dune, add_office, connect, run
 from triage.adapters.types import NamingConfig, RootFolder
@@ -153,3 +154,22 @@ async def test_the_naming_tip_shows_until_the_folder_format_carries_the_id(owner
 async def test_no_naming_tip_without_plex(owner: AsyncClient, env: Env):
     status = (await owner.get("/api/v1/status")).json()
     assert status["tips"] == []
+
+
+async def test_a_scan_reads_the_requests_once_and_keeps_each_one(owner: AsyncClient, env: Env):
+    await library(env)
+    env.fakes.seerr = FakeSeerr()
+    env.fakes.seerr.add(3, tmdb_id=949, requested_by="Léo", radarr_id=20)
+    env.fakes.seerr.add(4, tmdb_id=438631, requested_by="Alice")
+    scan = await scan_movies(owner)
+    await run(env)
+    assert env.fakes.seerr.sweeps == 1  # one read of the requests for the whole scan
+    async with env.state.session_factory() as db:
+        checks = {
+            c.manager_id: c
+            for c in await db.scalars(select(MatchCheck).where(MatchCheck.scan_id == scan["id"]))
+        }
+    assert checks[20].request is not None and checks[20].request["requested_by"] == "Léo"
+    assert checks[12].request is not None and checks[12].request["requested_by"] == "Alice"
+    assert checks[21].request is None
+    assert not any(c.request_mismatch for c in checks.values())

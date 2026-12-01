@@ -29,7 +29,7 @@ async def request_json(client: httpx.AsyncClient, service: str, method: str, url
     if response.status_code in (401, 403):
         raise ServiceError(service, "rejected the API key", retryable=False)
     if response.status_code == 404:
-        raise ServiceError(service, "not found", retryable=False)
+        raise ServiceError(service, "not found", retryable=False, missing=True)
     if response.status_code >= 400:
         told = _message(response)
         raise ServiceError(

@@ -338,7 +338,10 @@ function Header({
   const t = useT()
   const manager = managerName(check.kind, t)
   const file = minutes(sides?.file_s ? sides.file_s / 60 : null)
-  const explain = t(`plex.explain.${check.outcome}`, { plex: titled(check.plex?.title, check.plex?.year) })
+  const titlesAgree = check.outcome === 'cannot_verify' && check.facts.reason === 'titles_agree'
+  const explain = t(titlesAgree ? 'plex.explain.cannot_verify_titles' : `plex.explain.${check.outcome}`, {
+    plex: titled(check.plex?.title, check.plex?.year),
+  })
   return (
     <Card className="flex flex-col gap-4">
       <div className="flex gap-4">

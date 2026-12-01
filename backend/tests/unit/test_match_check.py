@@ -1,5 +1,7 @@
 """The comparison behind the Plex match check (research R3, R4): pure, ids decide, titles never."""
 
+from dataclasses import replace
+
 from triage.adapters.types import ExternalIds, PlexItem, PlexLibrary
 from triage.domain import match_check as mc
 from triage.domain.match_check import LibraryIndex, ManagerItem, RequestRef, build_chain, compare
@@ -205,3 +207,32 @@ def test_the_index_finds_items_by_folder_and_below():
     assert index.items_in("/data/movies/Dune", "movie") == ()
     assert index.items_in("/data/movies/Dune (2021)", "show") == ()
     assert index.covers("/data/movies/Anything", "movie") and not index.covers("/data/tv/x", "movie")
+
+
+def test_no_id_to_compare_but_the_same_title_and_year_is_probably_right():
+    """Baptiste Lecaplain - Origines: Plex holds only a TVDB id, Radarr a TMDB one."""
+    item = movie("Baptiste Lecaplain : Origines", 2022, "/movies/Origines (2022)", tmdb=1018494)
+    same = plex_movie("101", "Baptiste Lecaplain - Origines", 2023, "/data/movies/Origines (2022)", tvdb=1)
+    assert (check(item, same).kind, check(item, same).facts["reason"]) == (mc.CANNOT_VERIFY, mc.TITLES_AGREE)
+    other = plex_movie("101", "Origines", 2022, "/data/movies/Origines (2022)", tvdb=1)
+    assert check(item, other).facts["reason"] == "no_shared_id_kind"
+    years_apart = plex_movie(
+        "101", "Baptiste Lecaplain Origines", 2019, "/data/movies/Origines (2022)", tvdb=1
+    )
+    assert check(item, years_apart).facts["reason"] == "no_shared_id_kind"
+
+
+def test_tmdb_s_word_on_both_titles_enters_the_judgement():
+    item = ManagerItem(
+        mc.MOVIE, 12, "Hellboy", 2004, ExternalIds(tmdb=11253), "/movies/Hellboy (2004)",
+        runtime=122, file_s=121 * 60, file_name="Hellboy (2019).mkv",
+    )  # fmt: skip
+    plex = plex_movie("101", "Hellboy", 2019, "/data/movies/Hellboy (2004)", tmdb=456740)
+    index = LibraryIndex.build([FILMS], [plex])
+    chain = build_chain(item, None, index, MAPPINGS)
+    assert compare(chain).facts["judge"]["verdict"] == "plex_wrong"
+    told = compare(replace(chain, tmdb=mc.TmdbFacts(plex_runtime=121)))
+    assert told.facts["judge"]["verdict"] == "manager_wrong"
+    assert told.facts["judge"]["plex_runtime"] == 121
+    gone = compare(replace(chain, tmdb=mc.TmdbFacts(manager_gone=True)))
+    assert "tmdb_gone_manager" in gone.facts["judge"]["reasons"]

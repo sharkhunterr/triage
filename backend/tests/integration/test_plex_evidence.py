@@ -174,3 +174,69 @@ async def test_no_request_no_first_link(owner: AsyncClient, env: Env):
     check = await current(env)
     assert check is not None
     assert (await owner.get(f"/api/v1/plex/checks/{check.id}/sides")).json()["request"] is None
+
+
+def add_hellboy(env: Env, plex: FakePlex) -> None:
+    """Radarr holds Hellboy (2004, 122 min); the file is the 2019 film (121 min), as Plex says."""
+    assert env.fakes.radarr is not None
+    env.fakes.radarr.add(
+        12, "Hellboy", folder="/movies", year=2004, tmdb_id=1487, path="/movies/Hellboy (2004)",
+        runtime=122, file_name="Hellboy (2019).mkv", file_runtime_s=121 * 60,
+    )  # fmt: skip
+    plex.add_movie("101", "Hellboy", 2019, "/data/movies/Hellboy (2004)", tmdb=456740)
+    env.fakes.tmdb.set(456740, title="Hellboy", runtime=121)
+
+
+async def test_the_list_and_the_page_weigh_the_runtime_of_plex_s_title_alike(owner: AsyncClient, env: Env):
+    plex, _ = await connect(env, mode="fix_auto")
+    add_hellboy(env, plex)
+    await queue_check(env)
+    await run(env, minutes=1)
+    check = await current(env)
+    assert check is not None and check.facts["judge"]["plex_runtime"] == 121
+    assert check.facts["judge"]["reasons"] == ["file_year_plex"]
+    listed = (await owner.get("/api/v1/plex/checks")).json()["items"][0]
+    sides = (await owner.get(f"/api/v1/plex/checks/{check.id}/sides")).json()
+    assert listed["verdict"] == sides["verdict"] == "manager_wrong"
+    assert await work_items(env, "match_fix") == []  # Radarr is wrong: never fixed in Plex
+
+
+async def test_a_radarr_tmdb_id_gone_from_tmdb_is_radarr_s_to_fix(owner: AsyncClient, env: Env):
+    plex, _ = await connect(env, mode="fix_auto")
+    add_hellboy(env, plex)
+    env.fakes.tmdb.set(456740, title="Hellboy")  # no runtime: only the vanished id tells
+    env.fakes.tmdb.gone.add(1487)
+    await queue_check(env)
+    await run(env, minutes=1)
+    check = await current(env)
+    assert check is not None and "tmdb_gone_manager" in check.facts["judge"]["reasons"]
+    sides = (await owner.get(f"/api/v1/plex/checks/{check.id}/sides")).json()
+    assert sides["verdict"] == "manager_wrong" and "tmdb_gone_manager" in sides["reasons"]
+    assert sides["unavailable"] == []  # an unknown id is TMDB's answer, not an outage
+    assert await work_items(env, "match_fix") == []
+
+
+async def test_tmdb_down_leaves_the_judgement_as_it_was(owner: AsyncClient, env: Env):
+    plex, _ = await connect(env)
+    add_hellboy(env, plex)
+    env.fakes.tmdb.down = True
+    await queue_check(env)
+    await run(env, minutes=1)
+    check = await current(env)
+    assert check is not None and check.outcome == "wrong_match"
+    assert check.facts["judge"]["plex_runtime"] is None
+
+
+async def test_the_same_title_and_year_without_a_shared_id_is_closed(owner: AsyncClient, env: Env):
+    plex, _ = await connect(env)
+    assert env.fakes.radarr is not None
+    env.fakes.radarr.add(
+        12, "Origines", folder="/movies", year=2022, tmdb_id=1018494, path="/movies/Origines (2022)"
+    )
+    plex.add_movie("101", "Origines", 2022, "/data/movies/Origines (2022)", tvdb=165558)
+    await queue_check(env)
+    await run(env, minutes=1)
+    check = await current(env)
+    assert check is not None and check.outcome == "cannot_verify"
+    assert (check.facts["reason"], check.state) == ("titles_agree", "closed")
+    assert (await owner.get("/api/v1/plex/checks")).json()["items"] == []

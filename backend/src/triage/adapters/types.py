@@ -11,13 +11,15 @@ from typing import Protocol
 
 class ServiceError(Exception):
     """A call to an external service failed. ``retryable`` is false for errors that will not
-    fix themselves (bad API key, unknown movie)."""
+    fix themselves (bad API key, unknown movie). ``missing``: the service answered that what was
+    asked for does not exist (HTTP 404), which is an answer, not an outage."""
 
-    def __init__(self, service: str, message: str, *, retryable: bool = True) -> None:
+    def __init__(self, service: str, message: str, *, retryable: bool = True, missing: bool = False) -> None:
         super().__init__(f"{service}: {message}")
         self.service = service
         self.message = message
         self.retryable = retryable
+        self.missing = missing
 
 
 @dataclass(frozen=True)

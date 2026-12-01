@@ -68,6 +68,7 @@ const AGAINST_MANAGER = new Set([
   'runtime_closer_plex',
   'file_year_plex',
   'file_names_plex',
+  'tmdb_gone_manager',
 ])
 const NOT_WEIGHED = new Set(['folder_names_plex', 'folder_names_manager'])
 

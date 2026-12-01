@@ -7,13 +7,14 @@ or a manager is unreachable the check waits instead of reporting a problem (FR-0
 """
 
 import logging
+from dataclasses import replace
 from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from triage.adapters.types import Adapters, ExternalIds, Plex, SeerrMedia, ServiceError
+from triage.adapters.types import Adapters, ExternalIds, Plex, PlexItem, SeerrMedia, ServiceError, Tmdb
 from triage.core import clock
 from triage.core.activity import note, step
 from triage.core.settings import AppSettings
@@ -23,7 +24,7 @@ from triage.models import MatchCheck, Setting, WorkItem
 from triage.worker import queue
 from triage.worker.plex_index import MAX_AGE, load_index
 from triage.worker.runner import JobContext
-from triage.worker.seerr_links import lookup, seerr_index
+from triage.worker.seerr_links import lookup, request_index, seerr_index
 
 log = logging.getLogger(__name__)
 
@@ -122,8 +123,10 @@ async def record(
     completed in place; otherwise a new check supersedes the previous one, which closes if open,
     and inherits its ``auto_fix_blocked`` (and its dismissal, when nothing changed)."""
     current = await current_check(db, target.kind, target.id)
-    # nothing to settle: a correct match, or files Plex has not picked up yet (looked at daily)
-    settled = outcome_kind in (mc.CORRECT, mc.NOT_IN_PLEX)
+    # nothing to settle: a correct match, files Plex has not picked up yet (looked at daily), or no
+    # id to compare but the same title and year
+    likely = outcome_kind == mc.CANNOT_VERIFY and outcome.facts.get("reason") == mc.TITLES_AGREE
+    settled = outcome_kind in (mc.CORRECT, mc.NOT_IN_PLEX) or likely
     state = CLOSED if settled and not outcome.request_mismatch else OPEN
     values: dict[str, Any] = {
         "manager_title": target.title[:300],
@@ -239,16 +242,17 @@ async def manager_item(adapters: Adapters, kind: str, manager_id: int) -> mc.Man
     )
 
 
-async def _request(adapters: Adapters, target: mc.ManagerItem) -> mc.RequestRef | None:
+async def find_request(
+    adapters: Adapters, settings: AppSettings, target: mc.ManagerItem, *, max_age: timedelta | None = None
+) -> mc.RequestRef | None:
     """The portal's request for a movie: the one sent to this Radarr movie, else the one for its
     TMDB id. Series are not looked up (the portal adapter reads movie requests only). The portal
-    being down never holds the check back: the request step is skipped."""
-    if target.kind != mc.MOVIE or adapters.seerr is None:
+    being down never holds the check back: the request step is skipped. A check reads the requests
+    now; a scan reads them once for all its items (``max_age``)."""
+    if target.kind != mc.MOVIE:
         return None
-    try:
-        by_tmdb = await adapters.seerr.movie_requests()
-    except ServiceError as exc:
-        log.warning("request portal unavailable for the match check", extra={"error": exc.message})
+    by_tmdb = await request_index(adapters.seerr, settings, max_age=max_age)
+    if by_tmdb is None:
         return None
     found = next((r for r in by_tmdb.values() if r.radarr_id == target.id), None)
     if found is None and target.ids.tmdb is not None:
@@ -262,6 +266,42 @@ async def _request(adapters: Adapters, target: mc.ManagerItem) -> mc.RequestRef 
         except ServiceError:
             title = None
     return mc.RequestRef(found.tmdb_id, found.requested_by, title, found.requested_at)
+
+
+async def tmdb_gone(tmdb: Tmdb, tmdb_id: int) -> bool:
+    """TMDB answers that it does not know this id (deleted or merged); down, it tells nothing."""
+    try:
+        await tmdb.details(tmdb_id)
+    except ServiceError as exc:
+        return exc.missing
+    return False
+
+
+async def tmdb_facts(tmdb: Tmdb, target: mc.ManagerItem, plex: PlexItem) -> mc.TmdbFacts:
+    """TMDB's word on both titles of a disputed movie: the runtime of Plex's, and whether either
+    id has vanished. TMDB down: what it could not tell stays unknown."""
+    runtime, plex_gone = None, False
+    if plex.ids.tmdb:
+        try:
+            runtime = (await tmdb.details(plex.ids.tmdb)).runtime
+        except ServiceError as exc:
+            plex_gone = exc.missing
+    manager_gone = bool(target.ids.tmdb) and await tmdb_gone(tmdb, target.ids.tmdb or 0)
+    return mc.TmdbFacts(plex_runtime=runtime, manager_gone=manager_gone, plex_gone=plex_gone)
+
+
+async def judged(adapters: Adapters, chain: mc.Chain, outcome: mc.Outcome) -> mc.Outcome:
+    """A disputed movie is judged again with TMDB's word on both titles, so that the stored verdict
+    (the list's) is the one the check's page shows."""
+    if (
+        outcome.facts.get("judge") is None
+        or chain.item.kind != mc.MOVIE
+        or adapters.tmdb is None
+        or len(chain.plex_items) != 1
+    ):
+        return outcome
+    facts = await tmdb_facts(adapters.tmdb, chain.item, chain.plex_items[0])
+    return mc.compare(replace(chain, tmdb=facts))
 
 
 async def build(
@@ -308,7 +348,7 @@ async def match_check_job(ctx: JobContext, item: WorkItem) -> None:
         radarr_id=target.id if kind == mc.MOVIE else None,
         trigger="daily" if ref.get("daily") else trigger,
     )
-    request = await _request(adapters, target)
+    request = await find_request(adapters, settings, target)
     seerr = lookup(await seerr_index(adapters.seerr, settings), target)
     try:
         with step("plex") as plex_step:
@@ -320,7 +360,7 @@ async def match_check_job(ctx: JobContext, item: WorkItem) -> None:
                 fresh=trigger in ("recheck", "after_fix") and not ref.get("daily"),
                 seerr=seerr,
             )
-            outcome = mc.compare(chain)
+            outcome = await judged(adapters, chain, mc.compare(chain))
             plex_step.detail = outcome.kind
     except ServiceError as exc:
         await _outage(ctx.db, ref, exc, target)

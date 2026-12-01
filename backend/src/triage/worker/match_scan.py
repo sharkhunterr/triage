@@ -17,10 +17,10 @@ from triage.domain import match_check as mc
 from triage.domain.paths import Mapping
 from triage.models import MatchCheck, MatchScan, WorkItem
 from triage.worker import queue
-from triage.worker.match import manager_item, record
+from triage.worker.match import find_request, judged, manager_item, record
 from triage.worker.plex_index import load_index
 from triage.worker.runner import JobContext
-from triage.worker.seerr_links import lookup, seerr_index
+from triage.worker.seerr_links import INDEX_AGE, lookup, seerr_index
 
 START, ITEM = "match_scan_start", "match_scan_item"
 RUNNING, DONE, CANCELLED = "running", "done", "cancelled"
@@ -69,7 +69,10 @@ async def match_scan_item_job(ctx: JobContext, item: WorkItem) -> None:
             index, _ = await load_index(plex, ctx.settings, mc.PLEX_TYPE[kind], max_age=SCAN_INDEX_AGE)
             mappings = [Mapping(m.plex_prefix, m.manager_prefix) for m in ctx.settings.path_mappings]
             seerr = lookup(await seerr_index(ctx.adapters.seerr, ctx.settings), target)
-            outcome = mc.compare(mc.build_chain(target, None, index, mappings, seerr))
+            # the requests read once for the whole scan, like Seerr's links
+            request = await find_request(ctx.adapters, ctx.settings, target, max_age=INDEX_AGE)
+            chain = mc.build_chain(target, request, index, mappings, seerr)
+            outcome = await judged(ctx.adapters, chain, mc.compare(chain))
             comparing.detail = outcome.kind
         check = await record(ctx.db, target, outcome.kind, outcome, "scan", scan_id=scan.id)
         note(outcome=check.outcome)
