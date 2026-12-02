@@ -34,6 +34,7 @@ async def test_new_secrets_are_write_only(owner: AsyncClient):
         "enabled": False,
         "correction_mode": "fix_on_click",
         "wait_window_min": 120,
+        "frames": 10,
         "webhook_secret": {"set": True},
     }
     assert view["path_mappings"] == []

@@ -149,6 +149,18 @@ export type Candidate = Schemas['CandidateOut']
 export type CorrectionRow = Schemas['CorrectionRow']
 export type CorrectionsPage = Schemas['CorrectionsPage']
 
+export type Frame = Schemas['FrameOut']
+
+/** Still images of the file (#44): taken on the first visit, which takes a few seconds. */
+export const useFrames = (id: number, enabled: boolean) =>
+  useQuery({
+    queryKey: ['plex-frames', id],
+    queryFn: () => api<{ frames: Frame[] }>(`/plex/checks/${id}/frames`).then((r) => r.frames),
+    enabled,
+    retry: false,
+    staleTime: 10 * 60_000,
+  })
+
 export const useCandidates = (id: number | null, enabled: boolean) =>
   useQuery({
     queryKey: ['plex-candidates', id],

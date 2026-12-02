@@ -2180,6 +2180,40 @@
         "title": "FixedCount",
         "type": "object"
       },
+      "FrameOut": {
+        "properties": {
+          "at_s": {
+            "title": "At S",
+            "type": "integer"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "at_s"
+        ],
+        "title": "FrameOut",
+        "type": "object"
+      },
+      "FramesOut": {
+        "properties": {
+          "frames": {
+            "items": {
+              "$ref": "#/components/schemas/FrameOut"
+            },
+            "title": "Frames",
+            "type": "array"
+          }
+        },
+        "required": [
+          "frames"
+        ],
+        "title": "FramesOut",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -5865,6 +5899,49 @@
         ]
       }
     },
+    "/api/v1/plex/checks/{check_id}/frames": {
+      "get": {
+        "description": "Still images of the file of a Plex problem (#44), to see which title it really is. Taken\non the first visit (a few seconds), kept on disk; none when turned off in the settings.",
+        "operationId": "check_frames_api_v1_plex_checks__check_id__frames_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "check_id",
+            "required": true,
+            "schema": {
+              "title": "Check Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FramesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Frames",
+        "tags": [
+          "plex"
+        ]
+      }
+    },
     "/api/v1/plex/checks/{check_id}/ignore": {
       "post": {
         "description": "The owner dismisses an open problem: it leaves the list, its facts are kept.",
@@ -6197,6 +6274,66 @@
           }
         },
         "summary": "Undo",
+        "tags": [
+          "plex"
+        ]
+      }
+    },
+    "/api/v1/plex/frames/{part_id}/{count}/{index}": {
+      "get": {
+        "description": "One frame already taken (``check_frames``): read from Triage's disk only.",
+        "operationId": "plex_frame_api_v1_plex_frames__part_id___count___index__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "part_id",
+            "required": true,
+            "schema": {
+              "maximum": 999999999999,
+              "minimum": 1,
+              "title": "Part Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "count",
+            "required": true,
+            "schema": {
+              "maximum": 30,
+              "minimum": 1,
+              "title": "Count",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "index",
+            "required": true,
+            "schema": {
+              "maximum": 29,
+              "minimum": 0,
+              "title": "Index",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Plex Frame",
         "tags": [
           "plex"
         ]

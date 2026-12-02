@@ -955,5 +955,13 @@
   "plex.merge.open": "Voir la fiche de {title}",
   "plex.merge.noOwner": "dans aucun titre de {manager}",
   "work.match_split": "Séparation dans Plex",
-  "activity.queue.match_split": "Séparations Plex"
+  "activity.queue.match_split": "Séparations Plex",
+  "plex.frames.title": "Dans le fichier",
+  "plex.frames.taking": "Extraction des images du fichier…",
+  "plex.frames.failed": "Images indisponibles : {error}",
+  "plex.frames.at": "Image à {time}",
+  "plex.frames.previous": "Précédente",
+  "plex.frames.next": "Suivante",
+  "settings.frames": "Images du fichier",
+  "settings.framesHint": "Nombre d'images tirées du fichier sur la fiche d'un problème, pour voir quel titre c'est vraiment (0 : aucune)."
 }

@@ -15,7 +15,7 @@ from triage.adapters import plex as plex_module
 from triage.adapters.plex import PlexClient, parse_ids
 from triage.adapters.radarr import RadarrClient
 from triage.adapters.sonarr import SonarrClient
-from triage.adapters.types import ExternalIds, ImportEvent
+from triage.adapters.types import ExternalIds, ImportEvent, PlexPart, ServiceError
 
 PAYLOADS = Path(__file__).parent / "payloads"
 MACHINE = "4f1d2c3b5a69788796a5b4c3d2e1f0a9b8c7d6e5"
@@ -29,6 +29,7 @@ PLEX_ALLOWED = (
     "/library/metadata/{key}/matches",
     "/library/metadata/{key}/match",
     "/library/metadata/{key}/unmatch",
+    "/library/metadata/{key}/allLeaves",  # a show's first episode, for its frames (#44)
 )
 
 
@@ -387,3 +388,90 @@ async def test_seerr_media_are_read_page_by_page_and_only_for_plex():
     assert params[0]["filter"] == "allavailable" and params[1]["skip"] == str(seerr_module.PAGE)
     jellyfin = Recorder({("GET", "/api/v1/settings/public"): {"mediaServerType": 2}})
     assert await SeerrClient("http://seerr:5055", "k", jellyfin.client()).plex_server() is False
+
+
+# ------------------------------------------------------------------------------ frames (#44)
+async def test_plex_part_of_a_movie_and_of_a_show():
+    episode = {
+        "MediaContainer": {
+            "Metadata": [
+                {
+                    "type": "episode",
+                    "duration": 2700000,
+                    "Media": [{"Part": [{"id": 77, "key": "/library/parts/77/1700000000/file.mp4"}]}],
+                }
+            ]
+        }
+    }
+    show = {"MediaContainer": {"Metadata": [{"type": "show", "ratingKey": "300"}]}}
+    rec = Recorder(
+        {
+            **plex_routes(),
+            ("GET", "/library/metadata/300"): show,
+            ("GET", "/library/metadata/300/allLeaves"): episode,
+        }
+    )
+    movie = await plex(rec).part("102")
+    assert movie == PlexPart(id="2002", key="/library/parts/2002/1732000000/file.mkv", duration_ms=9000000)
+    first = await plex(rec).part("300")
+    assert first == PlexPart(id="77", key="/library/parts/77/1700000000/file.mp4", duration_ms=2700000)
+    assert query(rec.requests[-1])["X-Plex-Container-Size"] == "1"
+    assert {shape(r.url.path) for r in rec.requests} <= set(PLEX_ALLOWED)
+
+
+def test_plex_part_in_the_check_s_folder_and_only_a_well_formed_path():
+    data = {
+        "duration": 6000000,
+        "Media": [
+            {"Part": [{"id": 1, "key": "/library/parts/1/9/file.mkv", "file": "/m/Dune (1984)/a.mkv"}]},
+            {"Part": [{"id": 2, "key": "/library/parts/2/9/file.mkv", "file": "/m/Dune (2021)/b.mkv"}]},
+        ],
+    }
+    assert plex_module.parse_part(data, "/m/Dune (2021)") == PlexPart(
+        "2", "/library/parts/2/9/file.mkv", 6000000
+    )
+    assert plex_module.parse_part(data) == PlexPart("1", "/library/parts/1/9/file.mkv", 6000000)
+    odd = {"Media": [{"Part": [{"id": 3, "key": "http://elsewhere/x.mkv?a=1"}]}]}
+    assert plex_module.parse_part(odd) is None
+
+
+async def test_plex_frames_are_read_by_ffmpeg_with_the_token_in_a_header(monkeypatch: pytest.MonkeyPatch):
+    seen: list[tuple[str, ...]] = []
+
+    class Process:
+        returncode = 0
+
+        async def communicate(self) -> tuple[bytes, bytes]:
+            return b"\xff\xd8jpeg", b""
+
+    async def spawn(*args: str, **_: Any) -> Process:
+        seen.append(args)
+        return Process()
+
+    monkeypatch.setattr(plex_module.shutil, "which", lambda _: "/usr/bin/ffmpeg")
+    monkeypatch.setattr(plex_module.asyncio, "create_subprocess_exec", spawn)
+    part = PlexPart("2002", "/library/parts/2002/1732000000/file.mkv", 9000000)
+    image = await PlexClient("http://plex:32400/", "plex-token", httpx.AsyncClient()).frame(part, 1200, 480)
+    assert image == b"\xff\xd8jpeg"
+    args = seen[0]
+    url = args[args.index("-i") + 1]
+    assert url == "http://plex:32400/library/parts/2002/1732000000/file.mkv"
+    assert "plex-token" not in url and args[args.index("-headers") + 1] == "X-Plex-Token: plex-token\r\n"
+    assert args[args.index("-protocol_whitelist") + 1] == "http,https,tcp,tls,crypto"
+    assert args[args.index("-ss") + 1] == "1200"
+    # a path that is not Plex's own is never handed to ffmpeg
+    assert (
+        await PlexClient("http://plex:32400", "t", httpx.AsyncClient()).frame(
+            PlexPart("1", "file:///etc/passwd", None), 10, 480
+        )
+        is None
+    )
+    assert len(seen) == 1
+
+
+async def test_without_ffmpeg_frames_are_reported_unavailable(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(plex_module.shutil, "which", lambda _: None)
+    with pytest.raises(ServiceError, match="not installed"):
+        await PlexClient("http://plex:32400", "t", httpx.AsyncClient()).frame(
+            PlexPart("1", "/library/parts/1/9/file.mkv", None), 10, 480
+        )

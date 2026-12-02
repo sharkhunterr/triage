@@ -550,6 +550,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plex/checks/{check_id}/frames": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check Frames
+         * @description Still images of the file of a Plex problem (#44), to see which title it really is. Taken
+         *     on the first visit (a few seconds), kept on disk; none when turned off in the settings.
+         */
+        get: operations["check_frames_api_v1_plex_checks__check_id__frames_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plex/checks/{check_id}/ignore": {
         parameters: {
             query?: never;
@@ -690,6 +711,26 @@ export interface paths {
          *     from automatic corrections for good (FR-022). Allowed in every mode: undoing is always safe.
          */
         post: operations["undo_api_v1_plex_corrections__correction_id__undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plex/frames/{part_id}/{count}/{index}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Plex Frame
+         * @description One frame already taken (``check_frames``): read from Triage's disk only.
+         */
+        get: operations["plex_frame_api_v1_plex_frames__part_id___count___index__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1999,6 +2040,18 @@ export interface components {
         FixedCount: {
             /** Queued */
             queued: number;
+        };
+        /** FrameOut */
+        FrameOut: {
+            /** At S */
+            at_s: number;
+            /** Url */
+            url: string;
+        };
+        /** FramesOut */
+        FramesOut: {
+            /** Frames */
+            frames: components["schemas"]["FrameOut"][];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -3712,6 +3765,37 @@ export interface operations {
             };
         };
     };
+    check_frames_api_v1_plex_checks__check_id__frames_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                check_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FramesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     ignore_api_v1_plex_checks__check_id__ignore_post: {
         parameters: {
             query?: never;
@@ -3919,6 +4003,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Queued"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    plex_frame_api_v1_plex_frames__part_id___count___index__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                part_id: number;
+                count: number;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

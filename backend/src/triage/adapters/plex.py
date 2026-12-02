@@ -1,8 +1,14 @@
 """Plex Media Server HTTP API (research R1, R2). Only the calls of
 contracts/external-services.md: reads of the libraries and items, the Fix Match search, and the two
-writes ``match`` / ``unmatch``. Never a delete, a library scan or refresh, nor a metadata edit."""
+writes ``match`` / ``unmatch``. Never a delete, a library scan or refresh, nor a metadata edit.
 
+Frames (#44): ffmpeg reads a few still images straight from the file Plex serves (HTTP range
+requests: a few hundred kilobytes per frame), with the token in a header, never in a URL."""
+
+import asyncio
 import posixpath
+import re
+import shutil
 from typing import Any
 from urllib.parse import quote
 
@@ -14,6 +20,7 @@ from triage.adapters.types import (
     PlexCandidate,
     PlexItem,
     PlexLibrary,
+    PlexPart,
     ServiceCheck,
     ServiceError,
 )
@@ -23,6 +30,10 @@ SERVICE = "Plex"
 PAGE = 200  # items per page of a library listing (research R8)
 MAX_PAGES = 500
 WATCHABLE = ("movie", "show")
+FRAME_TIMEOUT_S = 30  # one frame: a seek and a decode, well under a second on a LAN
+MAX_FRAME_BYTES = 2_000_000
+# a part's download path as Plex gives it: /library/parts/2056018/1700000000/file.mkv
+_PART_KEY = re.compile(r"^/library/parts/[0-9]{1,12}/[0-9]{1,14}/[A-Za-z0-9._ -]{1,200}$")
 
 # Legacy agents carry the id in the guid: com.plexapp.agents.imdb://tt0111161?lang=en
 _LEGACY = {
@@ -104,6 +115,23 @@ def parse_item(data: dict[str, Any], library_id: str | None = None) -> PlexItem:
         thumb=str(data["thumb"]) if data.get("thumb") else None,
         summary=str(data["summary"]) if data.get("summary") else None,
     )
+
+
+def parse_part(data: dict[str, Any], folder: str | None = None) -> PlexPart | None:
+    """The item's file served by Plex: the one in ``folder`` when given (a merged item holds
+    several), else the first. Only a well-formed ``/library/parts/…`` path is kept."""
+    parts = [part for media in data.get("Media") or [] for part in media.get("Part") or []]
+    if folder:
+        wanted = normalize(folder)
+        parts = [
+            p for p in parts if p.get("file") and posixpath.dirname(normalize(str(p["file"]))) == wanted
+        ] or parts
+    for part in parts:
+        key = str(part.get("key") or "")
+        if part.get("id") is not None and _PART_KEY.match(key):
+            duration = _positive(part.get("duration")) or _positive(data.get("duration"))
+            return PlexPart(id=str(part["id"]), key=key, duration_ms=duration)
+    return None
 
 
 def _container(body: Any) -> dict[str, Any]:
@@ -226,6 +254,71 @@ class PlexClient:
             return None
         kind = response.headers.get("content-type", "image/jpeg").split(";")[0]
         return (response.content, kind) if kind.startswith("image/") else None
+
+    async def part(self, rating_key: str, folder: str | None = None) -> PlexPart | None:
+        """The file to take frames from: a movie's own (the one in ``folder``), a show's first
+        episode."""
+        body = await self._call("GET", f"/library/metadata/{quote(rating_key, safe='')}")
+        metadata = _container(body).get("Metadata") or []
+        if not metadata:
+            return None
+        data = metadata[0]
+        if data.get("type") == "show":
+            body = await self._call(
+                "GET",
+                f"/library/metadata/{quote(rating_key, safe='')}/allLeaves",
+                {"X-Plex-Container-Start": 0, "X-Plex-Container-Size": 1},
+            )
+            leaves = _container(body).get("Metadata") or []
+            return parse_part(leaves[0]) if leaves else None
+        return parse_part(data, folder)
+
+    async def frame(self, part: PlexPart, at_s: int, width: int) -> bytes | None:
+        """One still image of the file at ``at_s`` seconds, ``width`` pixels wide (JPEG)."""
+        ffmpeg = shutil.which("ffmpeg")
+        if ffmpeg is None:
+            raise ServiceError("ffmpeg", "not installed", retryable=False)
+        if not _PART_KEY.match(part.key):
+            return None
+        token = self._headers["X-Plex-Token"]
+        process = await asyncio.create_subprocess_exec(
+            ffmpeg,
+            "-nostdin",
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-protocol_whitelist",
+            "http,https,tcp,tls,crypto",
+            "-headers",
+            f"X-Plex-Token: {token}\r\n",
+            "-ss",
+            str(max(0, int(at_s))),
+            "-i",
+            f"{self._base}{quote(part.key, safe='/')}",
+            "-frames:v",
+            "1",
+            "-vf",
+            f"scale={int(width)}:-2",
+            "-q:v",
+            "5",
+            "-f",
+            "image2",
+            "-c:v",
+            "mjpeg",
+            "pipe:1",
+            stdin=asyncio.subprocess.DEVNULL,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.DEVNULL,  # it may quote the request: never kept
+        )
+        try:
+            out, _ = await asyncio.wait_for(process.communicate(), FRAME_TIMEOUT_S)
+        except TimeoutError:
+            process.kill()
+            await process.wait()
+            raise ServiceError(SERVICE, "frame timed out") from None
+        if process.returncode != 0 or not out.startswith(b"\xff\xd8") or len(out) > MAX_FRAME_BYTES:
+            return None
+        return out
 
     async def unmatch(self, rating_key: str) -> None:
         """Write: put an item back to unmatched (undo of a correction of an unmatched item)."""

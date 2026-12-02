@@ -338,7 +338,7 @@ const MODES: CorrectionMode[] = ['report', 'fix_on_click', 'fix_auto']
 /** The Plex match check: on/off, the correction mode, the waiting window, the webhooks. */
 export function MatchCheckSection({ view, saving, persist }: Props) {
   const t = useT()
-  const check = useSection(view, 'match_check', ['enabled', 'correction_mode', 'wait_window_min'])
+  const check = useSection(view, 'match_check', ['enabled', 'correction_mode', 'wait_window_min', 'frames'])
   const webhook = useRegenerateMatchWebhookSecret()
   const mode = String(check.values.correction_mode ?? 'fix_on_click')
   const urls = webhook.data
@@ -383,6 +383,19 @@ export function MatchCheckSection({ view, saving, persist }: Props) {
             max={1440}
             value={Number(check.values.wait_window_min ?? 120)}
             onChange={(e) => check.set('wait_window_min', Number(e.target.value))}
+          />
+        )}
+      </Field>
+      <Field label={t('settings.frames')} hint={t('settings.framesHint')}>
+        {(id, desc) => (
+          <Input
+            id={id}
+            aria-describedby={desc}
+            type="number"
+            min={0}
+            max={30}
+            value={Number(check.values.frames ?? 10)}
+            onChange={(e) => check.set('frames', Number(e.target.value))}
           />
         )}
       </Field>

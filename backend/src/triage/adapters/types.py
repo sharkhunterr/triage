@@ -126,6 +126,16 @@ class PlexItem:
 
 
 @dataclass(frozen=True)
+class PlexPart:
+    """One media file of a Plex item, as Plex serves it (#44): its id, its download path
+    (``/library/parts/{id}/{stamp}/file.ext``) and its length."""
+
+    id: str
+    key: str
+    duration_ms: int | None
+
+
+@dataclass(frozen=True)
 class PlexCandidate:
     """A title Plex proposes for a correction (Fix Match search)."""
 
@@ -240,6 +250,8 @@ class Plex(Protocol):
     async def split(self, rating_key: str) -> None: ...
     async def merge(self, rating_key: str, others: list[str]) -> None: ...
     async def poster(self, rating_key: str) -> tuple[bytes, str] | None: ...
+    async def part(self, rating_key: str, folder: str | None = None) -> PlexPart | None: ...
+    async def frame(self, part: PlexPart, at_s: int, width: int) -> bytes | None: ...
     def web_url(self, rating_key: str, server_id: str) -> str: ...
 
 

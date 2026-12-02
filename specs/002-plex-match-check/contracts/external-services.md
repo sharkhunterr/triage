@@ -14,6 +14,8 @@ here is forbidden.
 | `GET /photo/:/transcode?width=342&height=513&minSize=1&upscale=1&url=<item thumb>` | the item's poster, read by Triage for the check sheet; the token stays in the header, never in the browser (#38) |
 | `GET /library/metadata/{ratingKey}/matches?manual=1&title=<imdb-…\|tmdb-…\|tvdb-…>&agent=<agent>` | candidates for a correction |
 | `PUT /library/metadata/{ratingKey}/match?guid=…&name=…&year=…` | **write** — correction or undo (only after FR-018/FR-019 checks) |
+| `GET /library/metadata/{ratingKey}/allLeaves?X-Plex-Container-Size=1` | a show's first episode, whose file gives the frames (#44) |
+| `GET /library/parts/{id}/{stamp}/file.ext` (by ffmpeg, HTTP range requests) | still images of the file for a problem's page (#44); the token in an `X-Plex-Token` header, only a path of this exact shape is read |
 | `PUT /library/metadata/{ratingKey}/unmatch` | **write** — undo when the previous state was unmatched |
 
 Never: deleting items, emptying trash, scanning or refreshing libraries, editing metadata fields,

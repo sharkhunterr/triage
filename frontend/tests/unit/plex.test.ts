@@ -34,3 +34,12 @@ test('only web addresses become Plex links', () => {
   expect(webLink('javascript:alert(1)')).toBeNull()
   expect(webLink(null)).toBeNull()
 })
+
+describe('frame times', () => {
+  it('reads like a player', async () => {
+    const { clock } = await import('../../src/features/plex/Frames')
+    expect(clock(65)).toBe('1:05')
+    expect(clock(3750)).toBe('1:02:30')
+    expect(clock(0)).toBe('0:00')
+  })
+})

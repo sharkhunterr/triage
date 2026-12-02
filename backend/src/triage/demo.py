@@ -19,6 +19,7 @@ from triage.adapters.types import (
     PlexCandidate,
     PlexItem,
     PlexLibrary,
+    PlexPart,
     RadarrMovie,
     RootFolder,
     SeerrMedia,
@@ -423,6 +424,12 @@ class DemoPlex:
 
     async def poster(self, rating_key: str) -> tuple[bytes, str] | None:
         return None  # no artwork here: the interface shows its placeholder
+
+    async def part(self, rating_key: str, folder: str | None = None) -> PlexPart | None:
+        return None  # no files here: no frames to show
+
+    async def frame(self, part: PlexPart, at_s: int, width: int) -> bytes | None:
+        return None
 
     def web_url(self, rating_key: str, server_id: str) -> str:
         return f"http://plex.demo/web/index.html#!/server/{server_id}/details?key=%2Flibrary%2Fmetadata%2F{rating_key}"

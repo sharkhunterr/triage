@@ -32,6 +32,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     TRIAGE_STATIC_DIR=/app/static \
     TRIAGE_PORT=9393
 COPY --from=ghcr.io/astral-sh/uv:0.9 /uv /usr/local/bin/uv
+# ffmpeg, static: a few still images of a disputed file, read from Plex (#44)
+COPY --from=mwader/static-ffmpeg:9.0.2-1 /ffmpeg /usr/local/bin/ffmpeg
 
 WORKDIR /app
 COPY backend/pyproject.toml backend/uv.lock ./

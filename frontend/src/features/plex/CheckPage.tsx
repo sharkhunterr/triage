@@ -39,6 +39,7 @@ import {
   verdictOf,
   Why,
 } from './Evidence'
+import { Frames } from './Frames'
 import { decidable, MatchSlider } from './MatchSlider'
 import { CorrectionState, KindIcon, OutcomeBadge, titled, webLink } from './parts'
 
@@ -481,6 +482,7 @@ export function PlexCheckPage() {
       </div>
       <Header check={check} sides={sides.data} verdict={verdict} confidence={confidence} />
       <MergeAdvice check={check} />
+      <Frames check={check} />
       {decides && <Decision check={check} verdict={verdict} confidence={confidence} canFix={canFix} />}
       {verdict && sides.data && <Why check={check} sides={sides.data} verdict={verdict} />}
       <Card className="flex flex-col gap-3">

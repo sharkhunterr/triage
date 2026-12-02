@@ -955,5 +955,13 @@
   "plex.merge.open": "Open {title}'s check",
   "plex.merge.noOwner": "in no {manager} title",
   "work.match_split": "Split in Plex",
-  "activity.queue.match_split": "Plex splits"
+  "activity.queue.match_split": "Plex splits",
+  "plex.frames.title": "In the file",
+  "plex.frames.taking": "Taking frames from the file…",
+  "plex.frames.failed": "Frames unavailable: {error}",
+  "plex.frames.at": "Frame at {time}",
+  "plex.frames.previous": "Previous",
+  "plex.frames.next": "Next",
+  "settings.frames": "Frames from the file",
+  "settings.framesHint": "How many still images of the file a problem's page shows, to see which title it really is (0: none)."
 }

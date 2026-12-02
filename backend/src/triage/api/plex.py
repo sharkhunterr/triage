@@ -22,7 +22,7 @@ from triage.domain.match_judge import MANAGER_WRONG, confidence_of, stored_confi
 from triage.domain.paths import Mapping, normalize, translate
 from triage.models import MatchCheck, MatchScan, MovieRef, PlexCorrection
 from triage.models.base import UTCDateTime
-from triage.worker import match_scan, queue
+from triage.worker import match_frames, match_scan, queue
 from triage.worker.match import CLOSED, IGNORED, OPEN, enqueue_check, tmdb_gone
 from triage.worker.match_fix import (
     APPLIED,
@@ -711,6 +711,57 @@ def _when(value: Any) -> datetime | None:
 def _https(url: str | None) -> str | None:
     """Only web addresses go to the browser (a poster address comes from another app)."""
     return url if url and url.startswith("https://") else None
+
+
+class FrameOut(BaseModel):
+    url: str  # Triage's own address of the image, never Plex's
+    at_s: int  # where in the file
+
+
+class FramesOut(BaseModel):
+    frames: list[FrameOut]
+
+
+@router.get("/plex/checks/{check_id}/frames", response_model=FramesOut)
+async def check_frames(
+    check_id: int, db: Db, settings: Settings, adapters: AdaptersDep, state: State
+) -> FramesOut:
+    """Still images of the file of a Plex problem (#44), to see which title it really is. Taken
+    on the first visit (a few seconds), kept on disk; none when turned off in the settings."""
+    check = await _check(db, check_id)
+    count = settings.match_check.frames
+    items = [i for i in check.plex_items if isinstance(i, dict) and i.get("rating_key") is not None]
+    if count == 0 or adapters.plex is None or len(items) != 1 or check.outcome not in mc.PROBLEMS:
+        return FramesOut(frames=[])
+    folder = (check.facts or {}).get("plex_folder")
+    try:
+        part = await adapters.plex.part(
+            str(items[0]["rating_key"]), folder if isinstance(folder, str) else None
+        )
+        if part is None:
+            return FramesOut(frames=[])
+        frames = await match_frames.frames_for(adapters.plex, state.config.data_dir, part, count)
+    except ServiceError as exc:
+        raise ServiceUnavailable(f"{exc.service}: {exc.message}") from exc
+    return FramesOut(
+        frames=[FrameOut(url=f"/api/v1/plex/frames/{part.id}/{count}/{f.index}", at_s=f.at_s) for f in frames]
+    )
+
+
+@router.get("/plex/frames/{part_id}/{count}/{index}", response_class=Response)
+async def plex_frame(
+    part_id: Annotated[int, Path(ge=1, le=999_999_999_999)],
+    count: Annotated[int, Path(ge=1, le=30)],
+    index: Annotated[int, Path(ge=0, le=29)],
+    state: State,
+) -> Response:
+    """One frame already taken (``check_frames``): read from Triage's disk only."""
+    path = match_frames.frame_path(state.config.data_dir, part_id, count, index)
+    if path is None:
+        raise NotFound("No such frame")
+    return Response(
+        path.read_bytes(), media_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"}
+    )
 
 
 @router.get("/plex/items/{rating_key}/poster", response_class=Response)

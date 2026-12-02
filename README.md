@@ -133,6 +133,10 @@ the libraries to watch) and Sonarr. Settings › Matching:
   only ever calls Plex's own Fix Match, checks the result, and keeps the previous match for the undo.
 - **Webhooks**: copy the Radarr and Sonarr addresses into each app (Settings › Connect › Webhook,
   *On Import* and *On Upgrade*). Without them Triage reads the import history at each poll.
+- **Frames from the file** (10 by default, 0 to turn off): a problem's page shows still images
+  spread over the file, to see which title it really is. ffmpeg (in the image) reads them straight
+  from the file Plex serves, a few hundred kilobytes each, with the token in a header; a series
+  shows its first episode. They are kept on disk and removed after a week unseen.
 
 A wrong match only says that Radarr/Sonarr and Plex point to different titles; it does not say
 which one is right. Each wrong match therefore shows both sides side by side (posters, runtimes,

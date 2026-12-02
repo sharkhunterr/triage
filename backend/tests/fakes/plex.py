@@ -6,6 +6,7 @@ from triage.adapters.types import (
     PlexCandidate,
     PlexItem,
     PlexLibrary,
+    PlexPart,
     ServiceCheck,
     ServiceError,
 )
@@ -32,6 +33,8 @@ class FakePlex:
         self.ignore_matches = False
         self.fail_matches = False
         self.posters: dict[str, tuple[bytes, str]] = {}
+        self.parts: dict[str, PlexPart] = {}  # rating key -> the file frames are taken from
+        self.no_ffmpeg = False
 
     # ------------------------------------------------------------------ seeding
     def add_movie(
@@ -115,6 +118,16 @@ class FakePlex:
     async def matches(self, rating_key: str, title: str, agent: str) -> list[PlexCandidate]:
         self._guard("matches", {"rating_key": rating_key, "title": title, "agent": agent})
         return list(self.candidates.get(title, []))
+
+    async def part(self, rating_key: str, folder: str | None = None) -> PlexPart | None:
+        self._guard("part", {"rating_key": rating_key, "folder": folder})
+        return self.parts.get(rating_key)
+
+    async def frame(self, part: PlexPart, at_s: int, width: int) -> bytes | None:
+        self._guard("frame", {"part": part.id, "at_s": at_s, "width": width})
+        if self.no_ffmpeg:
+            raise ServiceError("ffmpeg", "not installed", retryable=False)
+        return b"\xff\xd8" + f"{part.id}@{at_s}".encode()
 
     # ------------------------------------------------------------------ writes
     async def match(self, rating_key: str, guid: str, name: str, year: int | None) -> None:
