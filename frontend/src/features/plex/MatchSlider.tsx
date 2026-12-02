@@ -60,8 +60,8 @@ export function MatchSlider({
 
   const judged = check.outcome === 'wrong_match' || check.outcome === 'merged'
   const plexLink = webLink(check.plex_web_url)
-  // 0.5 is no evidence at all (Plex by default): no percentage then
-  const sure = confidence != null && confidence > 0.5 ? confidence : null
+  // 0.5 is no evidence either way: shown as such, 50 % on each side
+  const sure = confidence ?? null
   const percent = (side: 'manager' | 'plex') => {
     if (sure === null || !verdict) return null
     const value = (verdict === 'manager_wrong') === (side === 'manager') ? sure : 1 - sure

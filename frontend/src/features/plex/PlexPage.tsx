@@ -60,14 +60,14 @@ const SIDE_CHIP = {
 function TitleChip({ app, title, strong }: { app: string; title: string; strong?: string }) {
   return (
     <span
+      title={title}
       className={cx(
-        'inline-flex min-w-0 items-center gap-1 rounded-full border px-2 py-0.5',
+        'inline-flex shrink-0 items-center rounded-full border px-2 py-0.5',
         strong ? `font-medium ${strong}` : 'border-border text-muted',
       )}
     >
-      <span className="shrink-0">{app}</span>
-      <span aria-hidden>·</span>
-      <span className="truncate">{title}</span>
+      {app}
+      <span className="sr-only">: {title}</span>
     </span>
   )
 }
@@ -84,15 +84,9 @@ function CheckRow({ check, canFix }: { check: CheckSummary; canFix: boolean }) {
   const key = check.outcome === 'correct' && check.request_mismatch ? 'request_mismatch' : check.outcome
   const [Icon, tone] =
     check.state === 'ignored' ? [EyeOff, 'text-muted'] : (OUTCOME_ICON[key] ?? [CircleSlash, 'text-muted'])
-  // the same name on both sides (a remake, a namesake): only the years tell them apart
-  const sameName =
-    Boolean(check.plex?.title) && check.plex?.title?.toLocaleLowerCase() === check.title.toLocaleLowerCase()
-  const plexTitle = check.plex
-    ? sameName && check.plex.year
-      ? String(check.plex.year)
-      : titled(check.plex.title, check.plex.year)
-    : null
-  const ours = sameName && check.year ? String(check.year) : titled(check.title, check.year)
+  // the chips name the apps; their titles are told to screen readers and on hover
+  const plexTitle = check.plex ? titled(check.plex.title, check.plex.year) : null
+  const ours = titled(check.title, check.year)
   // the way the fix goes: Plex's title toward Radarr's, or Radarr's toward Plex's
   const way =
     plexTitle && verdict === 'manager_wrong' ? (
@@ -111,7 +105,7 @@ function CheckRow({ check, canFix }: { check: CheckSummary; canFix: boolean }) {
       <span className="truncate text-muted">{t(`plex.row.${key}`)}</span>
     )
   const ring =
-    verdict && check.confidence != null && check.confidence > 0.5 ? (
+    verdict && check.confidence != null ? (
       <Ring value={check.confidence} color={verdict === 'manager_wrong' ? 'var(--warning)' : 'var(--info)'} />
     ) : null
   const poster = (

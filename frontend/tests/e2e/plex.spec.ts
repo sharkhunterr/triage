@@ -14,7 +14,8 @@ test('the Plex tab lists a wrong match and opens its page', async ({ page }) => 
   const heatLink = page.getByRole('link', { name: /Heat · 1995/ })
   const heat = page.getByRole('listitem').filter({ has: heatLink })
   await expect(heat).toBeVisible({ timeout: 20_000 })
-  await expect(heat).toContainText('Plex·1986') // the same name: only the years tell them apart
+  await expect(heat).toContainText('Plex: Heat (1986)') // the chips name the apps, titles for screen readers
+  await expect(heat).toContainText('83 %') // how sure, on the side Plex is wrong too
   await expect(heat.getByRole('slider', { name: 'What to fix' })).toHaveAttribute(
     'aria-valuetext',
     'Heat (1995)',
