@@ -3,6 +3,32 @@
 All notable changes to Triage. The release pages (GitLab, GitHub) show the curated notes of
 [GITHUB_RELEASES.md](GITHUB_RELEASES.md); this file is generated from the commits by `npm run release`.
 
+## [0.14.0](https://github.com/sharkhunterr/triage/compare/v0.13.0...v0.14.0) (2026-12-02)
+
+
+### Features
+
+* **dashboard:** a matching section and clearer sorting figures ([f362dfc](https://github.com/sharkhunterr/triage/commit/f362dfc127dd5678170f83d43c66ebfcaa0fc2b5))
+* **plex:** decision line from 'Radarr is wrong' through 'Do nothing' to Plex, confidence score, AI opinion, check page and list like the sorting ones ([fffa1e9](https://github.com/sharkhunterr/triage/commit/fffa1e9a865f13ce719ef52a610d88256a3ad4c9))
+* **plex:** decision line from the wrong side, Search picks a title, another title's poster ([1d32eec](https://github.com/sharkhunterr/triage/commit/1d32eec6b6680d6c52d9fd84b83a4e1b0a749d4a))
+* **plex:** Fix Radarr replaces the wrong title, files kept ([3b3c282](https://github.com/sharkhunterr/triage/commit/3b3c282652bc7095f99a33dd97551f85e2fe8e2b))
+* **plex:** frames from the file on a problem's page ([1f1c10b](https://github.com/sharkhunterr/triage/commit/1f1c10b98ae9ab02b4ec38b8136767c65dee7e54))
+* **plex:** merged items tell why and what settles it; split in Plex two titles it joined, undone by merging back (constitution 1.2.0) ([85ea6f1](https://github.com/sharkhunterr/triage/commit/85ea6f1f0ff5fce2557a0eb3f334bca0cfc0c284))
+* **plex:** Plex is the wrong side by default; the file's name weighs; merged files judged; not-in-Plex hidden ([6b54415](https://github.com/sharkhunterr/triage/commit/6b54415caf5de70db76b5ca393dbfad4eb50f3f5))
+* **plex:** replace in Radarr from a problem put aside as Radarr's mistake ([905af1d](https://github.com/sharkhunterr/triage/commit/905af1d4ae851de0563e866b191950a879e533d3))
+* **plex:** the check page shows the whole chain, from the Seerr request to Radarr and Plex ([7b6c10f](https://github.com/sharkhunterr/triage/commit/7b6c10fb95ce5b5433d10a73b8d55109cdc47c86))
+* **plex:** the owner can say the other side is wrong when the evidence misjudged ([96def12](https://github.com/sharkhunterr/triage/commit/96def124c13e05f8f7273b2aa616e0c919dd3b00))
+* **setup:** the wizard covers the Plex matching, in three parts, with an editable summary ([a1ae864](https://github.com/sharkhunterr/triage/commit/a1ae8645ae0ce3715fb98ad63525d146554156cd))
+* unified media sheet with cast and Wikipedia, frames in sorting, Define ([b87179d](https://github.com/sharkhunterr/triage/commit/b87179dfc4cd3e52d7b7725391702d1ac316470f))
+
+
+### Bug Fixes
+
+* **plex:** one-button decision, no overlap, idle merges closed, lighter texts ([048eb9c](https://github.com/sharkhunterr/triage/commit/048eb9c8e961b7c32ad4b8f9d45933b60b66974d))
+* **plex:** show the confidence on both sides, chips name only the apps ([de5cea9](https://github.com/sharkhunterr/triage/commit/de5cea9d7c572982dbd983c78161dca8d402b6db))
+* **plex:** stored verdicts weigh Plex's TMDB runtime; scans read Seerr requests; vanished TMDB ids settle the verdict; same title without a shared id is closed ([e638dbf](https://github.com/sharkhunterr/triage/commit/e638dbf001e4ea288ae76fa14ea2e3085d207092))
+* **radarr:** a wrong title TMDB removed is refused with a clear reason, nothing touched ([841592d](https://github.com/sharkhunterr/triage/commit/841592da77205ea6482f41e33916d004b51a4d9c))
+
 ## [0.13.0](https://github.com/sharkhunterr/triage/compare/v0.12.0...v0.13.0) (2026-11-30)
 
 
