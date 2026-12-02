@@ -10,23 +10,34 @@ test('the Plex tab lists a wrong match and opens its page', async ({ page }) => 
   await signIn(page)
   await go(page, 'Plex')
   await expect(page.getByRole('heading', { name: 'To settle', level: 1 })).toBeVisible()
-  const heat = page.getByRole('link', { name: /Heat \(1995\)/ })
+  // a line like the sorting queue's: the way from Plex's title to Radarr's, the decision under it
+  const heatLink = page.getByRole('link', { name: /Heat · 1995/ })
+  const heat = page.getByRole('listitem').filter({ has: heatLink })
   await expect(heat).toBeVisible({ timeout: 20_000 })
   await expect(heat).toContainText('Fix in Plex') // what to do, rather than "wrong match"
-  await expect(heat).toContainText('Plex: Heat (1986)')
-  await expect(page.getByRole('link', { name: /The Office \(US\) \(2005\)/ })).toContainText('Fix in Plex')
+  await expect(heat).toContainText('Plex·1986') // the same name: only the years tell them apart
+  await expect(heat.getByRole('slider', { name: 'What to fix' })).toHaveAttribute(
+    'aria-valuetext',
+    'Heat (1995)',
+  )
+  await expect(heat.getByRole('button', { name: 'Fix Plex' })).toBeVisible()
+  const office = page
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('link', { name: /The Office \(US\) · 2005/ }) })
+  await expect(office).toContainText('Fix in Plex', { timeout: 20_000 })
   // correct matches are counted, never listed
   await expect(page.getByRole('link', { name: /Toy Story/ })).toHaveCount(0)
   await expect(page.getByText(/correctly matched/)).toBeVisible()
   await expectAccessible(page)
 
-  await heat.click()
+  await heatLink.click()
   await expect(page).toHaveURL(/\/plex\/checks\/\d+$/)
   await expect(page.getByRole('heading', { name: 'Heat (1995)', level: 1 })).toBeVisible()
   await expect(page.getByText('Plex picked the wrong title')).toBeVisible()
-  await expect(page.getByText(/runtime of the Radarr title \(2 h 50\) matches the file/)).toBeVisible()
+  // why, like a movie's scores: each piece of evidence a chip on the side it speaks against
+  await expect(page.getByText(/Radarr's length \(2 h 50\)/)).toBeVisible()
   // what Seerr says: the household asked for Radarr's title, and Seerr has no Plex link for it
-  await expect(page.getByText('The Radarr title is the one requested in Seerr.')).toBeVisible()
+  await expect(page.getByText('Requested in Seerr', { exact: false }).first()).toBeVisible()
   await expect(page.getByText(/Available, no Plex link/)).toBeVisible()
   // the whole chain: the Seerr request, Radarr's title, Plex's
   const request = page.getByRole('region', { name: 'Seerr request' })
@@ -37,8 +48,7 @@ test('the Plex tab lists a wrong match and opens its page', async ({ page }) => 
   await expect(page.getByRole('region', { name: 'Plex', exact: true })).toBeVisible()
   await page.getByText('What was compared').click()
   await expect(page.getByRole('table')).toBeVisible()
-  await expect(page.getByText(/another title than the one downloaded/)).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Open in Plex' })).toHaveAttribute('href', /plex\.demo/)
+  await expect(page.getByRole('link', { name: 'Plex', exact: true })).toHaveAttribute('href', /plex\.demo/)
   await expect(page.getByRole('button', { name: 'Check again' })).toBeVisible()
   await expectAccessible(page)
   await page.getByRole('link', { name: 'To settle' }).first().click()
@@ -46,8 +56,8 @@ test('the Plex tab lists a wrong match and opens its page', async ({ page }) => 
 
   // the filters: series only
   await page.getByRole('button', { name: 'Series', exact: true }).click()
-  await expect(page.getByRole('link', { name: /The Office \(US\) \(2005\)/ })).toBeVisible()
-  await expect(page.getByRole('link', { name: /Heat \(1995\)/ })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /The Office \(US\) · 2005/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /Heat · 1995/ })).toHaveCount(0)
 })
 
 test('the dashboard counts the Plex problems, one tap from the tab', async ({ page }) => {
@@ -62,14 +72,15 @@ test('the Plex tab in French', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('triage.locale', 'fr'))
   await page.goto('/plex')
   await expect(page.getByRole('heading', { name: 'À régler', level: 1 })).toBeVisible()
-  const heat = page.getByRole('link', { name: /Heat \(1995\)/ })
-  await expect(heat).toContainText('À corriger dans Plex')
+  const heatLink = page.getByRole('link', { name: /Heat · 1995/ })
+  await expect(page.getByRole('listitem').filter({ has: heatLink })).toContainText('À corriger dans Plex')
   await expectAccessible(page)
-  await heat.click()
+  await heatLink.click()
   await expect(page.getByText("C'est Plex qui s'est trompé")).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Pourquoi' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Plex', exact: true })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Ouvrir dans Plex' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Plex', exact: true })).toBeVisible()
+  await expect(page.getByRole('slider', { name: "Ce qu'il faut corriger" })).toBeVisible()
   await expectAccessible(page)
 })
 
@@ -114,13 +125,20 @@ test('the Plex settings: connection, libraries, mappings with their preview', as
 test('a wrong match is fixed in one tap, shows in the history, and is undone', async ({ page }) => {
   await signIn(page)
   await go(page, 'Plex')
-  await page.getByRole('link', { name: /Heat \(1995\)/ }).click()
-  // the choice line, like the sorting: the thumb starts on the title the evidence points at
-  const line = page.getByRole('slider', { name: 'Title Plex shows' })
+  await page.getByRole('link', { name: /Heat · 1995/ }).click()
+  await expect(page).toHaveURL(/\/plex\/checks\/\d+$/)
+  // the choice line, like the sorting: "Do nothing" in the middle, Radarr on the left, Plex on the
+  // right; the thumb starts on the title the evidence points at
+  const line = page.getByRole('slider', { name: 'What to fix', exact: true })
   await expect(line).toHaveAttribute('aria-valuetext', 'Heat (1995)')
   await expectAccessible(page)
-  await line.press('ArrowLeft') // back on the pin: Plex would stay as it is
-  await expect(page.getByRole('button', { name: 'Leave Plex as it is' })).toBeVisible()
+  await line.press('ArrowLeft') // back on the pin: nothing changes
+  await expect(line).toHaveAttribute('aria-valuetext', 'Do nothing')
+  await expect(page.getByRole('button', { name: 'Leave as is' })).toBeVisible()
+  await line.press('ArrowLeft') // Radarr is wrong: marked to fix there, with a link to it
+  await expect(page.getByRole('button', { name: 'Fix in Radarr' })).toBeVisible()
+  await expect(page.getByText(/Triage never changes Radarr/)).toBeVisible()
+  await line.press('ArrowRight')
   await line.press('ArrowRight')
   await page.getByRole('button', { name: 'Match to Heat (1995)' }).click()
   const done = page.getByRole('listitem').filter({ hasText: 'Heat (1986) → Heat (1995)' })

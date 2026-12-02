@@ -6,30 +6,25 @@ import {
   ExternalLink,
   EyeOff,
   History,
-  MapPin,
   RefreshCw,
-  TriangleAlert,
   Undo2,
-  Wand2,
   X,
 } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
+import type { ReactNode } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import {
   type CheckDetail,
   type CheckSides,
   useCandidates,
   useCheckSides,
-  useFix,
   useIgnore,
   usePlexCheck,
   useRecheck,
   useUndoCorrection,
 } from '../../api/plex'
-import { Button, Card, ErrorState, Spinner, useToast } from '../../design-system'
+import { Badge, Button, Card, ErrorState, Spinner, useToast } from '../../design-system'
 import { useT } from '../../i18n'
-import { backFrom, Poster } from '../decisions/parts'
-import { TrackSlider, type TrackStop } from '../review/TrackSlider'
+import { backFrom, ConfidenceMeter, Poster } from '../decisions/parts'
 import {
   ActionBadge,
   folderName,
@@ -42,6 +37,7 @@ import {
   verdictOf,
   Why,
 } from './Evidence'
+import { decidable, MatchSlider } from './MatchSlider'
 import { CorrectionState, KindIcon, OutcomeBadge, titled, webLink } from './parts'
 
 type Compared = { kind: string; manager: string | number; plex: string | number; equal: boolean }
@@ -162,94 +158,43 @@ function Facts({ check }: { check: CheckDetail }) {
   )
 }
 
-/** "Your decision", like a movie's: a line of the titles Plex can show — the one it shows now (the
- * pin) and those Plex's Fix Match finds for the Radarr/Sonarr ids. The thumb starts where the
- * evidence points; slide or tap, then confirm. Staying on the pin leaves Plex as it is. */
-function Decision({ check, verdict }: { check: CheckDetail; verdict: Verdict | null }) {
+/** "Your decision", like a movie's (#43): the line from "Radarr/Sonarr is wrong" through "Do
+ * nothing" to the titles Plex's Fix Match finds for the Radarr/Sonarr ids. */
+function Decision({
+  check,
+  verdict,
+  confidence,
+  canFix,
+}: {
+  check: CheckDetail
+  verdict: Verdict | null
+  confidence?: number | null
+  canFix: boolean
+}) {
   const t = useT()
-  const toast = useToast()
   const manager = managerName(check.kind, t)
-  const found = useCandidates(check.id, true)
-  const fix = useFix()
-  const ignore = useIgnore()
-  const [picked, setPicked] = useState<number | null>(null)
-  const candidates = found.data ?? []
-  const stops: TrackStop[] = [
-    {
-      key: 'now',
-      name: titled(check.plex?.title, check.plex?.year),
-      color: 'var(--muted)',
-      above: t('plex.slider.now'),
-    },
-    ...candidates.map((c) => ({
-      key: c.guid,
-      name: titled(c.title, c.year),
-      color: 'var(--accent)',
-      above: t('plex.slider.byIds', { manager }),
-    })),
-  ]
-  const suggested = verdict === 'plex_wrong' && candidates.length > 0 ? 1 : 0
-  const index = Math.min(picked ?? suggested, stops.length - 1)
-  const stays = index === 0
-  const chosen = candidates[index - 1]
-  const confirm = () =>
-    stays
-      ? ignore.mutate(check.id, {
-          onSuccess: () => toast(t('plex.leftAsIs'), 'success'),
-          onError: (error) => toast(error.message, 'danger'),
-        })
-      : fix.mutate(
-          { id: check.id, candidate: chosen?.guid },
-          {
-            onSuccess: () => toast(t('plex.fixQueued'), 'success'),
-            onError: (error) => toast(error.message, 'danger'),
-          },
-        )
+  const searchable = canFix && check.outcome !== 'merged'
+  const found = useCandidates(check.id, searchable)
   return (
     <Card className="flex flex-col gap-3">
       <div>
         <h2 className="font-semibold">{t('plex.decisionTitle')}</h2>
-        <p className="text-sm text-muted">{t('plex.decisionHint')}</p>
+        <p className="text-sm text-muted">{t('plex.decisionHint', { manager })}</p>
       </div>
-      {found.isPending ? (
+      {searchable && found.isPending ? (
         <Spinner label={t('plex.searching')} />
       ) : (
         <>
-          {found.isError && <p className="text-sm text-danger">{t('plex.searchFailed')}</p>}
-          {!found.isError && candidates.length === 0 && (
-            <p className="text-sm text-muted">{t('plex.fixError.no_candidate')}</p>
-          )}
-          <TrackSlider
-            stops={stops}
-            origin={0}
-            index={index}
-            onPick={setPicked}
-            label={t('plex.slider.label')}
-            valueText={stays ? t('plex.slider.stay') : (stops[index]?.name ?? '')}
-            badge={stays ? t('plex.slider.now') : t('plex.slider.byIds', { manager })}
+          {searchable && found.isError && <p className="text-sm text-danger">{t('plex.searchFailed')}</p>}
+          <MatchSlider
+            check={check}
+            verdict={verdict}
+            confidence={confidence}
+            canFix={canFix}
+            candidates={searchable ? (found.data ?? []) : undefined}
+            full
           />
-          {!stays && verdict === 'manager_wrong' && (
-            <p className="flex items-start gap-2 text-sm text-warning">
-              <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-              {t('plex.fixAgainstEvidence', { manager })}
-            </p>
-          )}
-          <div className="flex items-center justify-between gap-2">
-            <p className="min-w-0 text-xs text-muted">{t('plex.fixSafe')}</p>
-            <Button
-              size="sm"
-              variant={stays ? 'secondary' : 'primary'}
-              className="shrink-0 whitespace-nowrap"
-              icon={
-                stays ? <MapPin className="size-4" aria-hidden /> : <Check className="size-4" aria-hidden />
-              }
-              loading={fix.isPending || ignore.isPending}
-              disabled={check.state !== 'open' && stays}
-              onClick={confirm}
-            >
-              {stays ? t('plex.slider.leave') : t('plex.slider.apply', { title: stops[index]?.name ?? '' })}
-            </Button>
-          </div>
+          {canFix && <p className="text-xs text-muted">{t('plex.fixSafe')}</p>}
         </>
       )}
     </Card>
@@ -305,43 +250,26 @@ function Corrections({ check }: { check: CheckDetail }) {
   )
 }
 
-/** What Seerr says (#40): who asked for it, and whether its Plex link exists — none when Plex holds
- * no item with the Radarr/Sonarr id. */
-function SeerrFact({ check }: { check: CheckDetail }) {
-  const t = useT()
-  const seerr = check.facts.seerr as { status: string; plex_linked: boolean } | null | undefined
-  const by = check.request?.requested_by
-  if (!seerr && !check.request) return null
-  return (
-    <div className="min-w-0">
-      <p className="mb-1 text-xs font-medium tracking-wide text-muted uppercase">{t('service.seerr')}</p>
-      {by && <p className="truncate text-sm">{t('plex.seerr.requestedBy', { who: by })}</p>}
-      {seerr && (
-        <p className={seerr.plex_linked ? 'text-sm' : 'text-sm text-warning'}>
-          {t(seerr.plex_linked ? 'plex.seerr.linked' : 'plex.seerr.unlinked')}
-        </p>
-      )}
-    </div>
-  )
-}
-
-/** The header, like a movie's decision: poster, title, badges, and what to do in one line. */
+/** The header, like a movie's sheet: poster, title, badges, the verdict in one coloured line, then
+ * how sure Triage is, the file, and what Seerr says. */
 function Header({
   check,
   sides,
   verdict,
+  confidence,
 }: {
   check: CheckDetail
   sides?: CheckSides
   verdict: Verdict | null
+  confidence?: number | null
 }) {
   const t = useT()
   const manager = managerName(check.kind, t)
   const file = minutes(sides?.file_s ? sides.file_s / 60 : null)
   const titlesAgree = check.outcome === 'cannot_verify' && check.facts.reason === 'titles_agree'
-  const explain = t(titlesAgree ? 'plex.explain.cannot_verify_titles' : `plex.explain.${check.outcome}`, {
-    plex: titled(check.plex?.title, check.plex?.year),
-  })
+  const plex = titled(check.plex?.title, check.plex?.year)
+  const seerr = check.facts.seerr as { status: string; plex_linked: boolean } | null | undefined
+  const by = check.request?.requested_by
   return (
     <Card className="flex flex-col gap-4">
       <div className="flex gap-4">
@@ -358,101 +286,115 @@ function Header({
             ) : (
               <OutcomeBadge check={check} />
             )}
-            {check.state !== 'open' && (
-              <span className="text-xs text-muted">{t(`plex.state.${check.state}`)}</span>
-            )}
+            {check.state !== 'open' && <Badge>{t(`plex.state.${check.state}`)}</Badge>}
           </div>
-          <p className="text-sm text-muted">{explain}</p>
-          {verdict && (
-            <p className={`text-lg font-semibold ${VERDICT_TEXT[verdict]}`}>
-              {t(`plex.verdict.${verdictKey(check.outcome, verdict)}`, {
-                manager,
-                plex: titled(check.plex?.title, check.plex?.year),
+          {verdict ? (
+            <p className={`text-lg leading-snug font-semibold ${VERDICT_TEXT[verdict]}`}>
+              {t(`plex.verdict.${verdictKey(check.outcome, verdict)}`, { manager, plex })}
+            </p>
+          ) : (
+            <p className="text-sm text-muted">
+              {t(titlesAgree ? 'plex.explain.cannot_verify_titles' : `plex.explain.${check.outcome}`, {
+                plex,
               })}
             </p>
           )}
           {check.request_mismatch && (
             <p className="text-sm text-danger">{t('plex.explain.request_mismatch', { manager })}</p>
           )}
+          {check.owner_verdict === 'manager_wrong' && (
+            <p className="text-sm text-warning">{t('plex.ownerSaidManager', { manager })}</p>
+          )}
         </div>
       </div>
       <div className="grid gap-4 border-t border-border pt-4 sm:grid-cols-3">
-        <div>
+        {verdict && confidence != null && (
+          <div>
+            <p className="mb-1 text-xs font-medium tracking-wide text-muted uppercase">
+              {t('decision.confidence')}
+            </p>
+            <ConfidenceMeter value={confidence} wide />
+          </div>
+        )}
+        <div className="min-w-0">
           <p className="mb-1 text-xs font-medium tracking-wide text-muted uppercase">{t('plex.theFile')}</p>
           <p className="text-sm">{file ? t('plex.fileRuns', { length: file }) : '—'}</p>
-        </div>
-        <div className="min-w-0">
-          <p className="mb-1 text-xs font-medium tracking-wide text-muted uppercase">{t('plex.theFolder')}</p>
-          <p className="truncate font-mono text-sm" title={check.manager_folder}>
+          <p className="truncate font-mono text-xs text-muted" title={check.manager_folder}>
             {folderName(check.manager_folder) || '—'}
           </p>
         </div>
-        <SeerrFact check={check} />
+        {(seerr || by) && (
+          <div className="min-w-0">
+            <p className="mb-1 text-xs font-medium tracking-wide text-muted uppercase">
+              {t('service.seerr')}
+            </p>
+            {by && <p className="truncate text-sm">{t('plex.seerr.requestedBy', { who: by })}</p>}
+            {seerr && (
+              <p className={seerr.plex_linked ? 'text-xs text-muted' : 'text-xs text-warning'}>
+                {t(seerr.plex_linked ? 'plex.seerr.linked' : 'plex.seerr.unlinked')}
+              </p>
+            )}
+          </div>
+        )}
       </div>
     </Card>
   )
 }
 
-/** What the owner can do: fix in Plex (when the mode allows), check again, dismiss, open in Plex. */
-function Actions({ check }: { check: CheckDetail }) {
+/** The page's tools, by the back link like a movie's "Analyze": check again, open in Plex or in
+ * Radarr/Sonarr, and dismiss what the decision line does not cover. */
+function Tools({ check, decides }: { check: CheckDetail; decides: boolean }) {
   const t = useT()
   const toast = useToast()
   const recheck = useRecheck()
   const ignore = useIgnore()
   const allowed = new Set(check.actions)
   const plexLink = webLink(check.plex_web_url)
+  const managerLink = webLink(check.manager_web_url)
+  const link =
+    'inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-medium hover:bg-surface-2'
   return (
-    <Card className="flex flex-col gap-3">
-      <h2 className="flex items-center gap-2 text-lg font-semibold">
-        <Wand2 className="size-5" aria-hidden />{' '}
-        {t(allowed.has('fix') ? 'plex.moreActions' : 'plex.whatToDo')}
-      </h2>
-      <div className="flex flex-wrap gap-2">
-        {allowed.has('open_in_plex') && plexLink && (
-          <a
-            href={plexLink}
-            target="_blank"
-            rel="noreferrer noopener"
-            className={
-              allowed.has('fix')
-                ? 'inline-flex h-11 items-center gap-2 rounded-lg border border-border bg-surface px-4 text-sm font-medium hover:bg-surface-2'
-                : 'inline-flex h-11 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-accent-contrast hover:opacity-90'
-            }
-          >
-            <ExternalLink className="size-4" aria-hidden /> {t('plex.openInPlex')}
-          </a>
-        )}
-        {allowed.has('recheck') && (
-          <Button
-            icon={<RefreshCw className="size-4" aria-hidden />}
-            loading={recheck.isPending}
-            onClick={() =>
-              recheck.mutate(check.id, {
-                onSuccess: () => toast(t('plex.recheckQueued'), 'success'),
-                onError: (error) => toast(error.message, 'danger'),
-              })
-            }
-          >
-            {t('plex.recheck')}
-          </Button>
-        )}
-        {allowed.has('ignore') && !allowed.has('fix') && (
-          <Button
-            variant="ghost"
-            icon={<EyeOff className="size-4" aria-hidden />}
-            loading={ignore.isPending}
-            onClick={() =>
-              ignore.mutate(check.id, {
-                onSuccess: () => toast(t('plex.ignored'), 'success'),
-                onError: (error) => toast(error.message, 'danger'),
-              })
-            }
-          >
-            {t('plex.ignore')}
-          </Button>
-        )}
-      </div>
-    </Card>
+    <div className="flex flex-wrap justify-end gap-2">
+      {plexLink && (
+        <a href={plexLink} target="_blank" rel="noreferrer noopener" className={link}>
+          <ExternalLink className="size-4" aria-hidden /> {t('service.plex')}
+        </a>
+      )}
+      {managerLink && (
+        <a href={managerLink} target="_blank" rel="noreferrer noopener" className={link}>
+          <ExternalLink className="size-4" aria-hidden /> {managerName(check.kind, t)}
+        </a>
+      )}
+      {allowed.has('ignore') && !decides && (
+        <Button
+          size="sm"
+          variant="ghost"
+          icon={<EyeOff className="size-4" aria-hidden />}
+          loading={ignore.isPending}
+          onClick={() =>
+            ignore.mutate(check.id, {
+              onSuccess: () => toast(t('plex.ignored'), 'success'),
+              onError: (error) => toast(error.message, 'danger'),
+            })
+          }
+        >
+          {t('plex.ignore')}
+        </Button>
+      )}
+      <Button
+        size="sm"
+        icon={<RefreshCw className="size-4" aria-hidden />}
+        loading={recheck.isPending}
+        onClick={() =>
+          recheck.mutate(check.id, {
+            onSuccess: () => toast(t('plex.recheckQueued'), 'success'),
+            onError: (error) => toast(error.message, 'danger'),
+          })
+        }
+      >
+        {t('plex.recheck')}
+      </Button>
+    </div>
   )
 }
 
@@ -475,16 +417,19 @@ export function PlexCheckPage() {
     )
   const check = detail.data
   const verdict = verdictOf(check, sides.data)
+  const confidence = sides.data?.confidence ?? check.confidence
+  const canFix = check.actions.includes('fix')
+  const decides = decidable(check, canFix)
   return (
     <article className="flex flex-col gap-4">
-      <Link
-        to={back.to}
-        className="inline-flex items-center gap-1 self-start text-sm text-muted hover:text-text"
-      >
-        <ArrowLeft className="size-4" aria-hidden /> {t(back.label)}
-      </Link>
-      <Header check={check} sides={sides.data} verdict={verdict} />
-      {check.actions.includes('fix') && <Decision check={check} verdict={verdict} />}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Link to={back.to} className="inline-flex items-center gap-1 text-sm text-muted hover:text-text">
+          <ArrowLeft className="size-4" aria-hidden /> {t(back.label)}
+        </Link>
+        <Tools check={check} decides={decides} />
+      </div>
+      <Header check={check} sides={sides.data} verdict={verdict} confidence={confidence} />
+      {decides && <Decision check={check} verdict={verdict} confidence={confidence} canFix={canFix} />}
       {verdict && sides.data && <Why check={check} sides={sides.data} verdict={verdict} />}
       <Card className="flex flex-col gap-3">
         <h2 className="flex items-center gap-2 text-lg font-semibold">
@@ -498,7 +443,6 @@ export function PlexCheckPage() {
           </p>
         )}
       </Card>
-      <Actions check={check} />
       <Corrections check={check} />
       <Facts check={check} />
     </article>

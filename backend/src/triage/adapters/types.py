@@ -78,6 +78,7 @@ class SonarrSeries:
     overview: str | None = None
     poster_url: str | None = None
     runtime: int | None = None  # minutes, one episode
+    title_slug: str | None = None  # its address in Sonarr's web interface (/series/<slug>)
 
 
 @dataclass(frozen=True)

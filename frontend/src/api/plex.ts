@@ -126,6 +126,16 @@ export function useRecheck() {
   })
 }
 
+/** The owner says Radarr/Sonarr holds the wrong title (#43): Triage never writes there, the problem
+ * leaves the list marked to fix in Radarr/Sonarr. */
+export function useManagerWrong() {
+  const refresh = useRefreshChecks()
+  return useMutation({
+    mutationFn: (id: number) => api<CheckSummary>(`/plex/checks/${id}/manager-wrong`, { method: 'POST' }),
+    onSuccess: () => refresh(),
+  })
+}
+
 export function useIgnore() {
   const refresh = useRefreshChecks()
   return useMutation({

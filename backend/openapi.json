@@ -421,6 +421,17 @@
             "title": "Actions",
             "type": "array"
           },
+          "ai_pick": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Pick"
+          },
           "auto_fix_blocked": {
             "title": "Auto Fix Blocked",
             "type": "boolean"
@@ -429,6 +440,17 @@
             "format": "date-time",
             "title": "Checked At",
             "type": "string"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
           },
           "corrections": {
             "items": {
@@ -461,6 +483,17 @@
             "title": "Manager Id",
             "type": "integer"
           },
+          "manager_web_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manager Web Url"
+          },
           "mapping": {
             "anyOf": [
               {
@@ -474,6 +507,17 @@
           "outcome": {
             "title": "Outcome",
             "type": "string"
+          },
+          "owner_verdict": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Verdict"
           },
           "plex": {
             "anyOf": [
@@ -674,10 +718,32 @@
       },
       "CheckSummary": {
         "properties": {
+          "ai_pick": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Pick"
+          },
           "checked_at": {
             "format": "date-time",
             "title": "Checked At",
             "type": "string"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
           },
           "expected": {
             "$ref": "#/components/schemas/ExpectedOut"
@@ -694,9 +760,31 @@
             "title": "Manager Id",
             "type": "integer"
           },
+          "manager_web_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manager Web Url"
+          },
           "outcome": {
             "title": "Outcome",
             "type": "string"
+          },
+          "owner_verdict": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Verdict"
           },
           "plex": {
             "anyOf": [
@@ -3864,6 +3952,17 @@
       },
       "SidesOut": {
         "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
           "file_s": {
             "anyOf": [
               {
@@ -5707,6 +5806,49 @@
           }
         },
         "summary": "Ignore",
+        "tags": [
+          "plex"
+        ]
+      }
+    },
+    "/api/v1/plex/checks/{check_id}/manager-wrong": {
+      "post": {
+        "description": "The owner says Radarr/Sonarr holds the wrong title (#43). Triage never writes there: the\nproblem leaves the list, marked to fix in Radarr/Sonarr, and comes back if a later check finds\nsomething else than what was dismissed.",
+        "operationId": "manager_wrong_api_v1_plex_checks__check_id__manager_wrong_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "check_id",
+            "required": true,
+            "schema": {
+              "title": "Check Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Manager Wrong",
         "tags": [
           "plex"
         ]

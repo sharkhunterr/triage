@@ -41,7 +41,10 @@ FILE_AGAINST_PLEX = frozenset(
         "file_names_manager",
     }
 )
-AGAINST_PLEX = FILE_AGAINST_PLEX | {"request_names_manager"}
+# the AI's word on which title the file is (#43): one more piece of evidence, never the verdict alone
+AI_MANAGER, AI_PLEX = "ai_names_manager", "ai_names_plex"
+AGAINST_MANAGER = FILE_AGAINST_MANAGER | {AI_PLEX}
+AGAINST_PLEX = FILE_AGAINST_PLEX | {"request_names_manager", AI_MANAGER}
 FOLDER = frozenset({"folder_names_plex", "folder_names_manager"})  # shown, not weighed
 SIMILAR = 0.7  # two titles this alike (a translation, a namesake): the file name cannot tell them apart
 
@@ -110,14 +113,50 @@ def runtime_fit(runtime_min: int | None, file_s: int | None) -> str | None:
 
 
 def verdict_of(reasons: list[str] | tuple[str, ...]) -> str:
-    """Radarr/Sonarr are wrong when the file itself speaks against them more than it, and the
-    request, speak against Plex; Plex otherwise, a tie and no evidence included. A side whose TMDB
-    id TMDB no longer knows is wrong, whatever the rest says."""
+    """Radarr/Sonarr are wrong when what the file itself says against them weighs more than what it,
+    and the request, say against Plex; Plex otherwise, a tie and no evidence included. A side whose
+    TMDB id TMDB no longer knows is wrong, whatever the rest says."""
     if (GONE_MANAGER in reasons) != (GONE_PLEX in reasons):
         return MANAGER_WRONG if GONE_MANAGER in reasons else PLEX_WRONG
-    against_manager = sum(r in FILE_AGAINST_MANAGER for r in reasons)
-    against_plex = sum(r in AGAINST_PLEX for r in reasons)
+    against_manager, against_plex = _weights(reasons)
     return MANAGER_WRONG if against_manager > against_plex else PLEX_WRONG
+
+
+# How much each piece of evidence weighs in the confidence of a verdict: a vanished id settles it;
+# the file's length far from a title, its year or its name say a lot; a fitting length or the
+# request a little.
+WEIGHTS = {
+    GONE_MANAGER: 3,
+    GONE_PLEX: 3,
+    "runtime_far_manager": 2,
+    "runtime_far_plex": 2,
+    "file_year_plex": 2,
+    "file_year_manager": 2,
+    "file_names_plex": 2,
+    "file_names_manager": 2,
+}
+
+
+def _weights(reasons: list[str] | tuple[str, ...]) -> tuple[int, int]:
+    """The weight of the evidence against Radarr/Sonarr, and against Plex (the folder not counted)."""
+    manager = sum(WEIGHTS.get(r, 1) for r in reasons if r in AGAINST_MANAGER or r == GONE_MANAGER)
+    plex = sum(WEIGHTS.get(r, 1) for r in reasons if r in AGAINST_PLEX or r == GONE_PLEX)
+    return manager, plex
+
+
+def confidence_of(reasons: list[str] | tuple[str, ...]) -> float:
+    """How sure the verdict is, from 0.5 (no evidence, or a tie: Plex by default) toward 1: the
+    weight of the evidence for it against the weight against it, smoothed so that one hint is never
+    certainty."""
+    manager, plex = _weights(reasons)
+    support, oppose = (manager, plex) if verdict_of(reasons) == MANAGER_WRONG else (plex, manager)
+    return round(max(0.5, (1 + support) / (2 + support + oppose)), 2)
+
+
+def stored_confidence(judged: object) -> float | None:
+    if not isinstance(judged, dict) or not isinstance(judged.get("reasons"), list):
+        return None
+    return confidence_of([str(r) for r in judged["reasons"]])
 
 
 def stored_verdict(judged: object) -> str | None:
@@ -165,6 +204,7 @@ def judge(
     plex_year: int | None = None,
     manager_gone: bool = False,
     plex_gone: bool = False,
+    ai_pick: str | None = None,
 ) -> Judgement:
     """Weigh the evidence of a wrong match. Each reason counts once for one side (verdict_of)."""
     against_manager: list[str] = [GONE_MANAGER] if manager_gone else []
@@ -206,6 +246,10 @@ def judge(
             against_plex.append("file_names_manager")
     if requested_manager:  # the household asked for this very title in Seerr
         against_plex.append("request_names_manager")
+    if ai_pick == "plex":
+        against_manager.append(AI_PLEX)
+    elif ai_pick == "manager":
+        against_plex.append(AI_MANAGER)
     by_manager = bool(named) and named in ours
     by_plex = bool(named) and named == theirs
     if by_plex and not by_manager:

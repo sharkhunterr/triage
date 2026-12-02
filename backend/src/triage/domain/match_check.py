@@ -63,6 +63,8 @@ class ManagerItem:
     poster_url: str | None = None  # what the owner recognises it by, in the lists
     file_name: str | None = None  # movie: its file, as Radarr names it
     other_titles: tuple[str, ...] = ()  # movie: its original and alternative titles
+    web_slug: str | None = None  # its address in Radarr's or Sonarr's web interface
+    overview: str | None = None  # what the AI reads of its title (#43)
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -76,6 +78,7 @@ class ManagerItem:
             "file_s": self.file_s,
             "poster_url": self.poster_url,
             "file_name": self.file_name,
+            "web_slug": self.web_slug,
         }
 
 
@@ -164,6 +167,7 @@ class TmdbFacts:
     plex_runtime: int | None = None
     manager_gone: bool = False
     plex_gone: bool = False
+    plex_overview: str | None = None  # what the AI reads of Plex's title (#43)
 
 
 @dataclass(frozen=True)
@@ -177,6 +181,7 @@ class Chain:
     libraries: tuple[str, ...]  # the watched libraries of the item's kind
     seerr: SeerrMedia | None = None  # the title in Seerr, available, with or without its Plex link
     tmdb: TmdbFacts | None = None  # what TMDB says of both titles, for a disputed movie
+    ai_pick: str | None = None  # the AI's word on which title the file is: manager | plex (#43)
 
 
 @dataclass(frozen=True)
@@ -253,7 +258,9 @@ def compare(chain: Chain) -> Outcome:
     if others:
         facts["other_folders"] = others
         if disputed(item, plex):  # the file of this folder joined another title's item
-            facts["judge"] = judge_items(item, plex, tmdb, requested=requested, merged=True).as_dict()
+            facts["judge"] = judge_items(
+                item, plex, tmdb, requested=requested, merged=True, ai_pick=chain.ai_pick
+            ).as_dict()
         return done(MERGED)
     if plex.unmatched:
         return done(UNMATCHED)
@@ -262,7 +269,7 @@ def compare(chain: Chain) -> Outcome:
         return done(CANNOT_VERIFY, TITLES_AGREE if titles_agree(item, plex) else "no_shared_id_kind")
     if any(row["equal"] for row in facts["compared"]):
         return done(CORRECT)
-    facts["judge"] = judge_items(item, plex, tmdb, requested=requested).as_dict()
+    facts["judge"] = judge_items(item, plex, tmdb, requested=requested, ai_pick=chain.ai_pick).as_dict()
     return done(WRONG_MATCH)
 
 
@@ -296,6 +303,7 @@ def judge_items(
     *,
     requested: bool = False,
     merged: bool = False,
+    ai_pick: str | None = None,
 ) -> Judgement:
     """Which side is wrong: the file length (Radarr's media info, else Plex's) against each title's
     runtime, the title and year in the file's name, the folder name and the request. Series: the
@@ -321,4 +329,5 @@ def judge_items(
         plex_year=plex.year if movie else None,
         manager_gone=tmdb.manager_gone and movie,
         plex_gone=tmdb.plex_gone and movie,
+        ai_pick=ai_pick,
     )

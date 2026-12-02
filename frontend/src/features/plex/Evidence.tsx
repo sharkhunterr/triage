@@ -1,4 +1,4 @@
-import { CircleCheck, CircleDot, Clapperboard, FileVideo, Film, Inbox, Scale } from 'lucide-react'
+import { Bot, CircleCheck, CircleDot, Clapperboard, FileVideo, Film, Inbox, Scale } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import type { CheckDetail, CheckRequestSide, CheckSide, CheckSides, CheckSummary } from '../../api/plex'
 import { Badge, Card, cx, type Tone } from '../../design-system'
@@ -69,6 +69,7 @@ const AGAINST_MANAGER = new Set([
   'file_year_plex',
   'file_names_plex',
   'tmdb_gone_manager',
+  'ai_names_plex',
 ])
 const NOT_WEIGHED = new Set(['folder_names_plex', 'folder_names_manager'])
 
@@ -268,52 +269,154 @@ export function SideBySide({
   )
 }
 
-/** Why the evidence points at one side: each reason in a sentence, and what to do about it. */
+// how much each piece of evidence weighs (the backend's match_judge.WEIGHTS): the rest weigh 1
+const WEIGHT: Record<string, number> = {
+  tmdb_gone_manager: 3,
+  tmdb_gone_plex: 3,
+  runtime_far_manager: 2,
+  runtime_far_plex: 2,
+  file_year_plex: 2,
+  file_year_manager: 2,
+  file_names_plex: 2,
+  file_names_manager: 2,
+}
+
+/** Why the evidence points at one side, like a movie's scores (#43): one bar per side, as long as
+ * the weight of what speaks against it, each piece of evidence a chip (its sentence in its tooltip);
+ * the folder's name apart, shown but not weighed. */
 export function Why({ check, sides, verdict }: { check: CheckDetail; sides: CheckSides; verdict: Verdict }) {
   const t = useT()
   const manager = managerName(check.kind, t)
   const file = minutes(sides.file_s ? sides.file_s / 60 : null)
   const folder = folderName(sides.folder)
   const ofSide = (reason: string) => (reason.endsWith('_plex') ? sides.plex : sides.manager)
+  const values = (reason: string) => ({
+    manager,
+    file: file ?? '—',
+    folder,
+    runtime: minutes(ofSide(reason)?.runtime) ?? '—',
+    year: ofSide(reason)?.year ?? '—',
+  })
+  const weighed = sides.reasons.filter((r) => !NOT_WEIGHED.has(r))
+  const rows = (['manager_wrong', 'plex_wrong'] as Verdict[]).map((side) => {
+    const own = weighed.filter((r) => AGAINST_MANAGER.has(r) === (side === 'manager_wrong'))
+    return { side, own, points: own.reduce((sum, r) => sum + (WEIGHT[r] ?? 1), 0) }
+  })
+  const max = Math.max(1, ...rows.map((r) => r.points))
+  const folders = sides.reasons.filter((r) => NOT_WEIGHED.has(r))
   return (
-    <Card className="flex flex-col gap-3">
+    <Card className="flex flex-col gap-4">
       <h2 className="flex items-center gap-2 text-lg font-semibold">
         <Scale className="size-5" aria-hidden /> {t('plex.why')}
       </h2>
-      {sides.reasons.length > 0 ? (
-        <ul className="flex flex-col gap-1.5 text-sm">
-          {sides.reasons.map((reason) => {
-            const supports =
-              !NOT_WEIGHED.has(reason) && AGAINST_MANAGER.has(reason) === (verdict === 'manager_wrong')
-            return (
-              <li key={reason} className="flex items-start gap-2">
-                {supports ? (
-                  <CircleCheck className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
+      <ul className="flex flex-col gap-3">
+        {rows.map(({ side, own, points }) => (
+          <li key={side}>
+            <div className="flex items-baseline justify-between gap-2 text-sm">
+              <span
+                className={cx('flex items-center gap-2 font-medium', side === verdict && VERDICT_TEXT[side])}
+              >
+                {side === verdict ? (
+                  <CircleCheck className="size-4" aria-hidden />
                 ) : (
-                  <CircleDot className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden />
+                  <CircleDot className="size-4 text-muted" aria-hidden />
                 )}
-                <span>
-                  {t(`plex.reason.${reason}`, {
-                    manager,
-                    file: file ?? '—',
-                    folder,
-                    runtime: minutes(ofSide(reason)?.runtime) ?? '—',
-                    year: ofSide(reason)?.year ?? '—',
-                  })}
-                </span>
-              </li>
-            )
-          })}
-        </ul>
-      ) : (
-        <p className="text-sm text-muted">{t('plex.noEvidence')}</p>
+                {t(`plex.wrongSide.${side}`, { manager })}
+              </span>
+              <span className="text-muted tabular-nums">{t('why.points', { count: points })}</span>
+            </div>
+            <div className="mt-1 h-2 rounded-full bg-surface-2">
+              <div
+                className="h-full rounded-full"
+                style={{
+                  width: `${(points / max) * 100}%`,
+                  background: side === 'manager_wrong' ? 'var(--warning)' : 'var(--info)',
+                }}
+              />
+            </div>
+            {own.length > 0 && (
+              <ul className="mt-2 flex flex-wrap gap-1.5">
+                {own.map((reason) => (
+                  <li key={reason}>
+                    <span
+                      title={t(`plex.reason.${reason}`, values(reason))}
+                      className={cx(
+                        'inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs',
+                        side === 'manager_wrong'
+                          ? 'border-warning/40 bg-warning/10 text-warning'
+                          : 'border-info/40 bg-info/10 text-info',
+                      )}
+                    >
+                      +{WEIGHT[reason] ?? 1} · {t(`plex.chip.${reason}`, values(reason))}
+                      <span className="sr-only">{t(`plex.reason.${reason}`, values(reason))}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        ))}
+      </ul>
+      {weighed.length === 0 && <p className="text-sm text-muted">{t('plex.noEvidence')}</p>}
+      <AiOpinion check={check} manager={manager} />
+      {folders.length > 0 && (
+        <p className="text-xs text-muted">
+          {folders.map((r) => t(`plex.reason.${r}`, values(r))).join(' ')} {t('plex.folderNotWeighed')}
+        </p>
       )}
-      <p className="text-sm">
-        {t(`plex.advice.${verdictKey(check.outcome, verdict)}`, {
-          manager,
-          plex: titled(sides.plex?.title, sides.plex?.year),
-        })}
-      </p>
     </Card>
+  )
+}
+
+type AiFact = {
+  pick?: 'manager' | 'plex' | 'unsure'
+  confidence?: number
+  reasoning?: string
+  model?: string
+  error?: string
+}
+
+/** What the AI said of the file (#43), like a movie's AI opinion: which title it thinks the file is,
+ * how sure, and why. One piece of evidence among the others. */
+function AiOpinion({ check, manager }: { check: CheckDetail; manager: string }) {
+  const t = useT()
+  const ai = check.facts.ai as AiFact | undefined
+  const title =
+    ai?.pick === 'plex'
+      ? titled(check.plex?.title, check.plex?.year)
+      : titled(check.expected.title, check.expected.year)
+  return (
+    <section
+      className={cx('rounded-lg border p-3', ai && !ai.error ? 'border-info/40 bg-info/5' : 'border-border')}
+    >
+      <h3 className="mb-1 flex items-center gap-2 font-semibold">
+        <Bot className="size-4" aria-hidden /> {t('decision.ai')}
+      </h3>
+      {!ai ? (
+        <p className="text-sm text-muted">{t('plex.ai.notAsked')}</p>
+      ) : ai.error ? (
+        <p className="text-sm text-warning">{t('decision.aiError', { error: ai.error })}</p>
+      ) : (
+        <>
+          <p className="text-sm">
+            {ai.pick === 'unsure'
+              ? t('plex.ai.unsure')
+              : t(ai.pick === 'plex' ? 'plex.ai.saysPlex' : 'plex.ai.saysManager', {
+                  manager,
+                  title,
+                  confidence: `${Math.round((ai.confidence ?? 0) * 100)} %`,
+                })}
+          </p>
+          {ai.reasoning ? (
+            <blockquote className="mt-2 border-l-2 border-info pl-3 text-sm italic">
+              {ai.reasoning}
+            </blockquote>
+          ) : null}
+          <p className="mt-1 text-xs text-muted">
+            {t('plex.ai.hint')} {ai.model ? `· ${ai.model}` : ''}
+          </p>
+        </>
+      )}
+    </section>
   )
 }

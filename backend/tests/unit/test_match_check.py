@@ -185,6 +185,7 @@ def test_the_facts_tell_the_whole_chain():
         "file_s": None,
         "poster_url": None,
         "file_name": None,
+        "web_slug": None,
     }
     assert facts["plex_folder"] == "/data/movies/Dune (2021)"
     assert facts["mapping"] == {"plex_prefix": "/data/movies", "manager_prefix": "/movies"}
@@ -230,9 +231,14 @@ def test_tmdb_s_word_on_both_titles_enters_the_judgement():
     plex = plex_movie("101", "Hellboy", 2019, "/data/movies/Hellboy (2004)", tmdb=456740)
     index = LibraryIndex.build([FILMS], [plex])
     chain = build_chain(item, None, index, MAPPINGS)
-    assert compare(chain).facts["judge"]["verdict"] == "plex_wrong"
+    alone = compare(chain).facts["judge"]  # Radarr's fitting runtime weighs less than the file's year
+    assert (alone["verdict"], alone["reasons"]) == (
+        "manager_wrong",
+        ["file_year_plex", "runtime_fits_manager"],
+    )
     told = compare(replace(chain, tmdb=mc.TmdbFacts(plex_runtime=121)))
     assert told.facts["judge"]["verdict"] == "manager_wrong"
     assert told.facts["judge"]["plex_runtime"] == 121
+    assert told.facts["judge"]["reasons"] == ["file_year_plex"]  # both runtimes fit: no runtime hint
     gone = compare(replace(chain, tmdb=mc.TmdbFacts(manager_gone=True)))
     assert "tmdb_gone_manager" in gone.facts["judge"]["reasons"]

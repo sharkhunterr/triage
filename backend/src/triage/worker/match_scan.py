@@ -17,7 +17,7 @@ from triage.domain import match_check as mc
 from triage.domain.paths import Mapping
 from triage.models import MatchCheck, MatchScan, WorkItem
 from triage.worker import queue
-from triage.worker.match import find_request, judged, manager_item, record
+from triage.worker.match import current_check, find_request, judged, manager_item, record
 from triage.worker.plex_index import load_index
 from triage.worker.runner import JobContext
 from triage.worker.seerr_links import INDEX_AGE, lookup, seerr_index
@@ -72,7 +72,8 @@ async def match_scan_item_job(ctx: JobContext, item: WorkItem) -> None:
             # the requests read once for the whole scan, like Seerr's links
             request = await find_request(ctx.adapters, ctx.settings, target, max_age=INDEX_AGE)
             chain = mc.build_chain(target, request, index, mappings, seerr)
-            outcome = await judged(ctx.adapters, chain, mc.compare(chain))
+            previous = await current_check(ctx.db, kind, manager_id)
+            outcome = await judged(ctx.adapters, chain, mc.compare(chain), ctx.settings, previous)
             comparing.detail = outcome.kind
         check = await record(ctx.db, target, outcome.kind, outcome, "scan", scan_id=scan.id)
         note(outcome=check.outcome)

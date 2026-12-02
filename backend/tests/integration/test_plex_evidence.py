@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from httpx import AsyncClient
 
 from tests.conftest import Env
+from tests.fakes.ollama import FakeOllama
 from tests.fakes.plex import FakePlex
 from tests.fakes.seerr import FakeSeerr
 from tests.helpers import work_items
@@ -240,3 +241,104 @@ async def test_the_same_title_and_year_without_a_shared_id_is_closed(owner: Asyn
     assert check is not None and check.outcome == "cannot_verify"
     assert (check.facts["reason"], check.state) == ("titles_agree", "closed")
     assert (await owner.get("/api/v1/plex/checks")).json()["items"] == []
+
+
+async def test_the_owner_puts_a_wrong_match_on_radarr(owner: AsyncClient, env: Env):
+    plex, _ = await connect(env)
+    add_hellboy(env, plex)
+    await env.settings(radarr={"url": "http://radarr.lan:7878/", "api_key": "k"})
+    await queue_check(env)
+    await run(env, minutes=1)
+    check = await current(env)
+    assert check is not None
+    listed = (await owner.get("/api/v1/plex/checks")).json()["items"][0]
+    assert listed["confidence"] == 0.75 and listed["verdict"] == "manager_wrong"
+    assert listed["manager_web_url"] == "http://radarr.lan:7878/movie/1487"
+    sides = (await owner.get(f"/api/v1/plex/checks/{check.id}/sides")).json()
+    assert sides["confidence"] == 0.75
+
+    response = await owner.post(f"/api/v1/plex/checks/{check.id}/manager-wrong")
+    assert response.status_code == 200, response.text
+    assert response.json()["owner_verdict"] == "manager_wrong" and response.json()["state"] == "ignored"
+    assert (await owner.get("/api/v1/plex/checks")).json()["items"] == []
+    assert plex.writes == []  # never a write: neither to Plex nor to Radarr
+    again = await owner.post(f"/api/v1/plex/checks/{check.id}/manager-wrong")
+    assert again.status_code == 409
+
+    # checked again with nothing changed: it stays put on Radarr
+    await queue_check(env, trigger="recheck")
+    await run(env)
+    later = await current(env)
+    assert later is not None and later.id != check.id
+    assert later.state == "ignored" and later.facts["owner_verdict"] == "manager_wrong"
+
+
+async def test_only_a_judged_problem_goes_on_radarr(owner: AsyncClient, env: Env):
+    await connect(env)
+    add_dune(env, "unmatched")
+    await queue_check(env)
+    await run(env, minutes=200)
+    check = await current(env)
+    assert check is not None and check.outcome == "unmatched"
+    response = await owner.post(f"/api/v1/plex/checks/{check.id}/manager-wrong")
+    assert response.status_code == 409
+
+
+async def test_the_ai_says_which_title_the_file_is_once(owner: AsyncClient, env: Env):
+    from triage.adapters.types import AiVerdict
+
+    plex, _ = await connect(env)
+    add_hellboy(env, plex)
+    env.fakes.tmdb.set(456740, title="Hellboy", runtime=121, overview="Hellboy fights the Blood Queen.")
+    env.fakes.ollama = FakeOllama()
+    env.fakes.ollama.answer = AiVerdict(
+        category="plex", confidence=0.9, reasoning="The file is the 2019 film."
+    )
+    await queue_check(env)
+    await run(env, minutes=1)
+    check = await current(env)
+    assert check is not None
+    ai = check.facts["ai"]
+    assert (ai["pick"], ai["confidence"], ai["model"]) == ("plex", 0.9, "qwen3:8b")
+    assert "ai_names_plex" in check.facts["judge"]["reasons"]
+    assert check.facts["judge"]["verdict"] == "manager_wrong"
+    (_system, user, choices) = env.fakes.ollama.prompts[0]
+    assert choices == ["manager", "plex"] and "Hellboy (2019).mkv" in user and "Blood Queen" in user
+    listed = (await owner.get("/api/v1/plex/checks")).json()["items"][0]
+    assert listed["ai_pick"] == "plex"
+    sides = (await owner.get(f"/api/v1/plex/checks/{check.id}/sides")).json()
+    assert "ai_names_plex" in sides["reasons"]
+
+    # checked again, nothing changed: the AI is not asked again
+    await queue_check(env, trigger="recheck")
+    await run(env)
+    again = await current(env)
+    assert again is not None and again.id != check.id and again.facts["ai"]["pick"] == "plex"
+    assert len(env.fakes.ollama.prompts) == 1
+
+
+async def test_the_ai_down_never_holds_the_check_back(owner: AsyncClient, env: Env):
+    from triage.adapters.types import ServiceError
+
+    plex, _ = await connect(env)
+    add_hellboy(env, plex)
+    env.fakes.ollama = FakeOllama()
+    env.fakes.ollama.error = ServiceError("Ollama", "timed out")
+    await queue_check(env)
+    await run(env, minutes=1)
+    check = await current(env)
+    assert check is not None and check.outcome == "wrong_match"
+    assert check.facts["ai"]["error"] == "timed out"
+    assert not any(r.startswith("ai_") for r in check.facts["judge"]["reasons"])
+
+
+async def test_no_ai_when_the_owner_never_asks_it(owner: AsyncClient, env: Env):
+    plex, _ = await connect(env)
+    add_hellboy(env, plex)
+    env.fakes.ollama = FakeOllama()
+    await env.settings(ollama={"ask": "never"})
+    await queue_check(env)
+    await run(env, minutes=1)
+    check = await current(env)
+    assert check is not None and "ai" not in check.facts
+    assert env.fakes.ollama.prompts == []

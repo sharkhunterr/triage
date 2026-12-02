@@ -220,7 +220,7 @@ def test_a_tmdb_id_gone_from_tmdb_settles_which_side_is_wrong():
     assert both.verdict == verdict_of([r for r in both.reasons if not r.startswith("tmdb_gone")])
 
 
-def test_without_plex_s_runtime_radarr_s_fitting_runtime_outweighs_the_file_s_year():
+def test_the_file_s_year_outweighs_radarr_s_fitting_runtime():
     """Hellboy: Radarr holds the 2004 film (122 min), the file is "Hellboy (2019).mkv" (121 min)."""
     common = {
         "folder": "/movies/Hellboy (2004)",
@@ -232,6 +232,18 @@ def test_without_plex_s_runtime_radarr_s_fitting_runtime_outweighs_the_file_s_ye
         "manager_year": 2004,
         "plex_year": 2019,
     }
-    assert judge(**common).verdict == PLEX_WRONG  # type: ignore[arg-type]  # Plex's runtime unknown
+    alone = judge(**common)  # type: ignore[arg-type]  # Plex's runtime unknown: Radarr's fits, alone
+    assert alone.reasons == ("file_year_plex", "runtime_fits_manager") and alone.verdict == MANAGER_WRONG
     known = judge(**common, plex_runtime=121)  # type: ignore[arg-type]
     assert known.reasons == ("file_year_plex",) and known.verdict == MANAGER_WRONG
+
+
+def test_the_confidence_grows_with_the_weight_of_the_evidence():
+    from triage.domain.match_judge import confidence_of
+
+    assert confidence_of([]) == 0.5  # nothing: Plex by default, no more than a coin toss
+    assert confidence_of(["file_year_plex"]) == 0.75
+    assert confidence_of(["runtime_far_manager", "runtime_fits_plex", "file_year_plex"]) == 0.86
+    assert confidence_of(["file_year_plex", "runtime_fits_manager"]) == 0.6  # weighs 2 against 1
+    assert confidence_of(["runtime_fits_manager", "request_names_manager"]) == 0.75  # Plex wrong
+    assert confidence_of(["tmdb_gone_manager"]) == 0.8

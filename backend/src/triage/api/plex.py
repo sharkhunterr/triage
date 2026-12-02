@@ -18,7 +18,7 @@ from triage.core.errors import Conflict, Forbidden, NotFound
 from triage.core.settings import PathMapping
 from triage.domain import match_check as mc
 from triage.domain.health import naming_tips
-from triage.domain.match_judge import stored_verdict
+from triage.domain.match_judge import MANAGER_WRONG, confidence_of, stored_confidence, stored_verdict
 from triage.domain.paths import Mapping, normalize, translate
 from triage.models import MatchCheck, MatchScan, MovieRef, PlexCorrection
 from triage.models.base import UTCDateTime
@@ -227,6 +227,10 @@ class CheckSummary(BaseModel):
     plex_count: int
     plex_web_url: str | None
     verdict: str | None  # a wrong match: which side the evidence says is wrong (#38)
+    confidence: float | None = None  # how sure that verdict is, 0.5 to 1 (#43)
+    owner_verdict: str | None = None  # manager_wrong: the owner said Radarr/Sonarr is wrong (#43)
+    ai_pick: str | None = None  # the AI's word on which title the file is: manager | plex | unsure
+    manager_web_url: str | None = None  # the item in Radarr's or Sonarr's web interface
     poster_url: str | None  # the Radarr/Sonarr poster, as of the check (#39)
 
 
@@ -290,7 +294,27 @@ async def _links(settings: Settings, adapters: AdaptersDep) -> Callable[[str], s
     return lambda rating_key: plex.web_url(rating_key, machine)
 
 
-def _summary(check: MatchCheck, link: Callable[[str], str] | None) -> CheckSummary:
+def _manager_web(settings: Settings) -> Callable[[MatchCheck], str | None]:
+    """Where the owner opens a check's item in Radarr (/movie/<tmdb id>) or Sonarr (/series/<slug>)."""
+
+    def url(check: MatchCheck) -> str | None:
+        base = (settings.radarr.url if check.kind == mc.MOVIE else settings.sonarr.url).rstrip("/")
+        manager = (check.facts or {}).get("manager")
+        slug = manager.get("web_slug") if isinstance(manager, dict) else None
+        if not slug and check.kind == mc.MOVIE:
+            slug = (check.manager_ids or {}).get("tmdb")
+        if not slug or not base.startswith(("http://", "https://")):
+            return None
+        return f"{base}/{'movie' if check.kind == mc.MOVIE else 'series'}/{slug}"
+
+    return url
+
+
+def _summary(
+    check: MatchCheck,
+    link: Callable[[str], str] | None,
+    manager_web: Callable[[MatchCheck], str | None] | None = None,
+) -> CheckSummary:
     items = [i for i in check.plex_items if isinstance(i, dict) and i.get("rating_key") is not None]
     first = _plex_side(items[0]) if items else None
     return CheckSummary(
@@ -310,8 +334,18 @@ def _summary(check: MatchCheck, link: Callable[[str], str] | None) -> CheckSumma
         plex_count=len(items),
         plex_web_url=link(first.rating_key) if link and first else None,
         verdict=_verdict(check.facts),
+        confidence=stored_confidence((check.facts or {}).get("judge")),
+        owner_verdict=(check.facts or {}).get("owner_verdict"),
+        ai_pick=_ai_pick(check.facts),
+        manager_web_url=manager_web(check) if manager_web else None,
         poster_url=_https(_manager_poster(check.facts)),
     )
+
+
+def _ai_pick(facts: object) -> str | None:
+    ai = facts.get("ai") if isinstance(facts, dict) else None
+    pick = ai.get("pick") if isinstance(ai, dict) else None
+    return str(pick) if pick in ("manager", "plex", "unsure") else None
 
 
 def _manager_poster(facts: object) -> str | None:
@@ -386,7 +420,11 @@ async def list_checks(
     )
     link = await _links(settings, adapters)
     return ChecksPage(
-        items=[_summary(c, link) for c in checks], total=total, page=page, size=size, counts_by_outcome=counts
+        items=[_summary(c, link, _manager_web(settings)) for c in checks],
+        total=total,
+        page=page,
+        size=size,
+        counts_by_outcome=counts,
     )
 
 
@@ -394,7 +432,7 @@ async def list_checks(
 async def get_check(check_id: int, db: Db, settings: Settings, adapters: AdaptersDep) -> CheckDetail:
     """A check with its whole chain: request, Radarr/Sonarr item, Plex item(s), and the facts."""
     check = await _check(db, check_id)
-    summary = _summary(check, await _links(settings, adapters))
+    summary = _summary(check, await _links(settings, adapters), _manager_web(settings))
     facts = check.facts or {}
     mapping = facts.get("mapping")
     request = check.request
@@ -450,6 +488,7 @@ class SidesOut(BaseModel):
     folder: str
     file_s: int | None  # the real length of the file, seconds
     verdict: str | None  # manager_wrong | plex_wrong — wrong matches and merged titles only
+    confidence: float | None = None  # how sure that verdict is (#43)
     reasons: list[str]
     unavailable: list[str]  # the services that did not answer: their side is what was stored
 
@@ -560,7 +599,9 @@ async def check_sides(check_id: int, db: Db, adapters: AdaptersDep) -> SidesOut:
             and await tmdb_gone(adapters.tmdb, target.ids.tmdb or 0)
         )
         facts = mc.TmdbFacts(plex_runtime=plex_runtime, manager_gone=manager_gone, plex_gone=plex_gone)
-        judged = mc.judge_items(target, plex_item, facts, requested=requested, merged=merged)
+        ai = (check.facts or {}).get("ai")
+        pick = ai.get("pick") if isinstance(ai, dict) and ai.get("pick") in ("manager", "plex") else None
+        judged = mc.judge_items(target, plex_item, facts, requested=requested, merged=merged, ai_pick=pick)
     file_s = target.file_s
     if file_s is None and plex_item is not None and plex_item.duration_ms and not merged:
         file_s = round(plex_item.duration_ms / 1000)  # a merged item's length is not this file's
@@ -572,6 +613,7 @@ async def check_sides(check_id: int, db: Db, adapters: AdaptersDep) -> SidesOut:
         folder=check.manager_folder,
         file_s=file_s if check.kind == mc.MOVIE else None,
         verdict=judged.verdict if judged else _verdict(check.facts) if stored_judge else None,
+        confidence=confidence_of(judged.reasons) if judged else stored_confidence(stored_judge),
         reasons=list(judged.reasons) if judged else list((stored_judge or {}).get("reasons") or []),
         unavailable=list(dict.fromkeys(unavailable)),
     )
@@ -665,7 +707,22 @@ async def ignore(check_id: int, db: Db, settings: Settings, adapters: AdaptersDe
     check.state = IGNORED
     await db.commit()
     log.info("plex match problem ignored", extra={"match_check_id": check.id, "outcome": check.outcome})
-    return _summary(check, await _links(settings, adapters))
+    return _summary(check, await _links(settings, adapters), _manager_web(settings))
+
+
+@router.post("/plex/checks/{check_id}/manager-wrong", response_model=CheckSummary)
+async def manager_wrong(check_id: int, db: Db, settings: Settings, adapters: AdaptersDep) -> CheckSummary:
+    """The owner says Radarr/Sonarr holds the wrong title (#43). Triage never writes there: the
+    problem leaves the list, marked to fix in Radarr/Sonarr, and comes back if a later check finds
+    something else than what was dismissed."""
+    check = await _check(db, check_id)
+    if check.state != OPEN or check.outcome not in mc.JUDGED:
+        raise Conflict("Only an open wrong match or merged item can be put on Radarr/Sonarr", code="not_open")
+    check.state = IGNORED
+    check.facts = {**(check.facts or {}), "owner_verdict": MANAGER_WRONG, "owner_at": clock.now().isoformat()}
+    await db.commit()
+    log.info("plex match put on the manager", extra={"match_check_id": check.id, "outcome": check.outcome})
+    return _summary(check, await _links(settings, adapters), _manager_web(settings))
 
 
 @router.get("/plex/summary", response_model=PlexSummary)

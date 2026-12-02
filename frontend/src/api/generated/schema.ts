@@ -570,6 +570,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plex/checks/{check_id}/manager-wrong": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Manager Wrong
+         * @description The owner says Radarr/Sonarr holds the wrong title (#43). Triage never writes there: the
+         *     problem leaves the list, marked to fix in Radarr/Sonarr, and comes back if a later check finds
+         *     something else than what was dismissed.
+         */
+        post: operations["manager_wrong_api_v1_plex_checks__check_id__manager_wrong_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plex/checks/{check_id}/recheck": {
         parameters: {
             query?: never;
@@ -1418,6 +1440,8 @@ export interface components {
         CheckDetail: {
             /** Actions */
             actions: string[];
+            /** Ai Pick */
+            ai_pick?: string | null;
             /** Auto Fix Blocked */
             auto_fix_blocked: boolean;
             /**
@@ -1425,6 +1449,8 @@ export interface components {
              * Format: date-time
              */
             checked_at: string;
+            /** Confidence */
+            confidence?: number | null;
             /** Corrections */
             corrections: components["schemas"]["CorrectionOut"][];
             expected: components["schemas"]["ExpectedOut"];
@@ -1440,9 +1466,13 @@ export interface components {
             manager_folder: string;
             /** Manager Id */
             manager_id: number;
+            /** Manager Web Url */
+            manager_web_url?: string | null;
             mapping: components["schemas"]["MappingOut"] | null;
             /** Outcome */
             outcome: string;
+            /** Owner Verdict */
+            owner_verdict?: string | null;
             plex: components["schemas"]["PlexSideOut"] | null;
             /** Plex Count */
             plex_count: number;
@@ -1498,11 +1528,15 @@ export interface components {
         };
         /** CheckSummary */
         CheckSummary: {
+            /** Ai Pick */
+            ai_pick?: string | null;
             /**
              * Checked At
              * Format: date-time
              */
             checked_at: string;
+            /** Confidence */
+            confidence?: number | null;
             expected: components["schemas"]["ExpectedOut"];
             /** Id */
             id: number;
@@ -1510,8 +1544,12 @@ export interface components {
             kind: string;
             /** Manager Id */
             manager_id: number;
+            /** Manager Web Url */
+            manager_web_url?: string | null;
             /** Outcome */
             outcome: string;
+            /** Owner Verdict */
+            owner_verdict?: string | null;
             plex: components["schemas"]["PlexSideOut"] | null;
             /** Plex Count */
             plex_count: number;
@@ -2561,6 +2599,8 @@ export interface components {
         };
         /** SidesOut */
         SidesOut: {
+            /** Confidence */
+            confidence?: number | null;
             /** File S */
             file_s: number | null;
             /** Folder */
@@ -3609,6 +3649,37 @@ export interface operations {
         };
     };
     ignore_api_v1_plex_checks__check_id__ignore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                check_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    manager_wrong_api_v1_plex_checks__check_id__manager_wrong_post: {
         parameters: {
             query?: never;
             header?: never;

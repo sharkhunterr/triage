@@ -39,6 +39,7 @@ def parse_series(data: dict[str, Any]) -> SonarrSeries:
             (i.get("remoteUrl") for i in data.get("images") or [] if i.get("coverType") == "poster"), None
         ),
         runtime=_id(data.get("runtime")),
+        title_slug=str(data["titleSlug"]) if data.get("titleSlug") else None,
     )
 
 

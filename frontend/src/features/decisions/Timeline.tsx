@@ -72,7 +72,7 @@ const STATUS_ICON: Record<string, [LucideIcon, string]> = {
 }
 
 /** How sure Triage was, as a ring in the category's color. */
-function Ring({ value, color }: { value: number; color: string }) {
+export function Ring({ value, color }: { value: number; color: string }) {
   const t = useT()
   const percent = Math.round(value * 100)
   const r = 15

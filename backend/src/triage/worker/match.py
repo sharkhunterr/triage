@@ -19,6 +19,7 @@ from triage.core import clock
 from triage.core.activity import note, step
 from triage.core.settings import AppSettings
 from triage.domain import match_check as mc
+from triage.domain import match_prompt
 from triage.domain.paths import Mapping
 from triage.models import MatchCheck, Setting, WorkItem
 from triage.worker import queue
@@ -169,6 +170,8 @@ async def record(
         and _guids(current.plex_items) == _guids(values["plex_items"])
     ):
         check.state = IGNORED  # dismissed by the owner, and nothing changed since
+        if (current.facts or {}).get("owner_verdict"):  # "Radarr/Sonarr is wrong", said by the owner
+            check.facts = {**check.facts, "owner_verdict": current.facts["owner_verdict"]}
     db.add(check)
     await db.flush()
     if current is not None:
@@ -224,6 +227,8 @@ async def manager_item(adapters: Adapters, kind: str, manager_id: int) -> mc.Man
             poster_url=movie.poster_url,
             file_name=movie.file_name,
             other_titles=movie.other_titles,
+            web_slug=str(movie.tmdb_id) if movie.tmdb_id else None,  # Radarr's address: /movie/<tmdb>
+            overview=movie.overview,
         )
     assert adapters.sonarr is not None
     series = await adapters.sonarr.series(manager_id)
@@ -239,6 +244,8 @@ async def manager_item(adapters: Adapters, kind: str, manager_id: int) -> mc.Man
         series.path or "",
         runtime=series.runtime,
         poster_url=series.poster_url,
+        web_slug=series.title_slug,
+        overview=series.overview,
     )
 
 
@@ -280,28 +287,109 @@ async def tmdb_gone(tmdb: Tmdb, tmdb_id: int) -> bool:
 async def tmdb_facts(tmdb: Tmdb, target: mc.ManagerItem, plex: PlexItem) -> mc.TmdbFacts:
     """TMDB's word on both titles of a disputed movie: the runtime of Plex's, and whether either
     id has vanished. TMDB down: what it could not tell stays unknown."""
-    runtime, plex_gone = None, False
+    runtime, plex_gone, overview = None, False, None
     if plex.ids.tmdb:
         try:
-            runtime = (await tmdb.details(plex.ids.tmdb)).runtime
+            details = await tmdb.details(plex.ids.tmdb)
+            runtime, overview = details.runtime, details.overview
         except ServiceError as exc:
             plex_gone = exc.missing
     manager_gone = bool(target.ids.tmdb) and await tmdb_gone(tmdb, target.ids.tmdb or 0)
-    return mc.TmdbFacts(plex_runtime=runtime, manager_gone=manager_gone, plex_gone=plex_gone)
+    return mc.TmdbFacts(
+        plex_runtime=runtime, manager_gone=manager_gone, plex_gone=plex_gone, plex_overview=overview
+    )
 
 
-async def judged(adapters: Adapters, chain: mc.Chain, outcome: mc.Outcome) -> mc.Outcome:
-    """A disputed movie is judged again with TMDB's word on both titles, so that the stored verdict
-    (the list's) is the one the check's page shows."""
-    if (
-        outcome.facts.get("judge") is None
-        or chain.item.kind != mc.MOVIE
-        or adapters.tmdb is None
-        or len(chain.plex_items) != 1
-    ):
+async def judged(
+    adapters: Adapters,
+    chain: mc.Chain,
+    outcome: mc.Outcome,
+    settings: AppSettings | None = None,
+    previous: MatchCheck | None = None,
+) -> mc.Outcome:
+    """A disputed item is judged again with TMDB's word on both titles (movies), so that the stored
+    verdict (the list's) is the one the check's page shows, and with the AI's opinion when the AI is
+    set up (#43). The AI's answer is kept with the check, and reused while the facts stay the same."""
+    if outcome.facts.get("judge") is None or len(chain.plex_items) != 1:
         return outcome
-    facts = await tmdb_facts(adapters.tmdb, chain.item, chain.plex_items[0])
-    return mc.compare(replace(chain, tmdb=facts))
+    plex = chain.plex_items[0]
+    tmdb = None
+    if chain.item.kind == mc.MOVIE and adapters.tmdb is not None:
+        tmdb = await tmdb_facts(adapters.tmdb, chain.item, plex)
+    opinion = await ai_opinion(adapters, settings, chain, plex, tmdb, previous)
+    pick = opinion.get("pick") if opinion and opinion.get("pick") in match_prompt.CHOICES else None
+    if tmdb is None and pick is None:
+        return outcome if opinion is None else _with_ai(outcome, opinion)
+    again = mc.compare(replace(chain, tmdb=tmdb, ai_pick=pick))
+    return again if opinion is None else _with_ai(again, opinion)
+
+
+def _with_ai(outcome: mc.Outcome, opinion: dict[str, Any]) -> mc.Outcome:
+    return mc.Outcome(outcome.kind, outcome.request_mismatch, {**outcome.facts, "ai": opinion})
+
+
+async def ai_opinion(
+    adapters: Adapters,
+    settings: AppSettings | None,
+    chain: mc.Chain,
+    plex: PlexItem,
+    tmdb: mc.TmdbFacts | None,
+    previous: MatchCheck | None,
+) -> dict[str, Any] | None:
+    """The AI's word on which title the file is: the previous check's when nothing changed, else
+    asked now. None without an AI (or when the owner never asks it); an error is kept, never raised:
+    the check never waits for the AI."""
+    if (
+        settings is None
+        or adapters.ollama is None
+        or not settings.ai_enabled
+        or settings.ollama.ask == "never"
+    ):
+        return None
+    item = chain.item
+    movie = item.kind == mc.MOVIE
+    file_s = item.file_s or (round(plex.duration_ms / 1000) if plex.duration_ms and movie else None)
+    facts = match_prompt.MatchFacts(
+        kind=item.kind,
+        file_name=item.file_name or (plex.files[0] if plex.files else None),
+        file_minutes=round(file_s / 60) if file_s and movie else None,
+        folder=item.folder,
+        manager_title=item.title,
+        manager_year=item.year,
+        manager_runtime=item.runtime,
+        manager_overview=item.overview,
+        manager_other_titles=item.other_titles,
+        plex_title=plex.title,
+        plex_year=plex.year,
+        plex_runtime=tmdb.plex_runtime if tmdb else None,
+        plex_overview=(tmdb.plex_overview if tmdb else None) or plex.summary,
+    )
+    key = facts.key()
+    known = (previous.facts or {}).get("ai") if previous is not None else None
+    if isinstance(known, dict) and known.get("key") == key and not known.get("error"):
+        return known
+    system, user = match_prompt.build_match_prompt(facts, settings.tmdb.language)
+    try:
+        with step("ai") as asking:
+            verdict = await adapters.ollama.classify(system, user, match_prompt.CHOICES)
+            asking.detail = verdict.category
+    except ServiceError as exc:
+        log.warning("AI unavailable for the match check", extra={"error": exc.message})
+        return {
+            "key": key,
+            "error": exc.message,
+            "model": settings.ollama.model,
+            "at": clock.now().isoformat(),
+        }
+    return {
+        "key": key,
+        "pick": verdict.category,  # manager | plex | unsure
+        "confidence": verdict.confidence,
+        "reasoning": verdict.reasoning,
+        "model": settings.ollama.model,
+        "duration_ms": verdict.duration_ms,
+        "at": clock.now().isoformat(),
+    }
 
 
 async def build(
@@ -360,7 +448,8 @@ async def match_check_job(ctx: JobContext, item: WorkItem) -> None:
                 fresh=trigger in ("recheck", "after_fix") and not ref.get("daily"),
                 seerr=seerr,
             )
-            outcome = await judged(adapters, chain, mc.compare(chain))
+            previous = await current_check(ctx.db, kind, manager_id)
+            outcome = await judged(adapters, chain, mc.compare(chain), settings, previous)
             plex_step.detail = outcome.kind
     except ServiceError as exc:
         await _outage(ctx.db, ref, exc, target)
