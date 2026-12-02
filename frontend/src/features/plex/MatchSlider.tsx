@@ -1,4 +1,4 @@
-import { Bot, Check, ExternalLink, MapPin, Search } from 'lucide-react'
+import { ArrowLeftRight, Bot, Check, ExternalLink, MapPin, Search } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 import {
   type Candidate,
@@ -36,7 +36,8 @@ export const decidable = (check: CheckSummary, canFix: boolean) =>
  * wrong (Radarr/Sonarr's title, or Plex's); toward the right, the title it should take, then
  * "Search…" (another title, from TMDB); on the left, "Do nothing". The thumb starts on the right
  * title when the evidence says which; over it, how sure Triage is.
- * Without `candidates` (the list), Plex's right title is Radarr's own, Plex's search picks it. */
+ * Without `candidates` (the list), Plex's right title is Radarr's own, Plex's search picks it.
+ * The evidence can be wrong: on a wrong match, the owner swaps which side is wrong. */
 export function MatchSlider({
   check,
   verdict,
@@ -57,7 +58,7 @@ export function MatchSlider({
   candidates?: Candidate[]
   aside?: ReactNode
   full?: boolean // the check's page
-  onChoose?: (side: Side) => void // the page's media sheet follows the line
+  onChoose?: (side: Side, managerWrong: boolean) => void // the page's media sheet follows the line
   onSearch?: () => void // "Search…": the TMDB search (Define, #46)
   searched?: { tmdb_id: number; title: string; year?: number | null } | null // the title it picked
   plexTmdb?: number | null // Plex's title, to tell a searched title apart from the two there
@@ -74,12 +75,17 @@ export function MatchSlider({
   // Radarr can be corrected for real (#49): a movie, in a mode that corrects
   const replaceable = canFix && check.kind === 'movie'
   const [picked, setPicked] = useState<number | null>(null)
+  const [flipped, setFlipped] = useState(false)
 
   const judged = check.outcome === 'wrong_match' || check.outcome === 'merged'
-  const managerWrong = judged && verdict === 'manager_wrong' && check.merge_cause !== 'plex_merged'
+  const judgedManagerWrong = judged && verdict === 'manager_wrong' && check.merge_cause !== 'plex_merged'
+  // the evidence can be wrong: on a wrong match, the owner says the other side is the wrong one
+  const flippable = check.outcome === 'wrong_match' && Boolean(check.plex)
+  const managerWrong = flippable && flipped ? !judgedManagerWrong : judgedManagerWrong
   const plexLink = webLink(check.plex_web_url)
   const plexTitle = titled(check.plex?.title, check.plex?.year)
-  const percent = confidence != null && verdict ? `${Math.round(confidence * 100)} %` : null
+  // how sure Triage is of its own side: not shown once the owner said the other side
+  const percent = confidence != null && verdict && !flipped ? `${Math.round(confidence * 100)} %` : null
   // where the line starts: the side holding the wrong title
   const wrong = managerWrong
     ? `${manager} · ${titled(check.title, check.year)}`
@@ -122,14 +128,15 @@ export function MatchSlider({
       : []),
   ]
   const origin = 1
-  const suggested = targets.length > 0 && (verdict || check.outcome === 'unmatched') ? origin + 1 : origin
+  const suggested =
+    targets.length > 0 && (verdict || check.outcome === 'unmatched' || flipped) ? origin + 1 : origin
   const index = Math.min(picked ?? suggested, sides.length - 1)
   const chosen = sides[index] ?? sides[origin]
   // the page's media sheet follows the line, from the first position on
   const chosenSide = chosen?.side
   useEffect(() => {
-    if (chosenSide) onChoose?.(chosenSide)
-  }, [chosenSide, onChoose])
+    if (chosenSide) onChoose?.(chosenSide, managerWrong)
+  }, [chosenSide, managerWrong, onChoose])
   if (!chosen) return null
   // the AI sides with this target: it says the file is the title the target gives
   const aiAgrees = (side: Side) =>
@@ -210,7 +217,7 @@ export function MatchSlider({
         onPick={(i) => {
           setPicked(i)
           const side = sides[i]?.side
-          if (side) onChoose?.(side)
+          if (side) onChoose?.(side, managerWrong)
         }}
         label={
           full
@@ -231,7 +238,20 @@ export function MatchSlider({
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="min-w-0 flex-1 basis-32">{aside}</div>
         <div className="ml-auto flex shrink-0 gap-2">
-          {stays ? (
+          {stays && flippable ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="border border-border whitespace-nowrap"
+              icon={<ArrowLeftRight className="size-4" aria-hidden />}
+              onClick={() => {
+                setFlipped((now) => !now)
+                setPicked(null) // the thumb goes to the title the other side should take
+              }}
+            >
+              {t('plex.slider.otherWrong', { name: managerWrong ? t('service.plex') : manager })}
+            </Button>
+          ) : stays ? (
             <p className="text-sm text-muted">{t('plex.slider.pick')}</p>
           ) : openPlexInstead ? (
             plexLink && (

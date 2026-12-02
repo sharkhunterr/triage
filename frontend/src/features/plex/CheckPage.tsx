@@ -181,7 +181,7 @@ function Decision({
   verdict: Verdict | null
   confidence?: number | null
   canFix: boolean
-  onChoose: (side: Side) => void
+  onChoose: (side: Side, managerWrong: boolean) => void
   plexTmdb?: number | null
   searched: Hit | null
   onSearched: (hit: Hit) => void
@@ -622,13 +622,13 @@ function CheckView({
   const [view, setView] = useState<View>(managerWrong ? 'plex' : 'manager')
   const [searched, setSearched] = useState<Hit | null>(null)
   const choose = useCallback(
-    (side: Side) => {
-      if (side === 'origin') setView(managerWrong ? 'manager' : 'plex')
+    (side: Side, wrongIsManager: boolean) => {
+      if (side === 'origin') setView(wrongIsManager ? 'manager' : 'plex')
       else if (side === 'manager') setView('plex')
       else if (side === 'plex') setView('manager')
       else if (side === 'search') setView((now) => (searched ? 'searched' : now))
     },
-    [managerWrong, searched],
+    [searched],
   )
   const pickSearched = (hit: Hit) => {
     setSearched(hit)

@@ -979,6 +979,7 @@
   "plex.slider.search": "Chercher…",
   "plex.slider.searchShort": "Autre titre",
   "plex.slider.pick": "Choisissez où aller.",
+  "plex.slider.otherWrong": "Non, c'est {name} qui a tort",
   "plex.posterChange": "Affiche de {title} choisie dans Plex",
   "plex.poster.other": "Plex affiche l'affiche de {title}, le titre de {manager} (sans doute le fichier poster.jpg du dossier) : choisissez la bonne affiche dans Plex.",
   "plex.poster.fixed": "Plex affichait l’affiche d’un autre titre : Triage a choisi la bonne parmi celles de Plex (annulable).",

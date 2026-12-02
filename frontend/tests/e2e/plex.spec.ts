@@ -137,7 +137,16 @@ test('a wrong match is fixed in one tap, shows in the history, and is undone', a
   await expectAccessible(page)
   await line.press('ArrowLeft') // the wrong side itself: nothing to confirm
   await expect(line).toHaveAttribute('aria-valuetext', 'Plex · Heat (1986)')
-  await expect(page.getByText('Pick where to go.')).toBeVisible()
+  // the evidence can be wrong: the owner says Radarr is the wrong one, the line turns around
+  await page.getByRole('button', { name: 'No, Radarr is the wrong one' }).click()
+  await expect(line).toHaveAttribute('aria-valuetext', 'Plex · Heat (1986)')
+  await expect(page.getByRole('button', { name: 'Fix Radarr' })).toBeVisible()
+  await line.press('ArrowLeft')
+  await expect(line).toHaveAttribute('aria-valuetext', 'Radarr · Heat (1995)')
+  await page.getByRole('button', { name: 'No, Plex is the wrong one' }).click()
+  await expect(line).toHaveAttribute('aria-valuetext', 'Heat (1995)')
+  await line.press('ArrowLeft')
+  await expect(line).toHaveAttribute('aria-valuetext', 'Plex · Heat (1986)')
   await line.press('ArrowLeft')
   await expect(line).toHaveAttribute('aria-valuetext', 'Do nothing')
   await expect(page.getByRole('button', { name: 'Leave as is' })).toBeVisible()

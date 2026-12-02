@@ -979,6 +979,7 @@
   "plex.slider.search": "Search…",
   "plex.slider.searchShort": "Another title",
   "plex.slider.pick": "Pick where to go.",
+  "plex.slider.otherWrong": "No, {name} is the wrong one",
   "plex.posterChange": "Poster of {title} chosen in Plex",
   "plex.poster.other": "Plex shows the poster of {title}, {manager}'s title (likely the folder's poster.jpg): choose the right poster in Plex.",
   "plex.poster.fixed": "Plex showed another title's poster: Triage chose the right one among Plex's (undoable).",
