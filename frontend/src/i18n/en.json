@@ -990,5 +990,20 @@
   "plex.define.found": "Found",
   "plex.define.again": "Search another title",
   "activity.queue.match_poster": "Another title's poster in Plex",
-  "work.match_poster": "Choosing the poster in Plex"
+  "work.match_poster": "Choosing the poster in Plex",
+  "plex.replaceQueued": "Replacement sent to Radarr: Triage checks the file is taken back.",
+  "plex.replaceChange": "Radarr: {before} → {after}",
+  "plex.replaceError.add_refused": "Radarr refused the title (already in its library?): nothing changed",
+  "plex.replaceError.file_not_taken": "Radarr did not take the file back: the previous title was put back",
+  "plex.replaceError.restore_failed": "the previous title could not be put back: add it again in Radarr (files untouched)",
+  "plex.replaceError.movie_gone": "the movie left Radarr",
+  "plex.replaceError.changed_meanwhile": "Radarr changed meanwhile",
+  "plex.replaceError.radarr_error": "Radarr did not answer: nothing changed",
+  "work.match_replace": "Replacing the title in Radarr",
+  "work.match_replace_undo": "Putting the title back in Radarr",
+  "activity.queue.match_replace": "Radarr replacements",
+  "activity.queue.match_replace_undo": "Radarr put-backs",
+  "activity.step.radarr_remove": "Removing the Radarr entry (files kept)",
+  "activity.step.radarr_add": "Adding the right title in Radarr",
+  "activity.step.radarr_rescan": "Radarr reading the folder again"
 }

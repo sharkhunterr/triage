@@ -22,7 +22,7 @@ from triage.domain.classify import tmdb_details
 from triage.domain.health import naming_tips
 from triage.domain.match_judge import MANAGER_WRONG, confidence_of, stored_confidence, stored_verdict
 from triage.domain.paths import Mapping, normalize, translate
-from triage.models import MatchCheck, MatchScan, MovieRef, PlexCorrection
+from triage.models import MatchCheck, MatchScan, MovieRef, PlexCorrection, RadarrReplacement
 from triage.models.base import UTCDateTime
 from triage.worker import match_scan, queue
 from triage.worker.match import CLOSED, IGNORED, OPEN, enqueue_check, tmdb_gone
@@ -36,6 +36,8 @@ from triage.worker.match_fix import (
     enqueue_undo,
     fixable,
 )
+from triage.worker.match_replace import enqueue_replace
+from triage.worker.match_replace import enqueue_undo as enqueue_replace_undo
 from triage.worker.match_split import enqueue_split, split_allowed, splittable
 from triage.worker.plex_index import load_index, server_id
 
@@ -214,6 +216,22 @@ class CorrectionOut(BaseModel):
     undone_at: datetime | None
 
 
+class ReplacementOut(BaseModel):
+    """A wrong title replaced in Radarr by the right one, files kept (#49)."""
+
+    id: int
+    actor: str
+    state: str
+    old_title: str
+    old_year: int | None
+    new_title: str | None
+    new_year: int | None
+    new_tmdb_id: int
+    error: str | None
+    created_at: datetime
+    undone_at: datetime | None
+
+
 class CheckSummary(BaseModel):
     id: int
     kind: str  # movie | series
@@ -258,6 +276,7 @@ class CheckDetail(CheckSummary):
     plex_items: list[PlexItemOut]
     facts: dict[str, Any]
     corrections: list[CorrectionOut]
+    replacements: list[ReplacementOut] = []  # in Radarr (#49)
     actions: list[str]  # recheck, ignore, open_in_plex, fix — what the owner may do now
     auto_fix_blocked: bool
     superseded_by: int | None
@@ -394,6 +413,14 @@ def _actions(check: MatchCheck, settings: Settings, web_url: str | None) -> list
         actions.append("fix")
         if check.kind == mc.MOVIE:
             actions.append("define")
+    if (
+        settings.match_check.correction_mode != "report"
+        and check.kind == mc.MOVIE
+        and check.state == OPEN
+        and check.outcome in mc.JUDGED
+        and check.superseded_by is None
+    ):
+        actions.append("replace")
     if split_allowed(check, settings):
         actions.append("split")
     return actions
@@ -503,6 +530,14 @@ async def get_check(check_id: int, db: Db, settings: Settings, adapters: Adapter
         ],
         facts=facts,
         corrections=[CorrectionOut.model_validate(c, from_attributes=True) for c in corrections],
+        replacements=[
+            ReplacementOut.model_validate(r, from_attributes=True)
+            for r in await db.scalars(
+                select(RadarrReplacement)
+                .where(RadarrReplacement.match_check_id == check.id)
+                .order_by(RadarrReplacement.id)
+            )
+        ],
         actions=_actions(check, settings, summary.plex_web_url),
         auto_fix_blocked=check.auto_fix_blocked,
         superseded_by=check.superseded_by,
@@ -916,6 +951,8 @@ async def define(
         "year": details.year if details else None,
     }
     item = await enqueue_fix(db, check, OWNER, defined=defined)
+    if adapters.radarr is not None:
+        await enqueue_replace(db, check, body.tmdb_id)  # and Radarr takes it too (#49)
     await db.commit()
     state.worker.wake()
     log.info("plex title defined", extra={"match_check_id": check.id, "queued": item is not None})
@@ -934,6 +971,51 @@ async def split(check_id: int, db: Db, settings: Settings, state: State) -> Queu
     await db.commit()
     state.worker.wake()
     log.info("plex split asked", extra={"match_check_id": check.id, "queued": item is not None})
+    return Queued(queued=item is not None)
+
+
+class ReplaceBody(BaseModel):
+    # the right title; none: the one Plex shows
+    tmdb_id: int | None = Field(None, ge=1, le=99_999_999)
+
+
+@router.post("/plex/checks/{check_id}/replace-in-radarr", status_code=202, response_model=Queued)
+async def replace_in_radarr(
+    check_id: int, body: ReplaceBody, db: Db, settings: Settings, adapters: AdaptersDep, state: State
+) -> Queued:
+    """Radarr holds the wrong title (#49): replace it by the right one on the same folder, files
+    kept (queued, checked, put back on failure, undoable). Only on the owner's action."""
+    _corrections_allowed(settings)
+    check = await _check(db, check_id)
+    if check.kind != mc.MOVIE or adapters.radarr is None:
+        raise Conflict("Only a Radarr movie can be replaced", code="not_replaceable")
+    if check.superseded_by is not None or check.outcome not in mc.JUDGED:
+        raise Conflict("Only a current wrong match can be replaced", code="not_replaceable")
+    items = [i for i in check.plex_items if isinstance(i, dict)]
+    shown = (items[0].get("ids") or {}).get("tmdb") if len(items) == 1 else None
+    tmdb_id = body.tmdb_id or (shown if isinstance(shown, int) else None)
+    if tmdb_id is None:
+        raise Conflict("No title to put in Radarr", code="no_title")
+    if tmdb_id == (check.manager_ids or {}).get("tmdb"):
+        raise Conflict("Radarr already holds that title", code="same_title")
+    item = await enqueue_replace(db, check, tmdb_id)
+    await db.commit()
+    state.worker.wake()
+    log.info("radarr replacement asked", extra={"match_check_id": check.id, "queued": item is not None})
+    return Queued(queued=item is not None)
+
+
+@router.post("/radarr/replacements/{replacement_id}/undo", status_code=202, response_model=Queued)
+async def undo_replacement(replacement_id: int, db: Db, state: State) -> Queued:
+    """The previous title back in Radarr, on the same folder, files kept (#49)."""
+    replacement = await db.get(RadarrReplacement, replacement_id)
+    if replacement is None:
+        raise NotFound("Unknown replacement")
+    if replacement.state != APPLIED:
+        raise Conflict("Only an applied replacement can be undone", code="not_applied")
+    item = await enqueue_replace_undo(db, replacement, OWNER)
+    await db.commit()
+    state.worker.wake()
     return Queued(queued=item is not None)
 
 

@@ -127,6 +127,53 @@ class RadarrClient:
             },
         )
 
+    async def entry(self, movie_id: int) -> dict[str, Any] | None:
+        """The movie as Radarr stores it: what a replacement copies (profile, folder, tags…)."""
+        try:
+            data = await self._call("GET", f"/api/v3/movie/{movie_id}")
+        except ServiceError as exc:
+            if exc.message == "not found":
+                return None
+            raise
+        return data if isinstance(data, dict) else None
+
+    async def remove_keeping_files(self, movie_id: int) -> None:
+        """Write (#49): the entry only — never a file, never an import exclusion."""
+        await self._call(
+            "DELETE",
+            f"/api/v3/movie/{movie_id}",
+            params={"deleteFiles": "false", "addImportExclusion": "false"},
+        )
+
+    async def lookup(self, tmdb_id: int) -> dict[str, Any] | None:
+        """The title as Radarr would add it (its TMDB lookup); None when unknown."""
+        try:
+            found = await self._call("GET", "/api/v3/movie/lookup/tmdb", params={"tmdbId": tmdb_id})
+        except ServiceError as exc:
+            if exc.missing or exc.message == "not found":
+                return None
+            raise
+        return found if isinstance(found, dict) and found.get("tmdbId") == tmdb_id else None
+
+    async def add_at(self, found: dict[str, Any], like: dict[str, Any]) -> RadarrMovie:
+        """Write (#49): add the looked-up title on the folder, profile and settings of ``like``,
+        without searching for a release: the file already in the folder is the one wanted."""
+        payload = {
+            **{k: v for k, v in found.items() if k not in ("id", "movieFile", "hasFile")},
+            "qualityProfileId": like.get("qualityProfileId"),
+            "rootFolderPath": like.get("rootFolderPath"),
+            "path": like.get("path"),
+            "monitored": bool(like.get("monitored", True)),
+            "minimumAvailability": like.get("minimumAvailability") or "released",
+            "tags": like.get("tags") or [],
+            "addOptions": {"searchForMovie": False, "monitor": "movieOnly"},
+        }
+        return parse_movie(await self._call("POST", "/api/v3/movie", json=payload))
+
+    async def rescan(self, movie_id: int) -> None:
+        """Radarr reads the movie's folder again: the file there is taken back."""
+        await self._call("POST", "/api/v3/command", json={"name": "RescanMovie", "movieId": movie_id})
+
     async def history_since(self, since: datetime) -> list[ImportEvent]:
         """Movies imported since ``since`` (the fallback when no webhook is set up)."""
         data = await self._call(

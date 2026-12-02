@@ -78,3 +78,27 @@ class PlexCorrection(Base):
     error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime]
     undone_at: Mapped[datetime | None]
+
+
+class RadarrReplacement(Base):
+    """A wrong title replaced in Radarr by the right one, on the same folder with its files kept
+    (#49): what it was, so that it can be undone (the reverse replacement)."""
+
+    __tablename__ = "radarr_replacement"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    match_check_id: Mapped[int] = mapped_column(ForeignKey("match_check.id"), index=True)
+    old_movie_id: Mapped[int]
+    old_tmdb_id: Mapped[int | None]
+    old_title: Mapped[str] = mapped_column(String(300))
+    old_year: Mapped[int | None]
+    new_movie_id: Mapped[int | None]
+    new_tmdb_id: Mapped[int]
+    new_title: Mapped[str | None] = mapped_column(String(300))
+    new_year: Mapped[int | None]
+    folder: Mapped[str] = mapped_column(String(500))
+    actor: Mapped[str] = mapped_column(String(8))
+    state: Mapped[str] = mapped_column(String(12))  # applied | failed | undone | undo_failed
+    error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime]
+    undone_at: Mapped[datetime | None]

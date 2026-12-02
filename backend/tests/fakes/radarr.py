@@ -28,6 +28,12 @@ class FakeRadarr:
         self.down = False
         self.ignore_moves = False
         self.fail_moves = False
+        # replacements (#49): what TMDB knows by id, the folders whose file a rescan finds, and
+        # titles Radarr refuses to add (already in its library elsewhere)
+        self.catalog: dict[int, tuple[str, int | None]] = {}
+        self.files_on_disk: set[str] = set()
+        self.refuse_add: set[int] = set()
+        self.profiles: dict[int, int] = {}  # movie id -> its quality profile
 
     def add(self, movie_id: int, title: str, folder: str = "/media/intake", **fields: Any) -> RadarrMovie:
         year = fields.pop("year", 2000)
@@ -75,6 +81,63 @@ class FakeRadarr:
             raise ServiceError("Radarr", "not found", retryable=False)
         if not self.ignore_moves:
             self.library[movie_id] = replace(self.library[movie_id], root_folder_path=root_folder_path)
+
+    async def entry(self, movie_id: int) -> dict[str, Any] | None:
+        self._guard("entry", movie_id)
+        movie = self.library.get(movie_id)
+        if movie is None:
+            return None
+        return {
+            "id": movie.id,
+            "tmdbId": movie.tmdb_id,
+            "title": movie.title,
+            "path": movie.path,
+            "rootFolderPath": movie.root_folder_path,
+            "qualityProfileId": self.profiles.get(movie_id, 4),
+            "monitored": True,
+            "minimumAvailability": "released",
+            "tags": [7],
+        }
+
+    async def remove_keeping_files(self, movie_id: int) -> None:
+        self._guard("remove_keeping_files", movie_id)
+        if self.library.pop(movie_id, None) is None:
+            raise ServiceError("Radarr", "not found", retryable=False)
+
+    async def lookup(self, tmdb_id: int) -> dict[str, Any] | None:
+        self._guard("lookup", tmdb_id)
+        if tmdb_id not in self.catalog:
+            return None
+        title, year = self.catalog[tmdb_id]
+        return {"tmdbId": tmdb_id, "title": title, "year": year}
+
+    async def add_at(self, found: dict[str, Any], like: dict[str, Any]) -> RadarrMovie:
+        tmdb_id = int(found["tmdbId"])
+        self._guard(
+            "add_at", {"tmdb_id": tmdb_id, "path": like.get("path"), "profile": like.get("qualityProfileId")}
+        )
+        if tmdb_id in self.refuse_add or any(m.tmdb_id == tmdb_id for m in self.library.values()):
+            raise ServiceError("Radarr", "answered HTTP 400", retryable=False)
+        title, year = self.catalog[tmdb_id]
+        new_id = max([*self.library, 100]) + 1
+        movie = RadarrMovie(
+            id=new_id,
+            tmdb_id=tmdb_id,
+            title=title,
+            year=year,
+            root_folder_path=like.get("rootFolderPath"),
+            path=like.get("path"),
+            has_file=False,
+        )
+        self.library[new_id] = movie
+        self.profiles[new_id] = int(like.get("qualityProfileId") or 0)
+        return movie
+
+    async def rescan(self, movie_id: int) -> None:
+        self._guard("rescan", movie_id)
+        movie = self.library.get(movie_id)
+        if movie is not None and movie.path in self.files_on_disk:
+            self.library[movie_id] = replace(movie, has_file=True)
 
     async def history_since(self, since: datetime) -> list[ImportEvent]:
         self._guard("history_since", since)

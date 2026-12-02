@@ -142,9 +142,22 @@ The **media sheet** is the same block on a movie's page and on a Plex problem's 
 sheet (poster, overview, stills, the cast with their photos), Wikipedia's opening, and the file's
 frames right above the stills to compare them. On a Plex problem it shows the title the decision
 line points at, or the other one in a tap; on a movie's page the frames appear once Plex has the
-file. When neither Plex nor Radarr holds the right title, **Define another title…** searches TMDB:
-Plex takes the chosen title (checked and undoable like any correction) and the problem is marked
-to fix in Radarr, which Triage never writes to.
+file. The decision line starts on the wrong side (Radarr's title or Plex's), goes toward the title it
+should take, then **Search…** (another title from TMDB, shown in the media sheet before it is
+applied); **Do nothing** is on the left.
+
+**Fix Radarr** replaces a wrong title in Radarr by the right one (Radarr cannot change a movie's
+title in place): both titles are looked up first and nothing is touched if the right one is
+already in Radarr; then the entry is removed keeping every file (no import exclusion), the right
+title added on the same folder with the same profile and tags, without a release search, and the
+folder read again. It counts only when Radarr holds the file under the right title; otherwise the
+previous title is put back. Undoable from the check's page. A searched title goes to both Plex
+and Radarr. The movie's Radarr history is not kept (a new entry).
+
+**Another title's poster**: Plex sometimes shows the poster file Radarr wrote in the folder for a
+wrong title. Triage compares Plex's poster with both titles' TMDB posters (image fingerprint) and
+reports it, or, in the *Fix* poster mode, selects Plex's own poster for the title (only when
+Plex's match is right; history, undo, never twice).
 
 A wrong match only says that Radarr/Sonarr and Plex point to different titles; it does not say
 which one is right. Each wrong match therefore shows both sides side by side (posters, runtimes,

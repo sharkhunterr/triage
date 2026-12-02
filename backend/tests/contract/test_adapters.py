@@ -293,3 +293,51 @@ async def test_seerr_reads_every_movie_request_in_one_pass():
     assert (latest[862].requested_by, latest[862].id) == ("Alice", 41)  # the latest request, not Bob's
     assert len(rec.requests) == 1  # one page holds them all
     assert {r.method for r in rec.requests} == {"GET"}
+
+
+async def test_radarr_replacement_keeps_files_and_never_searches():
+    """#49: removal without files nor exclusion; the right title on the same folder and profile,
+    no release search; then a rescan of that movie."""
+    import json as _json
+
+    found = {"tmdbId": 18240, "title": "The Proposal", "year": 2009, "images": [], "id": 0}
+    rec = Recorder(
+        {
+            ("DELETE", "/api/v3/movie/12"): {},
+            ("GET", "/api/v3/movie/lookup/tmdb"): found,
+            ("POST", "/api/v3/movie"): {**payload("radarr_movie.json"), "id": 40, "tmdbId": 18240},
+            ("POST", "/api/v3/command"): {"id": 1},
+        }
+    )
+    radarr = RadarrClient("http://radarr:7878/", "key", rec.client())
+    await radarr.remove_keeping_files(12)
+    like = {
+        "path": "/movies/La Proposition (2009)",
+        "rootFolderPath": "/movies",
+        "qualityProfileId": 6,
+        "monitored": True,
+        "minimumAvailability": "released",
+        "tags": [7],
+        "tmdbId": 693327,
+    }
+    looked = await radarr.lookup(18240)
+    assert looked is not None
+    added = await radarr.add_at(looked, like)
+    await radarr.rescan(added.id)
+    delete, lookup, post, command = rec.requests
+    assert (delete.method, delete.url.params["deleteFiles"], delete.url.params["addImportExclusion"]) == (
+        "DELETE",
+        "false",
+        "false",
+    )
+    assert lookup.url.params["tmdbId"] == "18240"
+    body = _json.loads(post.content)
+    assert body["tmdbId"] == 18240 and "id" not in body
+    assert (body["path"], body["rootFolderPath"], body["qualityProfileId"], body["tags"]) == (
+        "/movies/La Proposition (2009)",
+        "/movies",
+        6,
+        [7],
+    )
+    assert body["addOptions"] == {"searchForMovie": False, "monitor": "movieOnly"}
+    assert _json.loads(command.content) == {"name": "RescanMovie", "movieId": 40}

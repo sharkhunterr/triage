@@ -990,5 +990,20 @@
   "plex.define.found": "Trouvé",
   "plex.define.again": "Chercher un autre titre",
   "activity.queue.match_poster": "Affiche d'un autre titre dans Plex",
-  "work.match_poster": "Choix de l'affiche dans Plex"
+  "work.match_poster": "Choix de l'affiche dans Plex",
+  "plex.replaceQueued": "Remplacement envoyé à Radarr : Triage vérifie que le fichier est repris.",
+  "plex.replaceChange": "Radarr : {before} → {after}",
+  "plex.replaceError.add_refused": "Radarr a refusé le titre (déjà dans sa bibliothèque ?) : rien n’a changé",
+  "plex.replaceError.file_not_taken": "Radarr n’a pas repris le fichier : l’ancien titre a été remis",
+  "plex.replaceError.restore_failed": "l’ancien titre n’a pas pu être remis : à rajouter dans Radarr (fichiers intacts)",
+  "plex.replaceError.movie_gone": "le film n’est plus dans Radarr",
+  "plex.replaceError.changed_meanwhile": "Radarr a changé entre-temps",
+  "plex.replaceError.radarr_error": "Radarr n’a pas répondu : rien n’a changé",
+  "work.match_replace": "Remplacement du titre dans Radarr",
+  "work.match_replace_undo": "Remise du titre dans Radarr",
+  "activity.queue.match_replace": "Remplacements Radarr",
+  "activity.queue.match_replace_undo": "Remises Radarr",
+  "activity.step.radarr_remove": "Retrait de l’entrée Radarr (fichiers gardés)",
+  "activity.step.radarr_add": "Ajout du bon titre dans Radarr",
+  "activity.step.radarr_rescan": "Relecture du dossier par Radarr"
 }

@@ -24,6 +24,7 @@ import {
   usePlexCheck,
   useRecheck,
   useUndoCorrection,
+  useUndoReplacement,
 } from '../../api/plex'
 import { Badge, Button, Card, cx, ErrorState, Spinner, useToast } from '../../design-system'
 import { useT } from '../../i18n'
@@ -239,7 +240,9 @@ function Corrections({ check }: { check: CheckDetail }) {
   const t = useT()
   const toast = useToast()
   const undo = useUndoCorrection()
-  if (check.corrections.length === 0) return null
+  const unreplace = useUndoReplacement()
+  const replacements = check.replacements ?? []
+  if (check.corrections.length === 0 && replacements.length === 0) return null
   return (
     <Card className="flex flex-col gap-3">
       <h2 id="corrections" className="flex items-center gap-2 text-lg font-semibold">
@@ -276,6 +279,40 @@ function Corrections({ check }: { check: CheckDetail }) {
                 loading={undo.isPending}
                 onClick={() =>
                   undo.mutate(c.id, {
+                    onSuccess: () => toast(t('plex.undoQueued'), 'success'),
+                    onError: (error) => toast(error.message, 'danger'),
+                  })
+                }
+              >
+                {t('plex.undo')}
+              </Button>
+            )}
+          </li>
+        ))}
+        {replacements.map((r) => (
+          <li
+            key={`radarr-${r.id}`}
+            className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-2 text-sm"
+          >
+            <CorrectionState state={r.state} />
+            <span className="min-w-0 flex-1">
+              {t('plex.replaceChange', {
+                before: titled(r.old_title, r.old_year),
+                after: r.new_title ? titled(r.new_title, r.new_year) : '—',
+              })}
+              <span className="block text-xs text-muted">
+                {t('plex.byOwner')} · {when(r.created_at)}
+                {r.error ? ` · ${t(`plex.replaceError.${r.error}`)}` : ''}
+              </span>
+            </span>
+            {r.state === 'applied' && (
+              <Button
+                size="sm"
+                variant="secondary"
+                icon={<Undo2 className="size-4" aria-hidden />}
+                loading={unreplace.isPending}
+                onClick={() =>
+                  unreplace.mutate(r.id, {
                     onSuccess: () => toast(t('plex.undoQueued'), 'success'),
                     onError: (error) => toast(error.message, 'danger'),
                   })

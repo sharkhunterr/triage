@@ -197,6 +197,28 @@ export function useDefine() {
   })
 }
 
+/** Radarr holds the wrong title (#49): replaced by the right one on the same folder, files kept. */
+export function useReplaceInRadarr() {
+  const after = useAfterWork()
+  return useMutation({
+    mutationFn: ({ id, tmdbId }: { id: number; tmdbId?: number }) =>
+      api<{ queued: boolean }>(`/plex/checks/${id}/replace-in-radarr`, {
+        method: 'POST',
+        body: tmdbId ? { tmdb_id: tmdbId } : {},
+      }),
+    onSuccess: () => after(),
+  })
+}
+
+export function useUndoReplacement() {
+  const after = useAfterWork()
+  return useMutation({
+    mutationFn: (id: number) =>
+      api<{ queued: boolean }>(`/radarr/replacements/${id}/undo`, { method: 'POST' }),
+    onSuccess: () => after(),
+  })
+}
+
 export function useUndoCorrection() {
   const after = useAfterWork()
   return useMutation({

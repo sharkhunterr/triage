@@ -7,6 +7,7 @@ import {
   useFix,
   useIgnore,
   useManagerWrong,
+  useReplaceInRadarr,
   useSplit,
 } from '../../api/plex'
 import { Button, cx, useToast } from '../../design-system'
@@ -69,6 +70,9 @@ export function MatchSlider({
   const putOnManager = useManagerWrong()
   const split = useSplit()
   const define = useDefine()
+  const replace = useReplaceInRadarr()
+  // Radarr can be corrected for real (#49): a movie, in a mode that corrects
+  const replaceable = canFix && check.kind === 'movie'
   const [picked, setPicked] = useState<number | null>(null)
 
   const judged = check.outcome === 'wrong_match' || check.outcome === 'merged'
@@ -166,17 +170,26 @@ export function MatchSlider({
       else if (searched.tmdb_id === check.expected.ids.tmdb)
         fix.mutate({ id: check.id }, done(t('plex.fixQueued')))
       else if (searched.tmdb_id === plexTmdb)
-        putOnManager.mutate(check.id, done(t('plex.putOnManager', { manager })))
+        replaceable
+          ? replace.mutate({ id: check.id }, done(t('plex.replaceQueued')))
+          : putOnManager.mutate(check.id, done(t('plex.putOnManager', { manager })))
       else
         define.mutate({ id: check.id, tmdbId: searched.tmdb_id }, done(t('plex.define.queued', { manager })))
     } else if (chosen.side === 'nothing') ignore.mutate(check.id, done(t('plex.leftAsIs')))
     else if (chosen.side === 'manager')
-      putOnManager.mutate(check.id, done(t('plex.putOnManager', { manager })))
+      replaceable
+        ? replace.mutate({ id: check.id }, done(t('plex.replaceQueued')))
+        : putOnManager.mutate(check.id, done(t('plex.putOnManager', { manager })))
     else if (chosen.key === 'split') split.mutate(check.id, done(t('plex.splitQueued')))
     else if (canFix) fix.mutate({ id: check.id, candidate: chosen.guid }, done(t('plex.fixQueued')))
   }
   const busy =
-    fix.isPending || ignore.isPending || putOnManager.isPending || split.isPending || define.isPending
+    fix.isPending ||
+    ignore.isPending ||
+    putOnManager.isPending ||
+    split.isPending ||
+    define.isPending ||
+    replace.isPending
   const tone =
     chosen.side === 'manager'
       ? 'border-warning/50 bg-warning/15 text-warning hover:bg-warning/25'

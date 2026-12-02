@@ -24,6 +24,8 @@ generated OpenAPI client).
 | GET | `/movies/{radarr_id}/frames` | the frames of a Radarr movie's file when Plex has it (#45), else none |
 | GET | `/titles/search?q=&year=` | TMDB movie search (#46); 503 without TMDB |
 | POST | `/plex/checks/{id}/define` `{tmdb_id}` | both apps hold a wrong title (#46): Plex takes this one (queued, checked, undoable); the check is then ignored with `owner_verdict: manager_wrong` and `defined`, kept on later checks while Plex holds it; 403 in observation, 409 for a series or Radarr's own title |
+| POST | `/plex/checks/{id}/replace-in-radarr` `{tmdb_id?}` | Radarr holds the wrong title (#49): replaced by `tmdb_id` (default: Plex's title) on the same folder, files kept, no search; verified, put back on failure; 403 in observation, 409 for a series, a superseded check or Radarr's own title |
+| POST | `/radarr/replacements/{id}/undo` | the previous title back in Radarr, the same way (#49) |
 | GET | `/plex/checks/{id}/frames` | still images of a problem's file (#44): `frames: [{url, at_s}]`, `match_check.frames` of them (0: none), taken on the first call and kept; 503 without ffmpeg or Plex |
 | GET | `/plex/frames/{part_id}/{count}/{index}` | one frame already taken, from Triage's disk only (integers only, owner session, `Cache-Control: private`); 404 otherwise |
 | GET | `/plex/items/{rating_key}/poster` | the Plex poster through Triage (digits only, owner session, `Cache-Control: private`); 404 without one |

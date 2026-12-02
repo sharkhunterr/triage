@@ -1,6 +1,26 @@
 <!--
 SYNC IMPACT REPORT
 ==================
+Version change: 1.3.0 → 2.0.0 (2026-12-02)
+Bump rationale: MAJOR — a non-negotiable rule is redefined (GitLab #49). "Triage MUST NEVER
+remove an item from Radarr" now has one exception: replacing a wrong title by the right one on the
+same folder (Radarr cannot change a movie's title in place). Files and folder are kept, no import
+exclusion, no release search; only on the user's explicit action; verified (Radarr takes the file
+back under the right title), the previous title put back otherwise; traceable and undoable (the
+reverse replacement). Nothing changes for Sonarr.
+
+Modified principles:
+  I.    Human Authority & Safe Automation — Radarr: a movie's root folder AND the replacement of
+        a wrong title, under the guarantees above.
+Added sections: none. Removed sections: none.
+
+Templates requiring updates:
+  ✅ .specify/templates/plan-template.md, spec-template.md, tasks-template.md, CLAUDE.md —
+     reviewed; gate I reads "allowed changes", which now lists the replacement; no change needed.
+
+Deferred items / TODOs: None.
+
+Previous report (1.3.0, 2026-12-02):
 Version change: 1.2.0 → 1.3.0 (2026-12-02)
 Bump rationale: MINOR — guidance materially expanded (GitLab #48). Besides an item's match and a
 split, Triage MAY select which poster Plex shows, among the posters Plex itself offers, when Plex
@@ -131,16 +151,23 @@ Triage automates the obvious and leaves the doubtful to a human.
 - A movie below the threshold MUST stay in the intake folder, be marked as awaiting review,
   and the user MUST be notified.
 - Triage MUST NEVER delete, move, rename, or re-import media files itself, and MUST NEVER
-  remove an item from Radarr or Sonarr. It MAY change exactly two things: a movie's root folder
-  in Radarr (and the file move Radarr performs for it), and how Plex presents the files — the
+  remove an item from Sonarr, nor from Radarr except to replace a wrong title by the right one.
+  It MAY change exactly these things: in Radarr, a movie's root folder (and the file move Radarr
+  performs for it) and the replacement of a wrong title by the right one on the same folder; and
+  how Plex presents the files — the
   match of an item (which title Plex associates with the files), the split of an item that
   wrongly merged two titles each in its own Radarr/Sonarr folder, and which poster Plex shows,
   chosen among the posters Plex itself offers, when it shows another title's. It MUST NOT change
   anything in Sonarr or in the request portal.
 - Every move and every Plex change MUST be traceable (previous state, new state, actor, date)
   and MUST be reversible from the interface (move back or to another category; put back the
-  previous Plex match; merge the parts of a split back; select the previous poster again).
+  previous Plex match; merge the parts of a split back; select the previous poster again; put the
+  previous title back in Radarr).
 - A Plex split MUST only ever follow the user's explicit action, never an automatic mode.
+- A Radarr replacement MUST only ever follow the user's explicit action. It MUST keep the files
+  and the folder (no file deleted, no import exclusion), MUST NOT search for a release, MUST be
+  verified (Radarr holds the file again under the right title) and otherwise MUST put the
+  previous title back; it is undone by the reverse replacement.
 - A Plex poster MAY be selected automatically only if the user chose the poster "fix" mode, the
   poster shown is clearly another title's, and Plex's match is the right one; otherwise it is
   only reported.
@@ -340,4 +367,4 @@ governs specifications, plans, tasks, and implementations.
 - Every specification and plan review MUST verify compliance with the applicable principles.
 - Complexity or deviation MUST be justified in writing, or the change MUST be simplified.
 
-**Version**: 1.3.0 | **Ratified**: 2026-11-08 | **Last Amended**: 2026-12-02
+**Version**: 2.0.0 | **Ratified**: 2026-11-08 | **Last Amended**: 2026-12-02

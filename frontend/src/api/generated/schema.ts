@@ -673,6 +673,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plex/checks/{check_id}/replace-in-radarr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace In Radarr
+         * @description Radarr holds the wrong title (#49): replace it by the right one on the same folder, files
+         *     kept (queued, checked, put back on failure, undoable). Only on the owner's action.
+         */
+        post: operations["replace_in_radarr_api_v1_plex_checks__check_id__replace_in_radarr_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plex/checks/{check_id}/sides": {
         parameters: {
             query?: never;
@@ -1019,6 +1040,26 @@ export interface paths {
          *     theirs changes (name, library, description, the owner's own rules).
          */
         post: operations["complete_preset_api_v1_presets__key__complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/radarr/replacements/{replacement_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo Replacement
+         * @description The previous title back in Radarr, on the same folder, files kept (#49).
+         */
+        post: operations["undo_replacement_api_v1_radarr_replacements__replacement_id__undo_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1649,6 +1690,11 @@ export interface components {
             poster_url: string | null;
             /** Problem */
             problem: boolean;
+            /**
+             * Replacements
+             * @default []
+             */
+            replacements: components["schemas"]["ReplacementOut"][];
             request: components["schemas"]["RequestOut"] | null;
             /** Request Mismatch */
             request_mismatch: boolean;
@@ -2495,6 +2541,42 @@ export interface components {
         ReorderBody: {
             /** Ids */
             ids: number[];
+        };
+        /** ReplaceBody */
+        ReplaceBody: {
+            /** Tmdb Id */
+            tmdb_id?: number | null;
+        };
+        /**
+         * ReplacementOut
+         * @description A wrong title replaced in Radarr by the right one, files kept (#49).
+         */
+        ReplacementOut: {
+            /** Actor */
+            actor: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Error */
+            error: string | null;
+            /** Id */
+            id: number;
+            /** New Title */
+            new_title: string | null;
+            /** New Tmdb Id */
+            new_tmdb_id: number;
+            /** New Year */
+            new_year: number | null;
+            /** Old Title */
+            old_title: string;
+            /** Old Year */
+            old_year: number | null;
+            /** State */
+            state: string;
+            /** Undone At */
+            undone_at: string | null;
         };
         /** RequestOut */
         RequestOut: {
@@ -4097,6 +4179,41 @@ export interface operations {
             };
         };
     };
+    replace_in_radarr_api_v1_plex_checks__check_id__replace_in_radarr_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                check_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplaceBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Queued"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     check_sides_api_v1_plex_checks__check_id__sides_get: {
         parameters: {
             query?: never;
@@ -4638,6 +4755,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Completed"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_replacement_api_v1_radarr_replacements__replacement_id__undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                replacement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Queued"];
                 };
             };
             /** @description Validation Error */

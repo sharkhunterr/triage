@@ -8,7 +8,7 @@ from tests.conftest import Env
 from tests.integration.test_match_fix import audit_actions, corrections, wrong_dune
 from tests.plex_helpers import current, queue_check, run
 from triage.adapters.types import ExternalIds, PlexCandidate, TmdbHit
-from triage.worker import match_fix
+from triage.worker import match_fix, match_replace
 
 DUNE_PART_TWO = "plex://movie/dune-part-two"
 
@@ -16,12 +16,16 @@ DUNE_PART_TWO = "plex://movie/dune-part-two"
 @pytest.fixture(autouse=True)
 def _no_waiting(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(match_fix, "POST_CHECK_WAITS", ())
+    monkeypatch.setattr(match_replace, "FILE_WAITS", ())
 
 
-async def test_a_defined_title_goes_to_plex_and_radarr_is_left_to_fix(owner: AsyncClient, env: Env):
+async def test_a_defined_title_goes_to_plex_and_to_radarr(owner: AsyncClient, env: Env):
     plex, check_id = await wrong_dune(env)  # Radarr: Dune (2021); Plex: Dune (1984)
     await env.settings(tmdb={"api_key": "k"})
-    assert env.fakes.tmdb is not None
+    assert env.fakes.tmdb is not None and env.fakes.radarr is not None
+    radarr = env.fakes.radarr
+    radarr.catalog = {693134: ("Dune: Part Two", 2024), 438631: ("Dune", 2021)}
+    radarr.files_on_disk = {radarr.library[12].path or ""}
     env.fakes.tmdb.hits["dune part two"] = [TmdbHit(693134, "Dune: Part Two", 2024, None, "Paul joins.")]
     env.fakes.tmdb.set(693134, title="Dune : Deuxième partie", year=2024, imdb_id="tt15239678")
     plex.candidates["imdb-tt15239678"] = [PlexCandidate(DUNE_PART_TWO, "Dune: Part Two", 2024, 100)]
@@ -46,24 +50,17 @@ async def test_a_defined_title_goes_to_plex_and_radarr_is_left_to_fix(owner: Asy
     assert plex.items["101"].guid == DUNE_PART_TWO
     (correction,) = await corrections(env)
     assert correction.state == "applied" and correction.target_ids["tmdb"] == 693134
-    assert await audit_actions(env) == [("plex_define", "ok")]
-    # the next check finds Plex holding the defined title: still Radarr's to fix, off the list
-    now = await current(env)
-    assert now is not None and now.outcome == "wrong_match" and now.state == "ignored"
-    assert now.facts["owner_verdict"] == "manager_wrong"
-    assert now.facts["defined"] == {
-        "tmdb": 693134,
-        "imdb": "tt15239678",
-        "title": "Dune : Deuxième partie",
-        "year": 2024,
-    }
-    listed = (await owner.get("/api/v1/plex/checks")).json()["items"]
-    assert listed == []
-    # and it stays so on later checks
-    await queue_check(env, trigger="recheck")
+    actions = await audit_actions(env)
+    assert ("plex_define", "ok") in actions and ("radarr_replace", "ok") in actions
+    # Radarr took the defined title on the same folder: Plex and Radarr agree
+    (movie,) = radarr.library.values()
+    assert movie.tmdb_id == 693134 and movie.has_file
+    now = await current(env, manager_id=movie.id)
+    assert now is not None and now.outcome == "correct"
+    assert (await owner.get("/api/v1/plex/checks")).json()["items"] == []
+    await queue_check(env, trigger="recheck")  # the old Radarr id is gone: nothing comes back
     await run(env)
-    later = await current(env)
-    assert later is not None and later.state == "ignored" and later.facts["defined"]["tmdb"] == 693134
+    assert (await owner.get("/api/v1/plex/checks")).json()["items"] == []
 
 
 async def test_define_is_refused_for_radarr_s_own_title_and_in_observation(owner: AsyncClient, env: Env):

@@ -7,6 +7,7 @@ reaches the network.
 
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -175,6 +176,21 @@ class DemoRadarr:
 
     async def movie(self, movie_id: int) -> RadarrMovie | None:
         return self.library.get(movie_id)
+
+    async def entry(self, movie_id: int) -> dict[str, Any] | None:
+        return None  # the demo never replaces a title
+
+    async def remove_keeping_files(self, movie_id: int) -> None:
+        raise ServiceError("Radarr", "not available in the demo", retryable=False)
+
+    async def lookup(self, tmdb_id: int) -> dict[str, Any] | None:
+        return None
+
+    async def add_at(self, found: dict[str, Any], like: dict[str, Any]) -> RadarrMovie:
+        raise ServiceError("Radarr", "not available in the demo", retryable=False)
+
+    async def rescan(self, movie_id: int) -> None:
+        return None
 
     async def move(self, movie_id: int, root_folder_path: str) -> None:
         if movie_id not in self.library:
