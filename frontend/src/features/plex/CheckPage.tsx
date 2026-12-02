@@ -174,15 +174,11 @@ function Decision({
   canFix: boolean
 }) {
   const t = useT()
-  const manager = managerName(check.kind, t)
   const searchable = canFix && check.outcome !== 'merged'
   const found = useCandidates(check.id, searchable)
   return (
     <Card className="flex flex-col gap-3">
-      <div>
-        <h2 className="font-semibold">{t('plex.decisionTitle')}</h2>
-        <p className="text-sm text-muted">{t('plex.decisionHint', { manager })}</p>
-      </div>
+      <h2 className="font-semibold">{t('plex.decisionTitle')}</h2>
       {searchable && found.isPending ? (
         <Spinner label={t('plex.searching')} />
       ) : (
@@ -196,7 +192,6 @@ function Decision({
             candidates={searchable ? (found.data ?? []) : undefined}
             full
           />
-          {canFix && <p className="text-xs text-muted">{t('plex.fixSafe')}</p>}
         </>
       )}
     </Card>

@@ -1,4 +1,4 @@
-import { Bot, Check, ExternalLink, MapPin, TriangleAlert } from 'lucide-react'
+import { Bot, Check, ExternalLink, MapPin } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import {
   type Candidate,
@@ -47,7 +47,7 @@ export function MatchSlider({
   canFix: boolean
   candidates?: Candidate[]
   aside?: ReactNode
-  full?: boolean // the check's page: the advice and the warning under the line
+  full?: boolean // the check's page
 }) {
   const t = useT()
   const toast = useToast()
@@ -60,7 +60,6 @@ export function MatchSlider({
 
   const judged = check.outcome === 'wrong_match' || check.outcome === 'merged'
   const plexLink = webLink(check.plex_web_url)
-  const managerLink = webLink(check.manager_web_url)
   // 0.5 is no evidence at all (Plex by default): no percentage then
   const sure = confidence != null && confidence > 0.5 ? confidence : null
   const percent = (side: 'manager' | 'plex') => {
@@ -151,28 +150,9 @@ export function MatchSlider({
               (chosen.side === 'manager' ? manager : t('service.plex')))
         }
       />
-      {full && chosen.side === 'manager' && (
-        <p className="text-sm text-muted">{t('plex.slider.managerHow', { manager })}</p>
-      )}
-      {full && chosen.side === 'plex' && verdict === 'manager_wrong' && (
-        <p className="flex items-start gap-2 text-sm text-warning">
-          <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-          {t('plex.fixAgainstEvidence', { manager })}
-        </p>
-      )}
-      <div className="flex items-center justify-between gap-2">
-        <div className="min-w-0">{aside}</div>
-        <div className="flex shrink-0 flex-wrap justify-end gap-2">
-          {chosen.side === 'manager' && managerLink && (
-            <a
-              href={managerLink}
-              target="_blank"
-              rel="noreferrer noopener"
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-medium hover:bg-surface-2"
-            >
-              <ExternalLink className="size-4" aria-hidden /> {t('plex.openIn', { app: manager })}
-            </a>
-          )}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div className="min-w-0 flex-1 basis-32">{aside}</div>
+        <div className="ml-auto flex shrink-0 gap-2">
           {openPlexInstead ? (
             plexLink && (
               <a
@@ -184,7 +164,7 @@ export function MatchSlider({
                   tone,
                 )}
               >
-                <ExternalLink className="size-4" aria-hidden /> {t('plex.openInPlex')}
+                <ExternalLink className="size-4" aria-hidden /> {t('plex.slider.fixPlex')}
               </a>
             )
           ) : (
@@ -204,9 +184,7 @@ export function MatchSlider({
                   ? t('plex.slider.toManager', { manager })
                   : chosen.key === 'split'
                     ? t('plex.slider.split')
-                    : full
-                      ? t('plex.slider.apply', { title: chosen.name })
-                      : t('plex.slider.fixPlex')}
+                    : t('plex.slider.fixPlex')}
             </Button>
           )}
         </div>

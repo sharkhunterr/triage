@@ -138,6 +138,15 @@ function CheckRow({ check, canFix }: { check: CheckSummary; canFix: boolean }) {
       </span>
     </div>
   )
+  const when = (
+    <>
+      <time dateTime={check.checked_at} className="shrink-0 tabular-nums">
+        {intl.formatDate(check.checked_at, { dateStyle: 'short' })}
+      </time>
+      <span aria-hidden>·</span>
+      <span className="shrink-0">{t(`plex.trigger.${check.trigger}`)}</span>
+    </>
+  )
   const meta = (
     <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted">
       <span className={`shrink-0 font-medium ${verdict ? VERDICT_TEXT[verdict] : tone}`}>
@@ -146,11 +155,7 @@ function CheckRow({ check, canFix }: { check: CheckSummary; canFix: boolean }) {
           : t(`plex.outcome.${key}`)}
       </span>
       <span aria-hidden>·</span>
-      <time dateTime={check.checked_at} className="shrink-0 tabular-nums">
-        {intl.formatDate(check.checked_at, { dateStyle: 'short' })}
-      </time>
-      <span aria-hidden>·</span>
-      <span className="shrink-0">{t(`plex.trigger.${check.trigger}`)}</span>
+      {when}
     </p>
   )
   const body = (
@@ -185,7 +190,7 @@ function CheckRow({ check, canFix }: { check: CheckSummary; canFix: boolean }) {
             verdict={verdict}
             confidence={check.confidence}
             canFix={canFix}
-            aside={meta}
+            aside={<p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted">{when}</p>}
           />
         </div>
       </li>

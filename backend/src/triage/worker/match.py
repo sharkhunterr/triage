@@ -124,10 +124,12 @@ async def record(
     completed in place; otherwise a new check supersedes the previous one, which closes if open,
     and inherits its ``auto_fix_blocked`` (and its dismissal, when nothing changed)."""
     current = await current_check(db, target.kind, target.id)
-    # nothing to settle: a correct match, files Plex has not picked up yet (looked at daily), or no
-    # id to compare but the same title and year
+    # nothing to settle: a correct match, files Plex has not picked up yet (looked at daily), no id
+    # to compare but the same title and year, or a merge nothing in Triage can act on (a leftover
+    # copy outside Radarr/Sonarr, or another folder that joined this right title: its own check
+    # carries the decision)
     likely = outcome_kind == mc.CANNOT_VERIFY and outcome.facts.get("reason") == mc.TITLES_AGREE
-    settled = outcome_kind in (mc.CORRECT, mc.NOT_IN_PLEX) or likely
+    settled = outcome_kind in (mc.CORRECT, mc.NOT_IN_PLEX) or likely or _idle_merge(outcome_kind, outcome)
     state = CLOSED if settled and not outcome.request_mismatch else OPEN
     values: dict[str, Any] = {
         "manager_title": target.title[:300],
@@ -181,6 +183,15 @@ async def record(
         await db.flush()
     _logged(check)
     return check
+
+
+def _idle_merge(outcome_kind: str, outcome: mc.Outcome) -> bool:
+    merge = outcome.facts.get("merge")
+    return (
+        outcome_kind == mc.MERGED
+        and isinstance(merge, dict)
+        and merge.get("cause") in (mc.STRAY, mc.JOINED_BY)
+    )
 
 
 def _logged(check: MatchCheck) -> None:

@@ -58,13 +58,17 @@ async def test_two_titles_plex_merged_are_split_and_merged_back(owner: AsyncClie
     assert [(c["action"], c["state"]) for c in history] == [("split", "undone")]
 
 
-async def test_a_leftover_copy_is_not_split(owner: AsyncClient, env: Env):
+async def test_a_leftover_copy_is_not_split_nor_listed(owner: AsyncClient, env: Env):
+    """Nothing in Triage acts on a copy outside Radarr: the check is closed, out of the list."""
     plex, _ = await connect(env)
     two_dunes(env, plex, stray=True)
     await queue_check(env)
     await run(env, minutes=1)
     check = await current(env)
     assert check is not None and check.facts["merge"]["cause"] == "stray"
+    assert check.state == "closed"
+    listed = (await owner.get("/api/v1/plex/checks")).json()["items"]
+    assert check.id not in [c["id"] for c in listed]
     detail = (await owner.get(f"/api/v1/plex/checks/{check.id}")).json()
     assert detail["merge_cause"] == "stray" and "split" not in detail["actions"]
     assert detail["merged_with"] == [

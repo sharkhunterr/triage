@@ -303,7 +303,6 @@ export function Why({ check, sides, verdict }: { check: CheckDetail; sides: Chec
     return { side, own, points: own.reduce((sum, r) => sum + (WEIGHT[r] ?? 1), 0) }
   })
   const max = Math.max(1, ...rows.map((r) => r.points))
-  const folders = sides.reasons.filter((r) => NOT_WEIGHED.has(r))
   return (
     <Card className="flex flex-col gap-4">
       <h2 className="flex items-center gap-2 text-lg font-semibold">
@@ -359,11 +358,6 @@ export function Why({ check, sides, verdict }: { check: CheckDetail; sides: Chec
       </ul>
       {weighed.length === 0 && <p className="text-sm text-muted">{t('plex.noEvidence')}</p>}
       <AiOpinion check={check} manager={manager} />
-      {folders.length > 0 && (
-        <p className="text-xs text-muted">
-          {folders.map((r) => t(`plex.reason.${r}`, values(r))).join(' ')} {t('plex.folderNotWeighed')}
-        </p>
-      )}
     </Card>
   )
 }
@@ -381,20 +375,19 @@ type AiFact = {
 function AiOpinion({ check, manager }: { check: CheckDetail; manager: string }) {
   const t = useT()
   const ai = check.facts.ai as AiFact | undefined
+  if (!ai) return null // not asked (yet): nothing to show
   const title =
     ai?.pick === 'plex'
       ? titled(check.plex?.title, check.plex?.year)
       : titled(check.expected.title, check.expected.year)
   return (
     <section
-      className={cx('rounded-lg border p-3', ai && !ai.error ? 'border-info/40 bg-info/5' : 'border-border')}
+      className={cx('rounded-lg border p-3', !ai.error ? 'border-info/40 bg-info/5' : 'border-border')}
     >
       <h3 className="mb-1 flex items-center gap-2 font-semibold">
         <Bot className="size-4" aria-hidden /> {t('decision.ai')}
       </h3>
-      {!ai ? (
-        <p className="text-sm text-muted">{t('plex.ai.notAsked')}</p>
-      ) : ai.error ? (
+      {ai.error ? (
         <p className="text-sm text-warning">{t('decision.aiError', { error: ai.error })}</p>
       ) : (
         <>
@@ -412,9 +405,7 @@ function AiOpinion({ check, manager }: { check: CheckDetail; manager: string }) 
               {ai.reasoning}
             </blockquote>
           ) : null}
-          <p className="mt-1 text-xs text-muted">
-            {t('plex.ai.hint')} {ai.model ? `· ${ai.model}` : ''}
-          </p>
+          {ai.model ? <p className="mt-1 text-xs text-muted">{ai.model}</p> : null}
         </>
       )}
     </section>
