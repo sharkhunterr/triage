@@ -192,7 +192,8 @@ async def match_replace_undo_job(ctx: JobContext, item: WorkItem) -> None:
     if replacement is None or radarr is None or replacement.state != mf.APPLIED:
         return
     check = await ctx.db.get(MatchCheck, replacement.match_check_id)
-    assert check is not None
+    if check is None:
+        return
     note(title=replacement.new_title or check.manager_title, radarr_id=replacement.new_movie_id)
     actor = str(item.ref.get("actor") or mf.OWNER)
     after = mf.label(replacement.new_title, replacement.new_year)
