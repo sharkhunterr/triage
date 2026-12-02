@@ -18,6 +18,7 @@ from triage.adapters.types import (
 )
 
 SERVICE = "Radarr"
+_REMOVED_FROM_TMDB = "was not found, it may have been removed from TMDb"  # Radarr's lookup answer
 
 
 def parse_movie(data: dict[str, Any]) -> RadarrMovie:
@@ -146,11 +147,12 @@ class RadarrClient:
         )
 
     async def lookup(self, tmdb_id: int) -> dict[str, Any] | None:
-        """The title as Radarr would add it (its TMDB lookup); None when unknown."""
+        """The title as Radarr would add it (its TMDB lookup); None when unknown, including a title
+        TMDB removed (Radarr answers HTTP 500 with its MovieNotFoundException then)."""
         try:
             found = await self._call("GET", "/api/v3/movie/lookup/tmdb", params={"tmdbId": tmdb_id})
         except ServiceError as exc:
-            if exc.missing or exc.message == "not found":
+            if exc.missing or exc.message == "not found" or _REMOVED_FROM_TMDB in exc.message:
                 return None
             raise
         return found if isinstance(found, dict) and found.get("tmdbId") == tmdb_id else None

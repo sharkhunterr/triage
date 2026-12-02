@@ -133,3 +133,16 @@ async def test_a_problem_put_aside_as_radarr_s_mistake_can_still_be_replaced(own
     await run(env)
     (movie,) = env.fakes.radarr.library.values()  # type: ignore[union-attr]
     assert movie.tmdb_id == 18240
+
+
+async def test_nothing_is_removed_when_the_wrong_title_left_tmdb(owner: AsyncClient, env: Env):
+    # it could not be put back if anything failed: the owner fixes it in Radarr
+    check_id = await proposition(env)
+    radarr = env.fakes.radarr
+    assert radarr is not None
+    del radarr.catalog[693327]
+    await owner.post(f"/api/v1/plex/checks/{check_id}/replace-in-radarr", json={})
+    await run(env)
+    assert all(c not in ("remove_keeping_files", "add_at") for c, _ in radarr.calls)
+    assert radarr.library[12].tmdb_id == 693327
+    assert (await replacements(env))[0].error == "previous_gone"

@@ -341,3 +341,20 @@ async def test_radarr_replacement_keeps_files_and_never_searches():
     )
     assert body["addOptions"] == {"searchForMovie": False, "monitor": "movieOnly"}
     assert _json.loads(command.content) == {"name": "RescanMovie", "movieId": 40}
+
+
+async def test_radarr_lookup_of_a_title_tmdb_removed_is_unknown_not_an_outage():
+    # Radarr's answer for a TMDB id that no longer exists (recorded on a real Radarr, 2026-12-02)
+    def removed(request: httpx.Request) -> httpx.Response:
+        tmdb_id = request.url.params["tmdbId"]
+        message = f"Movie with tmdbId {tmdb_id} was not found, it may have been removed from TMDb."
+        if tmdb_id == "351586":
+            return httpx.Response(500, json={"message": message, "description": "MovieNotFoundException"})
+        return httpx.Response(500, json={"message": "Database is locked"})
+
+    radarr = RadarrClient(
+        "http://radarr:7878", "key", httpx.AsyncClient(transport=httpx.MockTransport(removed))
+    )
+    assert await radarr.lookup(351586) is None
+    with pytest.raises(ServiceError):
+        await radarr.lookup(273303)  # any other failure stays an outage

@@ -13,7 +13,7 @@ from typing import Any
 
 from triage.adapters.types import Radarr, ServiceError
 from triage.core import clock
-from triage.core.activity import note, step
+from triage.core.activity import note, skip, step
 from triage.domain import match_check as mc
 from triage.models import MatchCheck, RadarrReplacement, WorkItem
 from triage.worker import match_fix as mf
@@ -29,11 +29,12 @@ FILE_WAITS = (2.0, 5.0, 10.0, 20.0)  # how long Radarr has to find the file agai
 GONE = "movie_gone"  # the movie left Radarr meanwhile
 CHANGED = "changed_meanwhile"  # Radarr no longer holds the wrong title
 REFUSED = "add_refused"  # Radarr refused the right title (already in its library?)
+PREVIOUS_GONE = "previous_gone"  # the wrong title left TMDB: it could not be put back, so nothing is done
 NO_FILE = "file_not_taken"  # Radarr did not find the file under the right title
 RESTORE_FAILED = "restore_failed"  # and the previous title could not be added back: to re-add by hand
 RADARR_ERROR = "radarr_error"
 
-_ERRORS = {REFUSED, NO_FILE, GONE, CHANGED, RESTORE_FAILED}
+_ERRORS = {REFUSED, NO_FILE, GONE, CHANGED, RESTORE_FAILED, PREVIOUS_GONE}
 
 
 async def enqueue_replace(db: Any, check: MatchCheck, tmdb_id: int, actor: str = mf.OWNER) -> WorkItem | None:
@@ -59,13 +60,25 @@ async def swap(
     taken; on failure the entry described by ``like`` comes back. Both titles are looked up and
     the right one checked absent from Radarr before anything is removed. Returns the new movie
     id and the error, if any."""
-    found = await radarr.lookup(tmdb_id)
-    previous = like.get("tmdbId")
-    back = await radarr.lookup(previous) if isinstance(previous, int) else None
-    if found is None or back is None:
-        return None, REFUSED  # nothing touched
-    if any(m.tmdb_id == tmdb_id for m in await radarr.movies()):
-        return None, REFUSED  # already in Radarr, elsewhere: nothing touched
+    with step("radarr_lookup") as looking:
+        try:
+            found = await radarr.lookup(tmdb_id)
+            previous = like.get("tmdbId")
+            back = await radarr.lookup(previous) if isinstance(previous, int) else None
+            present = found is not None and any(m.tmdb_id == tmdb_id for m in await radarr.movies())
+        except ServiceError as exc:
+            looking.detail = exc.message
+            raise
+    # nothing touched in any of these: the activity says why
+    if found is None:
+        skip("radarr_remove", "right_title_unknown")
+        return None, REFUSED
+    if back is None:
+        skip("radarr_remove", PREVIOUS_GONE)  # no way back if anything failed
+        return None, PREVIOUS_GONE
+    if present:
+        skip("radarr_remove", "already_in_radarr")
+        return None, REFUSED
     with step("radarr_remove"):
         await radarr.remove_keeping_files(old_id)
     try:

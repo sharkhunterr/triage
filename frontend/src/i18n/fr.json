@@ -1006,5 +1006,10 @@
   "activity.queue.match_replace_undo": "Remises Radarr",
   "activity.step.radarr_remove": "Retrait de l’entrée Radarr (fichiers gardés)",
   "activity.step.radarr_add": "Ajout du bon titre dans Radarr",
-  "activity.step.radarr_rescan": "Relecture du dossier par Radarr"
+  "activity.step.radarr_rescan": "Relecture du dossier par Radarr",
+  "activity.step.radarr_lookup": "Vérification des deux titres dans Radarr",
+  "activity.skip.previous_gone": "l’ancien titre n’existe plus sur TMDB : impossible de le remettre, rien n’est fait",
+  "activity.skip.right_title_unknown": "Radarr ne connaît pas le bon titre : rien n’est fait",
+  "activity.skip.already_in_radarr": "le bon titre est déjà dans Radarr : rien n’est fait",
+  "plex.replaceError.previous_gone": "l’ancien titre n’existe plus sur TMDB : Triage ne peut pas garantir de le remettre, rien n’a changé. À corriger dans Radarr (supprimer sans les fichiers, puis rajouter le bon titre)"
 }

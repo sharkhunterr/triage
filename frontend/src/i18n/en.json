@@ -1006,5 +1006,10 @@
   "activity.queue.match_replace_undo": "Radarr put-backs",
   "activity.step.radarr_remove": "Removing the Radarr entry (files kept)",
   "activity.step.radarr_add": "Adding the right title in Radarr",
-  "activity.step.radarr_rescan": "Radarr reading the folder again"
+  "activity.step.radarr_rescan": "Radarr reading the folder again",
+  "activity.step.radarr_lookup": "Both titles checked in Radarr",
+  "activity.skip.previous_gone": "the previous title left TMDB: it could not be put back, nothing done",
+  "activity.skip.right_title_unknown": "Radarr does not know the right title: nothing done",
+  "activity.skip.already_in_radarr": "the right title is already in Radarr: nothing done",
+  "plex.replaceError.previous_gone": "the previous title left TMDB: Triage cannot promise to put it back, nothing changed. Fix it in Radarr (remove without the files, then add the right title)"
 }
