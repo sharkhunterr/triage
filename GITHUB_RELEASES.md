@@ -1,3 +1,50 @@
+# v0.14.0
+
+## 🎬 Triage 0.14.0 — matching that weighs both sides, fixes Radarr too, and a new dashboard
+
+### ✨ Features
+
+- **Plex is the wrong side by default** — a wrong match now starts from Plex being wrong, and the
+  file's name, the stored runtimes and the Seerr request weigh in. Merged items are judged too,
+  titles Plex has not picked up yet are hidden, and a title TMDB removed settles the verdict.
+- **A decision line like the sorting's** — from *Radarr is wrong* through *Do nothing* to *Plex is
+  wrong*, with a confidence score and the local AI's opinion. When the evidence misjudged, *No,
+  the other side is wrong* flips it.
+- **See what the file really is** — frames taken from the file, and one media sheet (TMDB, cast,
+  Wikipedia) shared by the sorting and the matching.
+- **Fix Radarr** — when Radarr holds the wrong title, Triage replaces it with the right one: the
+  entry is removed without its files, the right title added on the same folder, and the previous
+  title put back if Radarr does not take the file. Undone from the history. A wrong title TMDB has
+  removed is refused with a clear reason, nothing touched.
+- **Define and split** — when both Plex and Radarr/Sonarr are wrong, search and pick the right title;
+  a Plex item that joined two titles can be split, and merged back to undo.
+- **Another title's poster** — Triage spots a Plex item showing the poster of another title.
+- **Dashboard** — the sorting figures are clearer, and a new *Plex matching* section shows how many
+  titles were checked, the share correctly matched, the corrections of the last 30 days, the open
+  problems by kind and the latest corrections.
+- **Setup wizard** — now in three parts (movie sorting, Plex matching, extras): Plex with its
+  libraries, Sonarr, folder paths with a live preview, the correction mode and the webhooks, then a
+  summary where each line leads back to its step and an optional first Plex check.
+
+### Closed issues
+
+#### New
+
+- `feat` Plex is the wrong side by default; the file's name weighs; merged files judged.
+- `feat` Stored verdicts weigh Plex's TMDB runtime; scans read Seerr requests; vanished TMDB ids.
+- `feat` Matching pages with the decision slider, AI opinion and merged items.
+- `feat` Frames from the file to see what it really is.
+- `feat` One media sheet with cast and frames, in sorting and matching.
+- `feat` Define, when both Plex and Radarr/Sonarr hold the wrong title.
+- `feat` Plex shows another title's poster.
+- `feat` Replace the wrong title in Radarr.
+
+### 🐳 Update
+
+```bash
+docker pull sharkhunterr/triage:0.14.0
+```
+
 # v0.13.0
 
 ## 🎬 Triage 0.13.0 — the Matching pages in Triage's look, and Seerr's missing Plex links
