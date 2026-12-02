@@ -34,6 +34,7 @@ from triage.worker.match_fix import (
     enqueue_undo,
     fixable,
 )
+from triage.worker.match_split import enqueue_split, split_allowed, splittable
 from triage.worker.plex_index import load_index, server_id
 
 router = APIRouter(tags=["plex"], dependencies=[Owner])
@@ -200,6 +201,7 @@ class RequestOut(BaseModel):
 class CorrectionOut(BaseModel):
     id: int
     actor: str
+    action: str = "match"  # match | split (#43)
     state: str
     previous_title: str
     previous_year: int | None
@@ -230,11 +232,23 @@ class CheckSummary(BaseModel):
     confidence: float | None = None  # how sure that verdict is, 0.5 to 1 (#43)
     owner_verdict: str | None = None  # manager_wrong: the owner said Radarr/Sonarr is wrong (#43)
     ai_pick: str | None = None  # the AI's word on which title the file is: manager | plex | unsure
+    merge_cause: str | None = None  # merged: stray | file_of_other | plex_merged | joined_by (#43)
+    can_split: bool = False  # merged: Plex joined two titles, and the mode allows the split
     manager_web_url: str | None = None  # the item in Radarr's or Sonarr's web interface
     poster_url: str | None  # the Radarr/Sonarr poster, as of the check (#39)
 
 
+class MergedWithOut(BaseModel):
+    """Another folder Plex put in this item: whose it is in Radarr/Sonarr, and its own check."""
+
+    folder: str
+    title: str | None = None
+    year: int | None = None
+    check_id: int | None = None
+
+
 class CheckDetail(CheckSummary):
+    merged_with: list[MergedWithOut] = []
     manager_folder: str
     plex_folder: str | None
     mapping: MappingOut | None
@@ -314,6 +328,7 @@ def _summary(
     check: MatchCheck,
     link: Callable[[str], str] | None,
     manager_web: Callable[[MatchCheck], str | None] | None = None,
+    settings: Settings | None = None,
 ) -> CheckSummary:
     items = [i for i in check.plex_items if isinstance(i, dict) and i.get("rating_key") is not None]
     first = _plex_side(items[0]) if items else None
@@ -337,9 +352,16 @@ def _summary(
         confidence=stored_confidence((check.facts or {}).get("judge")),
         owner_verdict=(check.facts or {}).get("owner_verdict"),
         ai_pick=_ai_pick(check.facts),
+        merge_cause=_merge(check.facts).get("cause"),
+        can_split=bool(settings and split_allowed(check, settings)),
         manager_web_url=manager_web(check) if manager_web else None,
         poster_url=_https(_manager_poster(check.facts)),
     )
+
+
+def _merge(facts: object) -> dict[str, Any]:
+    merge = facts.get("merge") if isinstance(facts, dict) else None
+    return merge if isinstance(merge, dict) else {}
 
 
 def _ai_pick(facts: object) -> str | None:
@@ -368,6 +390,8 @@ def _actions(check: MatchCheck, settings: Settings, web_url: str | None) -> list
         actions.append("open_in_plex")
     if settings.match_check.correction_mode != "report" and fixable(check):
         actions.append("fix")
+    if split_allowed(check, settings):
+        actions.append("split")
     return actions
 
 
@@ -420,7 +444,7 @@ async def list_checks(
     )
     link = await _links(settings, adapters)
     return ChecksPage(
-        items=[_summary(c, link, _manager_web(settings)) for c in checks],
+        items=[_summary(c, link, _manager_web(settings), settings) for c in checks],
         total=total,
         page=page,
         size=size,
@@ -432,7 +456,7 @@ async def list_checks(
 async def get_check(check_id: int, db: Db, settings: Settings, adapters: AdaptersDep) -> CheckDetail:
     """A check with its whole chain: request, Radarr/Sonarr item, Plex item(s), and the facts."""
     check = await _check(db, check_id)
-    summary = _summary(check, await _links(settings, adapters), _manager_web(settings))
+    summary = _summary(check, await _links(settings, adapters), _manager_web(settings), settings)
     facts = check.facts or {}
     mapping = facts.get("mapping")
     request = check.request
@@ -440,8 +464,27 @@ async def get_check(check_id: int, db: Db, settings: Settings, adapters: Adapter
         select(PlexCorrection).where(PlexCorrection.match_check_id == check.id).order_by(PlexCorrection.id)
     )
     items = [i for i in check.plex_items if isinstance(i, dict) and i.get("rating_key") is not None]
+    merged_with: list[MergedWithOut] = []
+    for other in _merge(facts).get("others") or []:
+        owner = other.get("owner") if isinstance(other, dict) else None
+        found = None
+        if isinstance(owner, dict) and isinstance(owner.get("id"), int):
+            found = await db.scalar(
+                select(MatchCheck.id).where(
+                    MatchCheck.kind == check.kind, MatchCheck.manager_id == owner["id"], CURRENT
+                )
+            )
+        merged_with.append(
+            MergedWithOut(
+                folder=str(other.get("folder") or ""),
+                title=owner.get("title") if isinstance(owner, dict) else None,
+                year=owner.get("year") if isinstance(owner, dict) else None,
+                check_id=found,
+            )
+        )
     return CheckDetail(
         **summary.model_dump(),
+        merged_with=merged_with,
         manager_folder=check.manager_folder,
         plex_folder=facts.get("plex_folder"),
         mapping=MappingOut(**mapping) if isinstance(mapping, dict) else None,
@@ -707,7 +750,7 @@ async def ignore(check_id: int, db: Db, settings: Settings, adapters: AdaptersDe
     check.state = IGNORED
     await db.commit()
     log.info("plex match problem ignored", extra={"match_check_id": check.id, "outcome": check.outcome})
-    return _summary(check, await _links(settings, adapters), _manager_web(settings))
+    return _summary(check, await _links(settings, adapters), _manager_web(settings), settings)
 
 
 @router.post("/plex/checks/{check_id}/manager-wrong", response_model=CheckSummary)
@@ -722,7 +765,7 @@ async def manager_wrong(check_id: int, db: Db, settings: Settings, adapters: Ada
     check.facts = {**(check.facts or {}), "owner_verdict": MANAGER_WRONG, "owner_at": clock.now().isoformat()}
     await db.commit()
     log.info("plex match put on the manager", extra={"match_check_id": check.id, "outcome": check.outcome})
-    return _summary(check, await _links(settings, adapters), _manager_web(settings))
+    return _summary(check, await _links(settings, adapters), _manager_web(settings), settings)
 
 
 @router.get("/plex/summary", response_model=PlexSummary)
@@ -823,6 +866,21 @@ async def fix(check_id: int, body: FixBody, db: Db, settings: Settings, state: S
     await db.commit()
     state.worker.wake()
     log.info("plex match correction asked", extra={"match_check_id": check.id, "queued": item is not None})
+    return Queued(queued=item is not None)
+
+
+@router.post("/plex/checks/{check_id}/split", status_code=202, response_model=Queued)
+async def split(check_id: int, db: Db, settings: Settings, state: State) -> Queued:
+    """Split in Plex an item that merged two titles, each in its own Radarr/Sonarr folder (#43):
+    queued, applied by the worker, checked, undoable by merging back. Only on the owner's action."""
+    _corrections_allowed(settings)
+    check = await _check(db, check_id)
+    if not splittable(check):
+        raise Conflict("Only two titles Plex merged can be split", code="not_splittable")
+    item = await enqueue_split(db, check)
+    await db.commit()
+    state.worker.wake()
+    log.info("plex split asked", extra={"match_check_id": check.id, "queued": item is not None})
     return Queued(queued=item is not None)
 
 

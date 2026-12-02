@@ -20,7 +20,7 @@ from triage.core.activity import note, step
 from triage.core.settings import AppSettings
 from triage.domain import match_check as mc
 from triage.domain import match_prompt
-from triage.domain.paths import Mapping
+from triage.domain.paths import Mapping, normalize, translate
 from triage.models import MatchCheck, Setting, WorkItem
 from triage.worker import queue
 from triage.worker.plex_index import MAX_AGE, load_index
@@ -300,6 +300,60 @@ async def tmdb_facts(tmdb: Tmdb, target: mc.ManagerItem, plex: PlexItem) -> mc.T
     )
 
 
+OWNERS_AGE = timedelta(minutes=10)  # one read of Radarr's/Sonarr's folders serves a burst or a scan
+_owners: dict[tuple[str, str], tuple[datetime, dict[str, mc.Owner]]] = {}
+
+
+def clear_owners() -> None:
+    _owners.clear()
+
+
+async def owners(adapters: Adapters, settings: AppSettings, kind: str) -> dict[str, mc.Owner] | None:
+    """Every Radarr movie's (Sonarr series') folder as Plex sees it, and whose it is: what tells a
+    merged item's other folder apart (#43). None while the manager does not answer."""
+    manager_url = settings.radarr.url if kind == mc.MOVIE else settings.sonarr.url
+    now = clock.now()
+    cached = _owners.get((kind, manager_url))
+    if cached is not None and now - cached[0] < OWNERS_AGE:
+        return cached[1]
+    mappings = [Mapping(m.plex_prefix, m.manager_prefix) for m in settings.path_mappings]
+    found: dict[str, mc.Owner] = {}
+    try:
+        if kind == mc.MOVIE and adapters.radarr is not None:
+            for m in await adapters.radarr.movies():
+                if m.path:
+                    found[normalize(translate(m.path, mappings, to="plex")[0])] = mc.Owner(
+                        m.id, m.title, m.year
+                    )
+        elif kind == mc.SERIES and adapters.sonarr is not None:
+            for s in await adapters.sonarr.series_list():
+                if s.path:
+                    found[normalize(translate(s.path, mappings, to="plex")[0])] = mc.Owner(
+                        s.id, s.title, s.year
+                    )
+        else:
+            return None
+    except ServiceError as exc:
+        log.warning("Radarr/Sonarr folders unavailable", extra={"error": exc.message})
+        return None
+    _owners[(kind, manager_url)] = (now, found)
+    return found
+
+
+async def settle(
+    adapters: Adapters, settings: AppSettings, chain: mc.Chain, previous: MatchCheck | None
+) -> mc.Outcome:
+    """Compare, then for what needs it: a merged item learns whose its other folders are, a
+    disputed one is weighed with TMDB and the AI (#42, #43)."""
+    outcome = mc.compare(chain)
+    if outcome.kind == mc.MERGED:
+        found = await owners(adapters, settings, chain.item.kind)
+        if found is not None:
+            chain = replace(chain, owners=found)
+            outcome = mc.compare(chain)
+    return await judged(adapters, chain, outcome, settings, previous)
+
+
 async def judged(
     adapters: Adapters,
     chain: mc.Chain,
@@ -449,7 +503,7 @@ async def match_check_job(ctx: JobContext, item: WorkItem) -> None:
                 seerr=seerr,
             )
             previous = await current_check(ctx.db, kind, manager_id)
-            outcome = await judged(adapters, chain, mc.compare(chain), settings, previous)
+            outcome = await settle(adapters, settings, chain, previous)
             plex_step.detail = outcome.kind
     except ServiceError as exc:
         await _outage(ctx.db, ref, exc, target)

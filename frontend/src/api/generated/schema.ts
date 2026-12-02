@@ -634,6 +634,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plex/checks/{check_id}/split": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Split
+         * @description Split in Plex an item that merged two titles, each in its own Radarr/Sonarr folder (#43):
+         *     queued, applied by the worker, checked, undoable by merging back. Only on the owner's action.
+         */
+        post: operations["split_api_v1_plex_checks__check_id__split_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plex/corrections": {
         parameters: {
             query?: never;
@@ -1445,6 +1466,11 @@ export interface components {
             /** Auto Fix Blocked */
             auto_fix_blocked: boolean;
             /**
+             * Can Split
+             * @default false
+             */
+            can_split: boolean;
+            /**
              * Checked At
              * Format: date-time
              */
@@ -1469,6 +1495,13 @@ export interface components {
             /** Manager Web Url */
             manager_web_url?: string | null;
             mapping: components["schemas"]["MappingOut"] | null;
+            /** Merge Cause */
+            merge_cause?: string | null;
+            /**
+             * Merged With
+             * @default []
+             */
+            merged_with: components["schemas"]["MergedWithOut"][];
             /** Outcome */
             outcome: string;
             /** Owner Verdict */
@@ -1531,6 +1564,11 @@ export interface components {
             /** Ai Pick */
             ai_pick?: string | null;
             /**
+             * Can Split
+             * @default false
+             */
+            can_split: boolean;
+            /**
              * Checked At
              * Format: date-time
              */
@@ -1546,6 +1584,8 @@ export interface components {
             manager_id: number;
             /** Manager Web Url */
             manager_web_url?: string | null;
+            /** Merge Cause */
+            merge_cause?: string | null;
             /** Outcome */
             outcome: string;
             /** Owner Verdict */
@@ -1603,6 +1643,11 @@ export interface components {
         };
         /** CorrectionOut */
         CorrectionOut: {
+            /**
+             * Action
+             * @default match
+             */
+            action: string;
             /** Actor */
             actor: string;
             /**
@@ -1632,6 +1677,11 @@ export interface components {
          * @description A correction in the history: what it changed, on which movie or series.
          */
         CorrectionRow: {
+            /**
+             * Action
+             * @default match
+             */
+            action: string;
             /** Actor */
             actor: string;
             /** Check Id */
@@ -2053,6 +2103,20 @@ export interface components {
             locale: string;
             /** Username */
             username: string;
+        };
+        /**
+         * MergedWithOut
+         * @description Another folder Plex put in this item: whose it is in Radarr/Sonarr, and its own check.
+         */
+        MergedWithOut: {
+            /** Check Id */
+            check_id?: number | null;
+            /** Folder */
+            folder: string;
+            /** Title */
+            title?: string | null;
+            /** Year */
+            year?: number | null;
         };
         /** MovieMedia */
         MovieMedia: {
@@ -3759,6 +3823,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SidesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    split_api_v1_plex_checks__check_id__split_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                check_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Queued"];
                 };
             };
             /** @description Validation Error */

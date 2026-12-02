@@ -436,6 +436,11 @@
             "title": "Auto Fix Blocked",
             "type": "boolean"
           },
+          "can_split": {
+            "default": false,
+            "title": "Can Split",
+            "type": "boolean"
+          },
           "checked_at": {
             "format": "date-time",
             "title": "Checked At",
@@ -503,6 +508,25 @@
                 "type": "null"
               }
             ]
+          },
+          "merge_cause": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Merge Cause"
+          },
+          "merged_with": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/MergedWithOut"
+            },
+            "title": "Merged With",
+            "type": "array"
           },
           "outcome": {
             "title": "Outcome",
@@ -729,6 +753,11 @@
             ],
             "title": "Ai Pick"
           },
+          "can_split": {
+            "default": false,
+            "title": "Can Split",
+            "type": "boolean"
+          },
           "checked_at": {
             "format": "date-time",
             "title": "Checked At",
@@ -770,6 +799,17 @@
               }
             ],
             "title": "Manager Web Url"
+          },
+          "merge_cause": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Merge Cause"
           },
           "outcome": {
             "title": "Outcome",
@@ -981,6 +1021,11 @@
       },
       "CorrectionOut": {
         "properties": {
+          "action": {
+            "default": "match",
+            "title": "Action",
+            "type": "string"
+          },
           "actor": {
             "title": "Actor",
             "type": "string"
@@ -1077,6 +1122,11 @@
       "CorrectionRow": {
         "description": "A correction in the history: what it changed, on which movie or series.",
         "properties": {
+          "action": {
+            "default": "match",
+            "title": "Action",
+            "type": "string"
+          },
           "actor": {
             "title": "Actor",
             "type": "string"
@@ -2406,6 +2456,53 @@
           "locale"
         ],
         "title": "Me",
+        "type": "object"
+      },
+      "MergedWithOut": {
+        "description": "Another folder Plex put in this item: whose it is in Radarr/Sonarr, and its own check.",
+        "properties": {
+          "check_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check Id"
+          },
+          "folder": {
+            "title": "Folder",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "folder"
+        ],
+        "title": "MergedWithOut",
         "type": "object"
       },
       "MovieMedia": {
@@ -5935,6 +6032,49 @@
           }
         },
         "summary": "Check Sides",
+        "tags": [
+          "plex"
+        ]
+      }
+    },
+    "/api/v1/plex/checks/{check_id}/split": {
+      "post": {
+        "description": "Split in Plex an item that merged two titles, each in its own Radarr/Sonarr folder (#43):\nqueued, applied by the worker, checked, undoable by merging back. Only on the owner's action.",
+        "operationId": "split_api_v1_plex_checks__check_id__split_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "check_id",
+            "required": true,
+            "schema": {
+              "title": "Check Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Queued"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Split",
         "tags": [
           "plex"
         ]

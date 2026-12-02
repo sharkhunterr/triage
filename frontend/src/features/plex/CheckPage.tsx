@@ -5,7 +5,9 @@ import {
   Columns2,
   ExternalLink,
   EyeOff,
+  FolderOpen,
   History,
+  Merge,
   RefreshCw,
   Undo2,
   X,
@@ -24,7 +26,7 @@ import {
 } from '../../api/plex'
 import { Badge, Button, Card, ErrorState, Spinner, useToast } from '../../design-system'
 import { useT } from '../../i18n'
-import { backFrom, ConfidenceMeter, Poster } from '../decisions/parts'
+import { backFrom, ConfidenceMeter, Poster, useFromHere } from '../decisions/parts'
 import {
   ActionBadge,
   folderName,
@@ -220,8 +222,14 @@ function Corrections({ check }: { check: CheckDetail }) {
           >
             <CorrectionState state={c.state} />
             <span className="min-w-0 flex-1">
-              {titled(c.previous_title, c.previous_year)} →{' '}
-              {c.new_title ? titled(c.new_title, c.new_year) : '—'}
+              {c.action === 'split' ? (
+                t('plex.splitChange', { before: titled(c.previous_title, c.previous_year) })
+              ) : (
+                <>
+                  {titled(c.previous_title, c.previous_year)} →{' '}
+                  {c.new_title ? titled(c.new_title, c.new_year) : '—'}
+                </>
+              )}
               <span className="block text-xs text-muted">
                 {t(c.actor === 'triage' ? 'plex.byTriage' : 'plex.byOwner')} · {when(c.created_at)}
                 {c.error ? ` · ${t(`plex.fixError.${c.error}`)}` : ''}
@@ -341,6 +349,54 @@ function Header({
   )
 }
 
+/** A merged item (#43): what else Plex put in it, whose it is, and what settles it — a leftover copy
+ * to delete, the file of another title to fix in Radarr/Sonarr, two titles to split in Plex, or the
+ * other folder's own check. */
+function MergeAdvice({ check }: { check: CheckDetail }) {
+  const t = useT()
+  const here = useFromHere()
+  const manager = managerName(check.kind, t)
+  const cause = check.merge_cause
+  if (check.outcome !== 'merged' || !cause) return null
+  const first = check.merged_with[0]
+  const other = first?.title ? titled(first.title, first.year) : folderName(first?.folder ?? '')
+  return (
+    <Card className="flex flex-col gap-3">
+      <h2 className="flex items-center gap-2 text-lg font-semibold">
+        <Merge className="size-5" aria-hidden /> {t('plex.merge.title')}
+      </h2>
+      <p className="text-sm">
+        {t(`plex.merge.${cause}`, {
+          manager,
+          other,
+          folder: folderName(first?.folder ?? ''),
+          plex: titled(check.plex?.title, check.plex?.year),
+        })}
+      </p>
+      <ul className="flex flex-col gap-1.5 text-sm">
+        {check.merged_with.map((m) => (
+          <li key={m.folder} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <FolderOpen className="size-4 shrink-0 text-muted" aria-hidden />
+            <code className="min-w-0 break-all text-xs">{folderName(m.folder)}</code>
+            <span className="text-xs text-muted">
+              {m.title ? `${manager} · ${titled(m.title, m.year)}` : t('plex.merge.noOwner', { manager })}
+            </span>
+            {m.check_id != null && (
+              <Link
+                to={`/plex/checks/${m.check_id}`}
+                state={here}
+                className="text-xs font-medium text-accent hover:underline"
+              >
+                {t('plex.merge.open', { title: titled(m.title, m.year) })}
+              </Link>
+            )}
+          </li>
+        ))}
+      </ul>
+    </Card>
+  )
+}
+
 /** The page's tools, by the back link like a movie's "Analyze": check again, open in Plex or in
  * Radarr/Sonarr, and dismiss what the decision line does not cover. */
 function Tools({ check, decides }: { check: CheckDetail; decides: boolean }) {
@@ -429,6 +485,7 @@ export function PlexCheckPage() {
         <Tools check={check} decides={decides} />
       </div>
       <Header check={check} sides={sides.data} verdict={verdict} confidence={confidence} />
+      <MergeAdvice check={check} />
       {decides && <Decision check={check} verdict={verdict} confidence={confidence} canFix={canFix} />}
       {verdict && sides.data && <Why check={check} sides={sides.data} verdict={verdict} />}
       <Card className="flex flex-col gap-3">

@@ -1,6 +1,13 @@
 import { Bot, Check, ExternalLink, MapPin, TriangleAlert } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
-import { type Candidate, type CheckSummary, useFix, useIgnore, useManagerWrong } from '../../api/plex'
+import {
+  type Candidate,
+  type CheckSummary,
+  useFix,
+  useIgnore,
+  useManagerWrong,
+  useSplit,
+} from '../../api/plex'
 import { Button, cx, useToast } from '../../design-system'
 import { useT } from '../../i18n'
 import { TrackSlider, type TrackStop } from '../review/TrackSlider'
@@ -19,7 +26,7 @@ export const decidable = (check: CheckSummary, canFix: boolean) =>
   check.state === 'open' &&
   (check.outcome === 'wrong_match' ||
     (check.outcome === 'unmatched' && canFix) ||
-    (check.outcome === 'merged' && Boolean(check.verdict)))
+    (check.outcome === 'merged' && (Boolean(check.verdict) || check.can_split)))
 
 /** The decision on a Plex problem, like a movie's library line (#43): "Do nothing" in the middle
  * (the pin), "Radarr/Sonarr is wrong" on the left, the titles Plex can take for Radarr's ids on the
@@ -48,6 +55,7 @@ export function MatchSlider({
   const fix = useFix()
   const ignore = useIgnore()
   const putOnManager = useManagerWrong()
+  const split = useSplit()
   const [picked, setPicked] = useState<number | null>(null)
 
   const judged = check.outcome === 'wrong_match' || check.outcome === 'merged'
@@ -63,12 +71,14 @@ export function MatchSlider({
   // the right side: the titles Plex's search found, else Radarr's own title (Plex picks the match)
   const targets: { key: string; name: string; guid?: string }[] =
     check.outcome === 'merged'
-      ? []
+      ? check.can_split
+        ? [{ key: 'split', name: t('plex.slider.split') }]
+        : []
       : candidates
         ? candidates.map((c) => ({ key: c.guid, name: titled(c.title, c.year), guid: c.guid }))
         : [{ key: 'expected', name: titled(check.expected.title, check.expected.year) }]
   const sides: { side: Side; key: string; name: string; guid?: string }[] = [
-    ...(judged
+    ...(judged && check.merge_cause !== 'plex_merged'
       ? [{ side: 'manager' as Side, key: 'manager', name: t('plex.slider.managerWrong', { manager }) }]
       : []),
     { side: 'nothing', key: 'nothing', name: t('plex.slider.nothing') },
@@ -108,9 +118,10 @@ export function MatchSlider({
     if (chosen.side === 'nothing') ignore.mutate(check.id, done(t('plex.leftAsIs')))
     else if (chosen.side === 'manager')
       putOnManager.mutate(check.id, done(t('plex.putOnManager', { manager })))
+    else if (chosen.key === 'split') split.mutate(check.id, done(t('plex.splitQueued')))
     else if (canFix) fix.mutate({ id: check.id, candidate: chosen.guid }, done(t('plex.fixQueued')))
   }
-  const busy = fix.isPending || ignore.isPending || putOnManager.isPending
+  const busy = fix.isPending || ignore.isPending || putOnManager.isPending || split.isPending
   const tone =
     chosen.side === 'manager'
       ? 'border-warning/50 bg-warning/15 text-warning hover:bg-warning/25'
@@ -118,7 +129,7 @@ export function MatchSlider({
         ? 'border-info/50 bg-info/15 text-info hover:bg-info/25'
         : 'border-border'
   // the Plex side without a mode that corrects: the owner fixes it in Plex itself
-  const openPlexInstead = chosen.side === 'plex' && !canFix
+  const openPlexInstead = chosen.side === 'plex' && chosen.key !== 'split' && !canFix
 
   return (
     <div className="flex w-full flex-col gap-2">
@@ -191,9 +202,11 @@ export function MatchSlider({
                 ? t('plex.slider.leave')
                 : chosen.side === 'manager'
                   ? t('plex.slider.toManager', { manager })
-                  : full
-                    ? t('plex.slider.apply', { title: chosen.name })
-                    : t('plex.slider.fixPlex')}
+                  : chosen.key === 'split'
+                    ? t('plex.slider.split')
+                    : full
+                      ? t('plex.slider.apply', { title: chosen.name })
+                      : t('plex.slider.fixPlex')}
             </Button>
           )}
         </div>

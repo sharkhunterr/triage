@@ -12,7 +12,7 @@ from datetime import datetime
 from typing import Any
 
 from triage.adapters.types import ExternalIds, PlexItem, PlexLibrary, SeerrMedia
-from triage.domain.match_judge import Judgement, judge, normalize_title
+from triage.domain.match_judge import MANAGER_WRONG, Judgement, judge, normalize_title, stored_verdict
 from triage.domain.paths import Mapping, is_under, normalize, translate
 
 MOVIE, SERIES = "movie", "series"
@@ -171,6 +171,15 @@ class TmdbFacts:
 
 
 @dataclass(frozen=True)
+class Owner:
+    """The Radarr movie or Sonarr series a folder belongs to."""
+
+    id: int
+    title: str
+    year: int | None = None
+
+
+@dataclass(frozen=True)
 class Chain:
     item: ManagerItem
     request: RequestRef | None
@@ -182,6 +191,7 @@ class Chain:
     seerr: SeerrMedia | None = None  # the title in Seerr, available, with or without its Plex link
     tmdb: TmdbFacts | None = None  # what TMDB says of both titles, for a disputed movie
     ai_pick: str | None = None  # the AI's word on which title the file is: manager | plex (#43)
+    owners: dict[str, Owner] | None = None  # Radarr/Sonarr folders as Plex sees them (merged items)
 
 
 @dataclass(frozen=True)
@@ -257,10 +267,13 @@ def compare(chain: Chain) -> Outcome:
     tmdb = chain.tmdb or TmdbFacts()
     if others:
         facts["other_folders"] = others
-        if disputed(item, plex):  # the file of this folder joined another title's item
+        contested = disputed(item, plex)
+        if contested:  # the file of this folder joined another title's item
             facts["judge"] = judge_items(
                 item, plex, tmdb, requested=requested, merged=True, ai_pick=chain.ai_pick
             ).as_dict()
+        if chain.owners is not None:
+            facts["merge"] = merge_facts(others, chain.owners, contested, facts.get("judge"))
         return done(MERGED)
     if plex.unmatched:
         return done(UNMATCHED)
@@ -271,6 +284,48 @@ def compare(chain: Chain) -> Outcome:
         return done(CORRECT)
     facts["judge"] = judge_items(item, plex, tmdb, requested=requested, ai_pick=chain.ai_pick).as_dict()
     return done(WRONG_MATCH)
+
+
+# Why Plex holds this folder in another title's item (#43), and so what settles it
+STRAY = "stray"  # another folder is no Radarr/Sonarr item's: a leftover copy to delete
+FILE_OF_OTHER = "file_of_other"  # this folder's file is the other title: Radarr/Sonarr hold the wrong one
+PLEX_MERGED = "plex_merged"  # two titles, each in its own folder, merged by Plex: split it in Plex
+JOINED_BY = "joined_by"  # Plex shows this title; another item's folder joined it: settled on that item
+
+
+def owner_of(folder: str, owners: dict[str, Owner]) -> Owner | None:
+    """The Radarr/Sonarr item whose folder this is, or holds it."""
+    path = normalize(folder)
+    if path in owners:
+        return owners[path]
+    return next((o for f, o in owners.items() if is_under(path, f)), None)
+
+
+def merge_facts(
+    others: list[str], owners: dict[str, Owner], contested: bool, judged: dict[str, Any] | None
+) -> dict[str, Any]:
+    """What a merged item holds besides this folder, and why: a folder no Radarr/Sonarr item owns
+    is a leftover copy; otherwise the evidence says whether this folder's file is the other title
+    (fix Radarr/Sonarr) or Plex joined two titles (split it); when Plex shows this very title, the
+    other folder's own check settles it."""
+    listed: list[dict[str, Any]] = []
+    for folder in others:
+        owner = owner_of(folder, owners)
+        listed.append(
+            {
+                "folder": folder,
+                "owner": {"id": owner.id, "title": owner.title, "year": owner.year} if owner else None,
+            }
+        )
+    if any(o["owner"] is None for o in listed):
+        cause = STRAY
+    elif not contested:
+        cause = JOINED_BY
+    elif stored_verdict(judged) == MANAGER_WRONG:
+        cause = FILE_OF_OTHER
+    else:
+        cause = PLEX_MERGED
+    return {"cause": cause, "others": listed}
 
 
 TITLES_AGREE = "titles_agree"  # no id to compare, but the same title and year: probably right

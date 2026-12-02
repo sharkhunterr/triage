@@ -23,10 +23,12 @@ export function CorrectionRow({ correction: c }: { correction: Row }) {
           {titled(c.title, c.year)}
         </Link>
         <p className="text-xs text-muted">
-          {t('history.plexChange', {
-            before: titled(c.previous_title, c.previous_year),
-            after: c.new_title ? titled(c.new_title, c.new_year) : '—',
-          })}
+          {c.action === 'split'
+            ? t('plex.splitChange', { before: titled(c.previous_title, c.previous_year) })
+            : t('history.plexChange', {
+                before: titled(c.previous_title, c.previous_year),
+                after: c.new_title ? titled(c.new_title, c.new_year) : '—',
+              })}
         </p>
         <p className="text-xs text-muted">
           {t(c.actor === 'triage' ? 'plex.byTriage' : 'plex.byOwner')} · {time}

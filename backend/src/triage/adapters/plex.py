@@ -231,6 +231,15 @@ class PlexClient:
         """Write: put an item back to unmatched (undo of a correction of an unmatched item)."""
         await self._call("PUT", f"/library/metadata/{quote(rating_key, safe='')}/unmatch")
 
+    async def split(self, rating_key: str) -> None:
+        """Write: split an item that merged several titles' files — Plex's own "Split" (#43)."""
+        await self._call("PUT", f"/library/metadata/{quote(rating_key, safe='')}/split")
+
+    async def merge(self, rating_key: str, others: list[str]) -> None:
+        """Write: merge items back into one (the undo of a split) — Plex's own "Merge"."""
+        ids = ",".join(quote(k, safe="") for k in others)
+        await self._call("PUT", f"/library/metadata/{quote(rating_key, safe='')}/merge", {"ids": ids})
+
     def web_url(self, rating_key: str, server_id: str) -> str:
         key = quote(f"/library/metadata/{rating_key}", safe="")
         return f"{self._base}/web/index.html#!/server/{quote(server_id, safe='')}/details?key={key}"

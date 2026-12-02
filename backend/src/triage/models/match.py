@@ -70,6 +70,9 @@ class PlexCorrection(Base):
     new_title: Mapped[str | None] = mapped_column(String(300))
     new_year: Mapped[int | None]
     actor: Mapped[str] = mapped_column(String(8))  # owner | triage
+    # match: the item's match changed; split: an item that merged two titles split apart (#43)
+    action: Mapped[str] = mapped_column(String(8), default="match", server_default="match")
+    split_keys: Mapped[list[Any] | None] = mapped_column(default=None)  # the parts a split made
     state: Mapped[str] = mapped_column(String(12))  # applied | failed | undone | undo_failed
     error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime]

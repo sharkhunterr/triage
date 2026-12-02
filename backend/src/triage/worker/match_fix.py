@@ -305,6 +305,11 @@ async def match_undo_job(ctx: JobContext, item: WorkItem) -> None:
     assert check is not None
     note(title=check.manager_title, radarr_id=check.manager_id if check.kind == mc.MOVIE else None)
     actor = str(item.ref.get("actor") or OWNER)
+    if correction.action == "split":  # a split is undone by merging its parts back (#43)
+        from triage.worker.match_split import undo_split  # a cycle otherwise
+
+        await undo_split(ctx, correction, check, actor)
+        return
     previous = correction.previous_guid
 
     def restored(found: PlexItem) -> bool:

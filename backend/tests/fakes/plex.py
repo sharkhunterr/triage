@@ -88,7 +88,7 @@ class FakePlex:
 
     @property
     def writes(self) -> list[tuple[str, Any]]:
-        return [(call, arg) for call, arg in self.calls if call in ("match", "unmatch")]
+        return [(call, arg) for call, arg in self.calls if call in ("match", "unmatch", "split", "merge")]
 
     # ------------------------------------------------------------------ reads
     async def check(self) -> ServiceCheck:
@@ -135,6 +135,42 @@ class FakePlex:
         if item is None:
             raise ServiceError("Plex", "not found", retryable=False)
         self.items[rating_key] = replace(item, guid=f"local://{rating_key}", ids=ExternalIds())
+
+    async def split(self, rating_key: str) -> None:
+        """Like Plex: the item keeps its first folder; each other folder becomes an item of its
+        own, not matched yet (Plex's agent matches it a moment later). ``ignore_matches``: no-op."""
+        self._guard("split", rating_key)
+        item = self.items.get(rating_key)
+        if item is None:
+            raise ServiceError("Plex", "not found", retryable=False)
+        if self.ignore_matches or len(item.folders) < 2:
+            return
+        self.items[rating_key] = replace(item, folders=item.folders[:1], files=item.files[:1])
+        for n, folder in enumerate(item.folders[1:], start=1):
+            key = f"{rating_key}{n:02d}"
+            name = folder.rstrip("/").rsplit("/", 1)[-1]
+            self.items[key] = replace(
+                item,
+                rating_key=key,
+                title=name,
+                year=None,
+                guid=f"local://{key}",
+                ids=ExternalIds(),
+                folders=(folder,),
+                files=(),
+            )
+
+    async def merge(self, rating_key: str, others: list[str]) -> None:
+        self._guard("merge", {"rating_key": rating_key, "ids": list(others)})
+        item = self.items.get(rating_key)
+        if item is None:
+            raise ServiceError("Plex", "not found", retryable=False)
+        folders = list(item.folders)
+        for key in others:
+            other = self.items.pop(key, None)
+            if other is not None:
+                folders += [f for f in other.folders if f not in folders]
+        self.items[rating_key] = replace(item, folders=tuple(folders))
 
     async def poster(self, rating_key: str) -> tuple[bytes, str] | None:
         self._guard("poster", rating_key)

@@ -952,5 +952,17 @@
   "plex.chip.ai_names_plex": "Avis de l'IA",
   "plex.chip.ai_names_manager": "Avis de l'IA",
   "plex.reason.ai_names_plex": "L'IA pense que le fichier est le titre de Plex.",
-  "plex.reason.ai_names_manager": "L'IA pense que le fichier est le titre de {manager}."
+  "plex.reason.ai_names_manager": "L'IA pense que le fichier est le titre de {manager}.",
+  "plex.slider.split": "Séparer dans Plex",
+  "plex.splitQueued": "Séparation demandée : Triage vérifie le résultat dans Plex.",
+  "plex.splitChange": "Séparé de {before}",
+  "plex.merge.stray": "Le dossier « {folder} » n'appartient à aucun titre de {manager} : c'est sans doute une copie en double. Supprimez-le (Triage ne supprime jamais de fichiers) ; Plex retirera ensuite ce fichier.",
+  "plex.merge.file_of_other": "Le fichier de ce dossier est {plex}, pas le titre de {manager} : dans {manager}, supprimez ce fichier puis relancez la recherche du bon titre.",
+  "plex.merge.plex_merged": "Plex a réuni ce dossier avec celui de {other}, un autre titre : séparez-les dans Plex.",
+  "plex.merge.joined_by": "Plex affiche bien ce titre, mais le dossier de {other} l'a rejoint : c'est sur la fiche de {other} que cela se règle.",
+  "plex.merge.title": "Ce que Plex a réuni",
+  "plex.merge.open": "Voir la fiche de {title}",
+  "plex.merge.noOwner": "dans aucun titre de {manager}",
+  "work.match_split": "Séparation dans Plex",
+  "activity.queue.match_split": "Séparations Plex"
 }

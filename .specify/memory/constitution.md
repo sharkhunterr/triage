@@ -1,6 +1,25 @@
 <!--
 SYNC IMPACT REPORT
 ==================
+Version change: 1.1.0 → 1.2.0 (2026-12-02)
+Bump rationale: MINOR — guidance materially expanded (GitLab #43). Besides an item's match, Triage
+MAY split a Plex item that wrongly merged two titles, each in its own Radarr/Sonarr folder, under
+the same guarantees as match changes; undone by merging the parts back. Never automatic.
+
+Modified principles:
+  I.    Human Authority & Safe Automation — allowed Plex changes are "an item's match" AND "the
+        split of an item that merged two titles"; a split is traceable, reversible (merge back),
+        and only ever on the user's explicit action.
+Added sections: none. Removed sections: none.
+
+Templates requiring updates:
+  ✅ .specify/templates/plan-template.md — reviewed; the gate I wording ("Plex match changes")
+     covers splits as Plex changes; no change required.
+  ✅ .specify/templates/spec-template.md, tasks-template.md, CLAUDE.md — reviewed; no change.
+
+Deferred items / TODOs: None.
+
+Previous report (1.1.0, 2026-11-29):
 Version change: 1.0.0 → 1.1.0 (2026-11-29)
 Bump rationale: MINOR — guidance materially expanded for feature 002 (Plex match check, GitLab
 #35). Triage now reads Sonarr and Plex and MAY change one more thing, an item's Plex match,
@@ -93,12 +112,14 @@ Triage automates the obvious and leaves the doubtful to a human.
   and the user MUST be notified.
 - Triage MUST NEVER delete, move, rename, or re-import media files itself, and MUST NEVER
   remove an item from Radarr or Sonarr. It MAY change exactly two things: a movie's root folder
-  in Radarr (and the file move Radarr performs for it), and the match of an item in Plex (which
-  title Plex associates with the files). It MUST NOT change anything in Sonarr or in the request
-  portal.
-- Every move and every Plex match change MUST be traceable (previous state, new state, actor,
-  date) and MUST be reversible from the interface (move back or to another category; put back
-  the previous Plex match).
+  in Radarr (and the file move Radarr performs for it), and how Plex presents the files — the
+  match of an item (which title Plex associates with the files) and the split of an item that
+  wrongly merged two titles each in its own Radarr/Sonarr folder. It MUST NOT change anything in
+  Sonarr or in the request portal.
+- Every move and every Plex change MUST be traceable (previous state, new state, actor, date)
+  and MUST be reversible from the interface (move back or to another category; put back the
+  previous Plex match; merge the parts of a split back).
+- A Plex split MUST only ever follow the user's explicit action, never an automatic mode.
 - A Plex match MAY be changed automatically only when the target is certain — the same external
   identifier on both sides — and only if the user chose the automatic correction mode; otherwise
   only on the user's explicit action. Scans MUST NEVER change anything by themselves.
@@ -295,4 +316,4 @@ governs specifications, plans, tasks, and implementations.
 - Every specification and plan review MUST verify compliance with the applicable principles.
 - Complexity or deviation MUST be justified in writing, or the change MUST be simplified.
 
-**Version**: 1.1.0 | **Ratified**: 2026-11-08 | **Last Amended**: 2026-11-29
+**Version**: 1.2.0 | **Ratified**: 2026-11-08 | **Last Amended**: 2026-12-02

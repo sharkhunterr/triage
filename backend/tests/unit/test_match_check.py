@@ -242,3 +242,33 @@ def test_tmdb_s_word_on_both_titles_enters_the_judgement():
     assert told.facts["judge"]["reasons"] == ["file_year_plex"]  # both runtimes fit: no runtime hint
     gone = compare(replace(chain, tmdb=mc.TmdbFacts(manager_gone=True)))
     assert "tmdb_gone_manager" in gone.facts["judge"]["reasons"]
+
+
+def test_a_merged_item_tells_why_and_what_settles_it():
+    """Soyez sympas (a leftover copy), Chocolat (the file of another title), two titles Plex joined,
+    and Rogue One (another folder joined Plex's right item)."""
+    dune = movie(tmdb=438631)
+    owners = {"/data/movies/Dune (2021)": mc.Owner(12, "Dune", 2021)}
+    joined = plex_movie("101", "Dune", 1984, "/data/movies/Dune (2021)", "/data/movies/Dune (1984)", tmdb=841)
+    index = LibraryIndex.build([FILMS], [joined])
+    chain = build_chain(dune, None, index, MAPPINGS)
+    assert "merge" not in compare(chain).facts  # without Radarr's folders, no cause told
+
+    stray = compare(replace(chain, owners=owners)).facts["merge"]
+    assert stray["cause"] == mc.STRAY
+    assert stray["others"] == [{"folder": "/data/movies/Dune (1984)", "owner": None}]
+
+    both = {**owners, "/data/movies/Dune (1984)": mc.Owner(13, "Dune", 1984)}
+    merged = compare(replace(chain, owners=both)).facts
+    assert merged["judge"]["verdict"] == "plex_wrong"  # nothing in the file speaks against Radarr
+    assert merged["merge"]["cause"] == mc.PLEX_MERGED
+    assert merged["merge"]["others"][0]["owner"] == {"id": 13, "title": "Dune", "year": 1984}
+
+    wrong_file = compare(replace(chain, owners=both, tmdb=mc.TmdbFacts(manager_gone=True))).facts
+    assert wrong_file["merge"]["cause"] == mc.FILE_OF_OTHER
+
+    right = plex_movie(
+        "101", "Dune", 2021, "/data/movies/Dune (2021)", "/data/movies/Dune (1984)", tmdb=438631
+    )
+    chain = build_chain(dune, None, LibraryIndex.build([FILMS], [right]), MAPPINGS)
+    assert compare(replace(chain, owners=both)).facts["merge"]["cause"] == mc.JOINED_BY

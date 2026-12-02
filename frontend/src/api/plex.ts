@@ -178,6 +178,15 @@ export function useFix() {
   })
 }
 
+/** Split in Plex an item that merged two titles (#43): checked and undoable like a correction. */
+export function useSplit() {
+  const after = useAfterWork()
+  return useMutation({
+    mutationFn: (id: number) => api<{ queued: boolean }>(`/plex/checks/${id}/split`, { method: 'POST' }),
+    onSuccess: () => after(),
+  })
+}
+
 export function useUndoCorrection() {
   const after = useAfterWork()
   return useMutation({

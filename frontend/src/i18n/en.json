@@ -952,5 +952,17 @@
   "plex.chip.ai_names_plex": "The AI's opinion",
   "plex.chip.ai_names_manager": "The AI's opinion",
   "plex.reason.ai_names_plex": "The AI thinks the file is Plex's title.",
-  "plex.reason.ai_names_manager": "The AI thinks the file is {manager}'s title."
+  "plex.reason.ai_names_manager": "The AI thinks the file is {manager}'s title.",
+  "plex.slider.split": "Split in Plex",
+  "plex.splitQueued": "Split asked: Triage checks the result in Plex.",
+  "plex.splitChange": "Split from {before}",
+  "plex.merge.stray": "The folder “{folder}” belongs to no {manager} title: most likely a leftover copy. Delete it (Triage never deletes files); Plex then drops that file.",
+  "plex.merge.file_of_other": "This folder's file is {plex}, not {manager}'s title: in {manager}, delete that file, then search for the right title again.",
+  "plex.merge.plex_merged": "Plex joined this folder with {other}'s, another title: split them in Plex.",
+  "plex.merge.joined_by": "Plex shows this very title, but {other}'s folder joined it: it is settled on {other}'s check.",
+  "plex.merge.title": "What Plex joined",
+  "plex.merge.open": "Open {title}'s check",
+  "plex.merge.noOwner": "in no {manager} title",
+  "work.match_split": "Split in Plex",
+  "activity.queue.match_split": "Plex splits"
 }

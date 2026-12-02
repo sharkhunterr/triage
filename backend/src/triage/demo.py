@@ -400,6 +400,27 @@ class DemoPlex:
             raise ServiceError("Plex", "not found", retryable=False)
         self.items[rating_key] = replace(item, guid=f"local://{rating_key}", ids=ExternalIds())
 
+    async def split(self, rating_key: str) -> None:
+        item = self.items.get(rating_key)
+        if item is None:
+            raise ServiceError("Plex", "not found", retryable=False)
+        self.items[rating_key] = replace(item, folders=item.folders[:1])
+        for n, folder in enumerate(item.folders[1:], start=1):
+            key = f"{rating_key}{n:02d}"
+            self.items[key] = replace(
+                item, rating_key=key, guid=f"local://{key}", ids=ExternalIds(), folders=(folder,)
+            )
+
+    async def merge(self, rating_key: str, others: list[str]) -> None:
+        item = self.items.get(rating_key)
+        if item is None:
+            raise ServiceError("Plex", "not found", retryable=False)
+        folders = list(item.folders)
+        for key in others:
+            other = self.items.pop(key, None)
+            folders += [f for f in (other.folders if other else ()) if f not in folders]
+        self.items[rating_key] = replace(item, folders=tuple(folders))
+
     async def poster(self, rating_key: str) -> tuple[bytes, str] | None:
         return None  # no artwork here: the interface shows its placeholder
 
