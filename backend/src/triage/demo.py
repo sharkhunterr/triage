@@ -28,6 +28,7 @@ from triage.adapters.types import (
     ServiceError,
     SonarrSeries,
     TmdbDetails,
+    TmdbHit,
 )
 from triage.core.settings import (
     AppSettings,
@@ -228,6 +229,9 @@ class DemoSeerr:
 class DemoTmdb:
     async def check(self) -> ServiceCheck:
         return ServiceCheck(True, "TMDB (demo)")
+
+    async def search(self, query: str, year: int | None = None) -> list[TmdbHit]:
+        return []  # no search in the demo
 
     async def details(self, tmdb_id: int) -> TmdbDetails:
         sample = next((s for s in SAMPLES if s.id * 100 == tmdb_id), None)

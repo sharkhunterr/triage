@@ -146,6 +146,15 @@ class PlexCandidate:
 
 
 @dataclass(frozen=True)
+class CastMember:
+    """An actor of a title, as TMDB lists them (billing order)."""
+
+    name: str
+    character: str | None = None
+    photo: str | None = None  # TMDB profile path, behind https://image.tmdb.org/t/p/<size>
+
+
+@dataclass(frozen=True)
 class TmdbDetails:
     genres: tuple[str, ...] = ()
     keywords: tuple[str, ...] = ()
@@ -159,6 +168,19 @@ class TmdbDetails:
     runtime: int | None = None  # minutes
     poster_url: str | None = None
     year: int | None = None  # of the release date
+    cast: tuple[CastMember, ...] = ()  # the first-billed actors (#45)
+    imdb_id: str | None = None
+
+
+@dataclass(frozen=True)
+class TmdbHit:
+    """A movie found by a TMDB search (#46)."""
+
+    tmdb_id: int
+    title: str
+    year: int | None = None
+    poster_url: str | None = None
+    overview: str | None = None
 
 
 @dataclass(frozen=True)
@@ -258,6 +280,7 @@ class Plex(Protocol):
 class Tmdb(Protocol):
     async def check(self) -> ServiceCheck: ...
     async def details(self, tmdb_id: int) -> TmdbDetails: ...
+    async def search(self, query: str, year: int | None = None) -> list[TmdbHit]: ...
 
 
 class Wiki(Protocol):

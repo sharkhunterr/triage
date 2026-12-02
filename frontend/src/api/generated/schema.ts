@@ -391,6 +391,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/movies/{radarr_id}/frames": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Movie Frames
+         * @description Still images of a Radarr movie's file, when Plex has it; none otherwise (not downloaded yet,
+         *     not in Plex, Plex not connected).
+         */
+        get: operations["movie_frames_api_v1_movies__radarr_id__frames_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/movies/{radarr_id}/lock": {
         parameters: {
             query?: never;
@@ -420,8 +441,7 @@ export interface paths {
         };
         /**
          * Movie Media
-         * @description A few TMDB stills, to see at a glance whether Radarr matched the right movie. Best effort:
-         *     without TMDB there are none.
+         * @description The TMDB sheet of a Radarr movie, to see at a glance whether Radarr matched the right one.
          */
         get: operations["movie_media_api_v1_movies__radarr_id__media_get"];
         put?: never;
@@ -530,6 +550,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plex/checks/{check_id}/define": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Define
+         * @description Both Plex and Radarr hold a wrong title (#46): Plex takes the one the owner found on TMDB
+         *     (queued, checked, undoable like any correction); Radarr is left to fix there, marked so.
+         */
+        post: operations["define_api_v1_plex_checks__check_id__define_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plex/checks/{check_id}/fix": {
         parameters: {
             query?: never;
@@ -559,8 +600,7 @@ export interface paths {
         };
         /**
          * Check Frames
-         * @description Still images of the file of a Plex problem (#44), to see which title it really is. Taken
-         *     on the first visit (a few seconds), kept on disk; none when turned off in the settings.
+         * @description Still images of the file of a Plex problem (#44), to see which title it really is.
          */
         get: operations["check_frames_api_v1_plex_checks__check_id__frames_get"];
         put?: never;
@@ -726,7 +766,7 @@ export interface paths {
         };
         /**
          * Plex Frame
-         * @description One frame already taken (``check_frames``): read from Triage's disk only.
+         * @description One frame already taken: read from Triage's disk only.
          */
         get: operations["plex_frame_api_v1_plex_frames__part_id___count___index__get"];
         put?: never;
@@ -1296,6 +1336,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/titles/movie/{tmdb_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Movie Title
+         * @description A movie's TMDB sheet: overview, stills, the first-billed actors with their photos.
+         */
+        get: operations["movie_title_api_v1_titles_movie__tmdb_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/titles/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Titles
+         * @description Movies on TMDB by title (#46): to define the title a file really is.
+         */
+        get: operations["search_titles_api_v1_titles_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/webhooks/radarr": {
         parameters: {
             query?: never;
@@ -1446,6 +1526,15 @@ export interface components {
             title: string;
             /** Year */
             year: number | null;
+        };
+        /** CastOut */
+        CastOut: {
+            /** Character */
+            character?: string | null;
+            /** Name */
+            name: string;
+            /** Photo Url */
+            photo_url?: string | null;
         };
         /** CategoryIn */
         CategoryIn: {
@@ -1969,6 +2058,11 @@ export interface components {
             target_root_folder: string | null;
             top_category: components["schemas"]["CategoryRef"] | null;
         };
+        /** DefineBody */
+        DefineBody: {
+            /** Tmdb Id */
+            tmdb_id: number;
+        };
         /** EntryOut */
         EntryOut: {
             /** Decision Id */
@@ -2170,14 +2264,6 @@ export interface components {
             title?: string | null;
             /** Year */
             year?: number | null;
-        };
-        /** MovieMedia */
-        MovieMedia: {
-            /**
-             * Images
-             * @default []
-             */
-            images: string[];
         };
         /** MovieOut */
         MovieOut: {
@@ -2802,6 +2888,50 @@ export interface components {
             /** Service */
             service: string;
         };
+        /** TitleSheet */
+        TitleSheet: {
+            /**
+             * Cast
+             * @default []
+             */
+            cast: components["schemas"]["CastOut"][];
+            /**
+             * Genres
+             * @default []
+             */
+            genres: string[];
+            /**
+             * Images
+             * @default []
+             */
+            images: string[];
+            /** Overview */
+            overview?: string | null;
+            /** Poster Url */
+            poster_url?: string | null;
+            /** Runtime */
+            runtime?: number | null;
+            /** Title */
+            title?: string | null;
+            /** Tmdb Id */
+            tmdb_id?: number | null;
+            wiki?: components["schemas"]["WikiOut"] | null;
+            /** Year */
+            year?: number | null;
+        };
+        /** TmdbHitOut */
+        TmdbHitOut: {
+            /** Overview */
+            overview?: string | null;
+            /** Poster Url */
+            poster_url?: string | null;
+            /** Title */
+            title: string;
+            /** Tmdb Id */
+            tmdb_id: number;
+            /** Year */
+            year?: number | null;
+        };
         /** ValidationError */
         ValidationError: {
             /** Context */
@@ -2819,6 +2949,18 @@ export interface components {
         WebhookSecret: {
             /** Secret */
             secret: string;
+        };
+        /** WikiOut */
+        WikiOut: {
+            /** Extract */
+            extract?: string | null;
+            /**
+             * Types
+             * @default []
+             */
+            types: string[];
+            /** Url */
+            url?: string | null;
         };
         /** WikipediaOut */
         WikipediaOut: {
@@ -3521,6 +3663,37 @@ export interface operations {
             };
         };
     };
+    movie_frames_api_v1_movies__radarr_id__frames_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                radarr_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FramesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     unlock_api_v1_movies__radarr_id__lock_delete: {
         parameters: {
             query?: never;
@@ -3567,7 +3740,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MovieMedia"];
+                    "application/json": components["schemas"]["TitleSheet"];
                 };
             };
             /** @description Validation Error */
@@ -3717,6 +3890,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CandidateOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    define_api_v1_plex_checks__check_id__define_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                check_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DefineBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Queued"];
                 };
             };
             /** @description Validation Error */
@@ -4969,6 +5177,69 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StatusOut"];
+                };
+            };
+        };
+    };
+    movie_title_api_v1_titles_movie__tmdb_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tmdb_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TitleSheet"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_titles_api_v1_titles_search_get: {
+        parameters: {
+            query: {
+                q: string;
+                year?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TmdbHitOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -12,17 +12,19 @@ from sqlalchemy import ColumnElement, case, func, or_, select
 
 from triage.adapters.types import ExternalIds, PlexItem, ServiceError
 from triage.api.deps import AdaptersDep, Db, Owner, Settings, State
+from triage.api.media import FramesOut, frames_of
 from triage.api.settings import ServiceUnavailable
 from triage.core import clock
 from triage.core.errors import Conflict, Forbidden, NotFound
 from triage.core.settings import PathMapping
 from triage.domain import match_check as mc
+from triage.domain.classify import tmdb_details
 from triage.domain.health import naming_tips
 from triage.domain.match_judge import MANAGER_WRONG, confidence_of, stored_confidence, stored_verdict
 from triage.domain.paths import Mapping, normalize, translate
 from triage.models import MatchCheck, MatchScan, MovieRef, PlexCorrection
 from triage.models.base import UTCDateTime
-from triage.worker import match_frames, match_scan, queue
+from triage.worker import match_scan, queue
 from triage.worker.match import CLOSED, IGNORED, OPEN, enqueue_check, tmdb_gone
 from triage.worker.match_fix import (
     APPLIED,
@@ -390,6 +392,8 @@ def _actions(check: MatchCheck, settings: Settings, web_url: str | None) -> list
         actions.append("open_in_plex")
     if settings.match_check.correction_mode != "report" and fixable(check):
         actions.append("fix")
+        if check.kind == mc.MOVIE:
+            actions.append("define")
     if split_allowed(check, settings):
         actions.append("split")
     return actions
@@ -713,54 +717,18 @@ def _https(url: str | None) -> str | None:
     return url if url and url.startswith("https://") else None
 
 
-class FrameOut(BaseModel):
-    url: str  # Triage's own address of the image, never Plex's
-    at_s: int  # where in the file
-
-
-class FramesOut(BaseModel):
-    frames: list[FrameOut]
-
-
 @router.get("/plex/checks/{check_id}/frames", response_model=FramesOut)
 async def check_frames(
     check_id: int, db: Db, settings: Settings, adapters: AdaptersDep, state: State
 ) -> FramesOut:
-    """Still images of the file of a Plex problem (#44), to see which title it really is. Taken
-    on the first visit (a few seconds), kept on disk; none when turned off in the settings."""
+    """Still images of the file of a Plex problem (#44), to see which title it really is."""
     check = await _check(db, check_id)
-    count = settings.match_check.frames
     items = [i for i in check.plex_items if isinstance(i, dict) and i.get("rating_key") is not None]
-    if count == 0 or adapters.plex is None or len(items) != 1 or check.outcome not in mc.PROBLEMS:
+    if len(items) != 1 or check.outcome not in mc.PROBLEMS:
         return FramesOut(frames=[])
     folder = (check.facts or {}).get("plex_folder")
-    try:
-        part = await adapters.plex.part(
-            str(items[0]["rating_key"]), folder if isinstance(folder, str) else None
-        )
-        if part is None:
-            return FramesOut(frames=[])
-        frames = await match_frames.frames_for(adapters.plex, state.config.data_dir, part, count)
-    except ServiceError as exc:
-        raise ServiceUnavailable(f"{exc.service}: {exc.message}") from exc
-    return FramesOut(
-        frames=[FrameOut(url=f"/api/v1/plex/frames/{part.id}/{count}/{f.index}", at_s=f.at_s) for f in frames]
-    )
-
-
-@router.get("/plex/frames/{part_id}/{count}/{index}", response_class=Response)
-async def plex_frame(
-    part_id: Annotated[int, Path(ge=1, le=999_999_999_999)],
-    count: Annotated[int, Path(ge=1, le=30)],
-    index: Annotated[int, Path(ge=0, le=29)],
-    state: State,
-) -> Response:
-    """One frame already taken (``check_frames``): read from Triage's disk only."""
-    path = match_frames.frame_path(state.config.data_dir, part_id, count, index)
-    if path is None:
-        raise NotFound("No such frame")
-    return Response(
-        path.read_bytes(), media_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"}
+    return await frames_of(
+        adapters, settings, state, str(items[0]["rating_key"]), folder if isinstance(folder, str) else None
     )
 
 
@@ -917,6 +885,40 @@ async def fix(check_id: int, body: FixBody, db: Db, settings: Settings, state: S
     await db.commit()
     state.worker.wake()
     log.info("plex match correction asked", extra={"match_check_id": check.id, "queued": item is not None})
+    return Queued(queued=item is not None)
+
+
+class DefineBody(BaseModel):
+    tmdb_id: int = Field(ge=1, le=99_999_999)  # the title the file really is, found on TMDB
+
+
+@router.post("/plex/checks/{check_id}/define", status_code=202, response_model=Queued)
+async def define(
+    check_id: int, body: DefineBody, db: Db, settings: Settings, adapters: AdaptersDep, state: State
+) -> Queued:
+    """Both Plex and Radarr hold a wrong title (#46): Plex takes the one the owner found on TMDB
+    (queued, checked, undoable like any correction); Radarr is left to fix there, marked so."""
+    _corrections_allowed(settings)
+    check = await _check(db, check_id)
+    _fixable_or_conflict(check)
+    if check.kind != mc.MOVIE:
+        raise Conflict("Only a movie's title can be defined", code="not_definable")
+    if body.tmdb_id == (check.manager_ids or {}).get("tmdb"):
+        raise Conflict("That is Radarr's own title: correct Plex instead", code="same_title")
+    try:
+        details = await tmdb_details(db, adapters, body.tmdb_id, settings.tmdb.language)
+    except ServiceError as exc:
+        raise ServiceUnavailable(f"{exc.service}: {exc.message}") from exc
+    defined = {
+        "tmdb": body.tmdb_id,
+        "imdb": details.imdb_id if details else None,
+        "title": (details.title if details else None),
+        "year": details.year if details else None,
+    }
+    item = await enqueue_fix(db, check, OWNER, defined=defined)
+    await db.commit()
+    state.worker.wake()
+    log.info("plex title defined", extra={"match_check_id": check.id, "queued": item is not None})
     return Queued(queued=item is not None)
 
 

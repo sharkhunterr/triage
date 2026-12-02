@@ -172,8 +172,19 @@ async def record(
         and _guids(current.plex_items) == _guids(values["plex_items"])
     ):
         check.state = IGNORED  # dismissed by the owner, and nothing changed since
-        if (current.facts or {}).get("owner_verdict"):  # "Radarr/Sonarr is wrong", said by the owner
-            check.facts = {**check.facts, "owner_verdict": current.facts["owner_verdict"]}
+        for kept in ("owner_verdict", "defined"):  # "Radarr/Sonarr is wrong", the title defined (#46)
+            if (current.facts or {}).get(kept):
+                check.facts = {**check.facts, kept: current.facts[kept]}
+    elif (
+        current is not None and current.state == IGNORED and state == OPEN and _holds_defined(current, values)
+    ):
+        # the owner defined the right title, Plex holds it: only Radarr/Sonarr is left to fix (#46)
+        check.state = IGNORED
+        check.facts = {
+            **check.facts,
+            "owner_verdict": current.facts.get("owner_verdict"),
+            "defined": current.facts["defined"],
+        }
     db.add(check)
     await db.flush()
     if current is not None:
@@ -183,6 +194,20 @@ async def record(
         await db.flush()
     _logged(check)
     return check
+
+
+def _holds_defined(current: MatchCheck, values: dict[str, Any]) -> bool:
+    defined = (current.facts or {}).get("defined")
+    if not isinstance(defined, dict) or values["outcome"] != mc.WRONG_MATCH:
+        return False
+    for item in values["plex_items"]:
+        ids = item.get("ids") if isinstance(item, dict) else None
+        if isinstance(ids, dict) and any(
+            defined.get(k) is not None and str(defined.get(k)).casefold() == str(ids.get(k)).casefold()
+            for k in ("tmdb", "imdb")
+        ):
+            return True
+    return False
 
 
 def _idle_merge(outcome_kind: str, outcome: mc.Outcome) -> bool:

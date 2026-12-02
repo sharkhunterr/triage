@@ -1,4 +1,4 @@
-from triage.adapters.types import ServiceCheck, ServiceError, TmdbDetails
+from triage.adapters.types import ServiceCheck, ServiceError, TmdbDetails, TmdbHit
 
 
 class FakeTmdb:
@@ -7,6 +7,8 @@ class FakeTmdb:
         self.calls: list[int] = []
         self.down = False
         self.gone: set[int] = set()  # ids TMDB no longer knows (HTTP 404)
+        self.hits: dict[str, list[TmdbHit]] = {}  # what a search finds, by its lower-cased query
+        self.searches: list[tuple[str, int | None]] = []
 
     def set(self, tmdb_id: int, **fields: object) -> None:
         self.details_by_id[tmdb_id] = TmdbDetails(
@@ -15,6 +17,12 @@ class FakeTmdb:
 
     async def check(self) -> ServiceCheck:
         return ServiceCheck(not self.down, "TMDB reachable" if not self.down else "timed out")
+
+    async def search(self, query: str, year: int | None = None) -> list[TmdbHit]:
+        self.searches.append((query, year))
+        if self.down:
+            raise ServiceError("TMDB", "timed out")
+        return list(self.hits.get(query.casefold(), []))
 
     async def details(self, tmdb_id: int) -> TmdbDetails:
         self.calls.append(tmdb_id)

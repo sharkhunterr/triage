@@ -18,7 +18,7 @@ const MANAGER_COLOR = 'var(--warning)'
 const PLEX_COLOR = 'var(--info)'
 const NOTHING_COLOR = 'var(--muted)'
 
-type Side = 'manager' | 'nothing' | 'plex'
+export type Side = 'manager' | 'nothing' | 'plex'
 
 /** Whether a check gets the decision line: an open wrong match or unidentified item (the Plex side
  * needs a mode that corrects), or a merged item the evidence weighed. */
@@ -40,6 +40,7 @@ export function MatchSlider({
   candidates,
   aside,
   full = false,
+  onChoose,
 }: {
   check: CheckSummary
   verdict: Verdict | null
@@ -48,6 +49,7 @@ export function MatchSlider({
   candidates?: Candidate[]
   aside?: ReactNode
   full?: boolean // the check's page
+  onChoose?: (side: Side) => void // the page's media sheet follows the line
 }) {
   const t = useT()
   const toast = useToast()
@@ -136,7 +138,11 @@ export function MatchSlider({
         stops={stops}
         origin={origin}
         index={index}
-        onPick={setPicked}
+        onPick={(i) => {
+          setPicked(i)
+          const side = sides[i]?.side
+          if (side) onChoose?.(side)
+        }}
         label={
           full
             ? t('plex.slider.label')

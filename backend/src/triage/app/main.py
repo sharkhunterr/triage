@@ -65,12 +65,13 @@ async def shutdown(app: FastAPI) -> None:
 
 
 def _routers() -> list[APIRouter]:
-    from triage.api import auth, categories, decisions, plex, review, scans, settings, status, webhooks
+    from triage.api import auth, categories, decisions, media, plex, review, scans, settings, status, webhooks
 
     return [
         auth.router,
         categories.router,
         decisions.router,
+        media.router,
         plex.router,
         review.router,
         scans.router,

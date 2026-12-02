@@ -143,7 +143,7 @@ async def test_a_check_shows_its_whole_chain(owner: AsyncClient, env: Env):
         f"http://plex.test/web/index.html#!/server/{MACHINE}/details?key=%2Flibrary%2Fmetadata%2F101"
     )
     assert detail["corrections"] == []
-    assert detail["actions"] == ["recheck", "ignore", "open_in_plex", "fix"]
+    assert detail["actions"] == ["recheck", "ignore", "open_in_plex", "fix", "define"]
     listed = (await owner.get("/api/v1/plex/checks")).json()["items"][0]
     assert listed["plex_web_url"] == detail["plex_web_url"]
     assert plex.writes == []

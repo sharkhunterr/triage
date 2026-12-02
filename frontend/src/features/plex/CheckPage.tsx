@@ -12,7 +12,7 @@ import {
   Undo2,
   X,
 } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import {
   type CheckDetail,
@@ -24,9 +24,11 @@ import {
   useRecheck,
   useUndoCorrection,
 } from '../../api/plex'
-import { Badge, Button, Card, ErrorState, Spinner, useToast } from '../../design-system'
+import { Badge, Button, Card, cx, ErrorState, Spinner, useToast } from '../../design-system'
 import { useT } from '../../i18n'
 import { backFrom, ConfidenceMeter, Poster, useFromHere } from '../decisions/parts'
+import { MediaSheet, useTitleSheet } from '../media/TitleMedia'
+import { DefineTitle } from './DefineTitle'
 import {
   ActionBadge,
   folderName,
@@ -39,8 +41,7 @@ import {
   verdictOf,
   Why,
 } from './Evidence'
-import { Frames } from './Frames'
-import { decidable, MatchSlider } from './MatchSlider'
+import { decidable, MatchSlider, type Side } from './MatchSlider'
 import { CorrectionState, KindIcon, OutcomeBadge, titled, webLink } from './parts'
 
 type Compared = { kind: string; manager: string | number; plex: string | number; equal: boolean }
@@ -168,11 +169,13 @@ function Decision({
   verdict,
   confidence,
   canFix,
+  onChoose,
 }: {
   check: CheckDetail
   verdict: Verdict | null
   confidence?: number | null
   canFix: boolean
+  onChoose: (side: Side) => void
 }) {
   const t = useT()
   const searchable = canFix && check.outcome !== 'merged'
@@ -192,7 +195,11 @@ function Decision({
             canFix={canFix}
             candidates={searchable ? (found.data ?? []) : undefined}
             full
+            onChoose={onChoose}
           />
+          {check.actions.includes('define') && (
+            <DefineTitle check={check} guess={check.title} />
+          )}
         </>
       )}
     </Card>
@@ -473,6 +480,43 @@ export function PlexCheckPage() {
   const canFix = check.actions.includes('fix')
   const decides = decidable(check, canFix)
   return (
+    <CheckView
+      check={check}
+      sides={sides}
+      verdict={verdict}
+      confidence={confidence}
+      canFix={canFix}
+      decides={decides}
+      back={back}
+    />
+  )
+}
+
+function CheckView({
+  check,
+  sides,
+  verdict,
+  confidence,
+  canFix,
+  decides,
+  back,
+}: {
+  check: CheckDetail
+  sides: ReturnType<typeof useCheckSides>
+  verdict: Verdict | null
+  confidence?: number | null
+  canFix: boolean
+  decides: boolean
+  back: ReturnType<typeof backFrom>
+}) {
+  const t = useT()
+  // the title the file would be: Plex's when Radarr/Sonarr is wrong, Radarr/Sonarr's otherwise
+  const [fileIs, setFileIs] = useState<'manager' | 'plex'>(verdict === 'manager_wrong' ? 'plex' : 'manager')
+  const choose = (side: Side) => {
+    if (side === 'manager') setFileIs('plex')
+    else if (side === 'plex') setFileIs('manager')
+  }
+  return (
     <article className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link to={back.to} className="inline-flex items-center gap-1 text-sm text-muted hover:text-text">
@@ -482,8 +526,10 @@ export function PlexCheckPage() {
       </div>
       <Header check={check} sides={sides.data} verdict={verdict} confidence={confidence} />
       <MergeAdvice check={check} />
-      <Frames check={check} />
-      {decides && <Decision check={check} verdict={verdict} confidence={confidence} canFix={canFix} />}
+      {decides && (
+        <Decision check={check} verdict={verdict} confidence={confidence} canFix={canFix} onChoose={choose} />
+      )}
+      <CheckMedia check={check} sides={sides.data} fileIs={fileIs} onPick={setFileIs} />
       {verdict && sides.data && <Why check={check} sides={sides.data} verdict={verdict} />}
       <Card className="flex flex-col gap-3">
         <h2 className="flex items-center gap-2 text-lg font-semibold">
@@ -500,5 +546,65 @@ export function PlexCheckPage() {
       <Corrections check={check} />
       <Facts check={check} />
     </article>
+  )
+}
+
+/** The media sheet (#45), the same block as a movie's: the TMDB sheet of the title the line points
+ * at (or the one picked here), with the frames of the file right above its stills. */
+function CheckMedia({
+  check,
+  sides,
+  fileIs,
+  onPick,
+}: {
+  check: CheckDetail
+  sides?: CheckSides
+  fileIs: 'manager' | 'plex'
+  onPick: (side: 'manager' | 'plex') => void
+}) {
+  const t = useT()
+  const movie = check.kind === 'movie'
+  const ids = { manager: check.expected.ids.tmdb, plex: sides?.plex?.ids.tmdb ?? null }
+  const titles = {
+    manager: titled(check.expected.title, check.expected.year),
+    plex: titled(check.plex?.title ?? sides?.plex?.title, check.plex?.year ?? sides?.plex?.year),
+  }
+  const pick = ids[fileIs] ? fileIs : ids.manager ? 'manager' : 'plex'
+  const sheet = useTitleSheet(movie ? ids[pick] : null)
+  const app = { manager: managerName(check.kind, t), plex: t('service.plex') }
+  const framed = check.plex_items.length === 1
+  return (
+    <MediaSheet
+      sheet={sheet.data}
+      loading={movie && Boolean(ids[pick]) && sheet.isPending}
+      fallbackTitle={titles[pick]}
+      framesPath={framed ? `/plex/checks/${check.id}/frames` : undefined}
+      above={
+        movie && ids.manager && ids.plex && ids.plex !== ids.manager ? (
+          <fieldset className="flex flex-wrap gap-2">
+            <legend className="sr-only">{t('media.whichTitle')}</legend>
+            {(['manager', 'plex'] as const).map((side) => (
+              <button
+                key={side}
+                type="button"
+                aria-pressed={pick === side}
+                onClick={() => onPick(side)}
+                className={cx(
+                  'min-w-0 rounded-full border px-3 py-1 text-sm',
+                  pick === side
+                    ? side === 'manager'
+                      ? 'border-info/50 bg-info/15 font-medium text-info'
+                      : 'border-warning/50 bg-warning/15 font-medium text-warning'
+                    : 'border-border text-muted hover:bg-surface-2',
+                )}
+              >
+                <span className="font-medium">{app[side]}</span> ·{' '}
+                <span className="truncate">{titles[side]}</span>
+              </button>
+            ))}
+          </fieldset>
+        ) : null
+      }
+    />
   )
 }

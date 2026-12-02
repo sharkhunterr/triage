@@ -144,5 +144,33 @@
   "external_ids": {
     "imdb_id": "tt0114709",
     "wikidata_id": "Q171048"
+  },
+  "credits": {
+    "cast": [
+      {
+        "name": "Tim Allen",
+        "character": "Buzz Lightyear (voice)",
+        "profile_path": "/tim.jpg",
+        "order": 1
+      },
+      {
+        "name": "Tom Hanks",
+        "character": "Woody (voice)",
+        "profile_path": "/tom.jpg",
+        "order": 0
+      },
+      {
+        "name": "Don Rickles",
+        "character": "Mr. Potato Head (voice)",
+        "profile_path": null,
+        "order": 2
+      }
+    ],
+    "crew": [
+      {
+        "name": "John Lasseter",
+        "job": "Director"
+      }
+    ]
   }
 }

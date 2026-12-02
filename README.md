@@ -138,6 +138,14 @@ the libraries to watch) and Sonarr. Settings › Matching:
   from the file Plex serves, a few hundred kilobytes each, with the token in a header; a series
   shows its first episode. They are kept on disk and removed after a week unseen.
 
+The **media sheet** is the same block on a movie's page and on a Plex problem's page: TMDB's
+sheet (poster, overview, stills, the cast with their photos), Wikipedia's opening, and the file's
+frames right above the stills to compare them. On a Plex problem it shows the title the decision
+line points at, or the other one in a tap; on a movie's page the frames appear once Plex has the
+file. When neither Plex nor Radarr holds the right title, **Define another title…** searches TMDB:
+Plex takes the chosen title (checked and undoable like any correction) and the problem is marked
+to fix in Radarr, which Triage never writes to.
+
 A wrong match only says that Radarr/Sonarr and Plex point to different titles; it does not say
 which one is right. Each wrong match therefore shows both sides side by side (posters, runtimes,
 files, overviews) and says which side is wrong. Plex guesses titles from folder and file names,

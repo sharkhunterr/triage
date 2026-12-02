@@ -22,7 +22,7 @@ from triage.domain import match_check as mc
 from triage.domain.match_judge import MANAGER_WRONG, stored_verdict
 from triage.models import MatchCheck, PlexCorrection, WorkItem
 from triage.worker import queue
-from triage.worker.match import FIXED, OPEN, current_check, enqueue_check
+from triage.worker.match import FIXED, IGNORED, OPEN, current_check, enqueue_check
 from triage.worker.runner import JobContext
 
 log = logging.getLogger(__name__)
@@ -82,13 +82,14 @@ async def _agent(plex: Plex, library_id: str | None) -> str:
     return ""
 
 
-async def candidates(plex: Plex, check: MatchCheck) -> list[PlexCandidate]:
-    """What Plex's Fix Match finds for the expected ids, once each, in search order."""
+async def candidates(plex: Plex, check: MatchCheck, ids: ExternalIds | None = None) -> list[PlexCandidate]:
+    """What Plex's Fix Match finds for the expected ids (or ``ids``: a title the owner defined),
+    once each, in search order."""
     item = next(i for i in check.plex_items if isinstance(i, dict))
     rating_key = str(item["rating_key"])
     agent = await _agent(plex, item.get("library_id"))
     found: dict[str, PlexCandidate] = {}
-    for title in search_titles(check.kind, ExternalIds(**check.manager_ids)):
+    for title in search_titles(check.kind, ids or ExternalIds(**check.manager_ids)):
         for candidate in await plex.matches(rating_key, title, agent):
             found.setdefault(candidate.guid, candidate)
     return list(found.values())
@@ -120,6 +121,7 @@ async def enqueue_fix(
     candidate_guid: str | None = None,
     *,
     certain_only: bool = False,
+    defined: dict[str, Any] | None = None,
 ) -> WorkItem | None:
     """Queue a correction of this check, once. ``certain_only``: applied only when Plex finds a
     single title ("Fix all certain" of a scan); otherwise left for the owner without a trace."""
@@ -130,6 +132,8 @@ async def enqueue_fix(
         ref["candidate_guid"] = candidate_guid
     if certain_only:
         ref["certain_only"] = True
+    if defined:
+        ref["defined"] = defined  # both apps hold a wrong title: Plex takes this one (#46)
     return await queue.enqueue(db, FIX, ref)
 
 
@@ -186,17 +190,22 @@ async def match_fix_job(ctx: JobContext, item: WorkItem) -> None:
         note(outcome="skipped")
         return
     rating_key = str(next(i for i in check.plex_items if isinstance(i, dict))["rating_key"])
-    expected = ExternalIds(**check.manager_ids)
+    defined = ref.get("defined") if isinstance(ref.get("defined"), dict) else None
+    expected = (
+        ExternalIds(tmdb=defined.get("tmdb"), imdb=defined.get("imdb"))
+        if defined
+        else ExternalIds(**check.manager_ids)
+    )
     with step("plex_search") as searching:
         before = await plex.item(rating_key)  # Plex down: the job is tried again later
-        found = await candidates(plex, check) if before is not None else []
+        found = await candidates(plex, check, expected if defined else None) if before is not None else []
         searching.detail = str(len(found))
     if before is None:
         check.facts = {**check.facts, "last_fix_error": ITEM_GONE}
         await enqueue_check(ctx.db, ctx.settings, check.kind, check.manager_id, "recheck")
         note(outcome=FAILED)
         return
-    if carries(check.kind, expected, before.ids):
+    if defined is None and carries(check.kind, expected, before.ids):
         # already right (fixed in Plex meanwhile): a fresh check closes the problem
         await enqueue_check(ctx.db, ctx.settings, check.kind, check.manager_id, "after_fix")
         note(outcome="skipped")
@@ -208,8 +217,8 @@ async def match_fix_job(ctx: JobContext, item: WorkItem) -> None:
     if wanted:
         target = next((c for c in found if c.guid == wanted), None)
         refusal = None if target else UNKNOWN_CANDIDATE
-    elif len(found) == 1:
-        target = found[0]
+    elif len(found) == 1 or (defined and found):
+        target = found[0]  # a defined title: Plex's first answer for its ids
     else:
         refusal = NO_CANDIDATE if not found else SEVERAL
     correction = PlexCorrection(
@@ -259,8 +268,14 @@ async def match_fix_job(ctx: JobContext, item: WorkItem) -> None:
         correction.state, correction.error = APPLIED, None
         correction.new_guid = after.guid[:300]
         correction.new_title, correction.new_year = after.title[:300], after.year
-        check.state = FIXED
-        action = "plex_auto_fix" if actor == TRIAGE else "plex_fix"
+        if defined:
+            # Plex holds the defined title; Radarr/Sonarr still the wrong one, to fix there (Triage
+            # never writes to them): the problem leaves the list, the owner's word kept
+            check.state = IGNORED
+            check.facts = {**check.facts, "owner_verdict": MANAGER_WRONG, "defined": defined}
+        else:
+            check.state = FIXED
+        action = "plex_define" if defined else "plex_auto_fix" if actor == TRIAGE else "plex_fix"
         await _audit(
             ctx.db, check, actor, action, label(before.title, before.year), label(after.title, after.year)
         )

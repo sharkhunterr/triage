@@ -20,6 +20,10 @@ generated OpenAPI client).
 | GET | `/plex/checks` | current checks; query `outcome` (repeatable), `kind` (`movie\|series`), `state` (default `open`), `scan` (one scan's results), `page`, `size` (12–96) → `{items, total, counts_by_outcome}`; correct items only in `counts_by_outcome` |
 | GET | `/plex/checks/{id}` | full chain, facts, Plex link (`plex_web_url`), corrections, allowed actions; `verdict` (also in the list) for a wrong match, and for a merged item whose ids differ: `manager_wrong` \| `plex_wrong` (#38, #41; no `unsure` since #41); `poster_url` (also in the list): the Radarr/Sonarr poster as of the check (#39) |
 | GET | `/plex/checks/{id}/sides` | both sides read afresh (#38): `manager`/`plex` `{title, year, poster_url, overview, runtime, files, ids}`, `file_s`, `verdict`, `reasons`, `unavailable` (a service down: the stored side) |
+| GET | `/titles/movie/{tmdb_id}`, `/movies/{radarr_id}/media` | the media sheet (#45): `title, year, overview, runtime, genres, poster_url, images, cast[{name, character, photo_url}], wiki{extract, url, types}`, from the TMDB cache; empty parts without TMDB |
+| GET | `/movies/{radarr_id}/frames` | the frames of a Radarr movie's file when Plex has it (#45), else none |
+| GET | `/titles/search?q=&year=` | TMDB movie search (#46); 503 without TMDB |
+| POST | `/plex/checks/{id}/define` `{tmdb_id}` | both apps hold a wrong title (#46): Plex takes this one (queued, checked, undoable); the check is then ignored with `owner_verdict: manager_wrong` and `defined`, kept on later checks while Plex holds it; 403 in observation, 409 for a series or Radarr's own title |
 | GET | `/plex/checks/{id}/frames` | still images of a problem's file (#44): `frames: [{url, at_s}]`, `match_check.frames` of them (0: none), taken on the first call and kept; 503 without ffmpeg or Plex |
 | GET | `/plex/frames/{part_id}/{count}/{index}` | one frame already taken, from Triage's disk only (integers only, owner session, `Cache-Control: private`); 404 otherwise |
 | GET | `/plex/items/{rating_key}/poster` | the Plex poster through Triage (digits only, owner session, `Cache-Control: private`); 404 without one |

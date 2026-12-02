@@ -99,7 +99,14 @@ async def test_tmdb_details_with_keywords_and_certifications():
     assert details.year == 1995  # of the release date
     (request,) = rec.requests
     appended = request.url.params["append_to_response"]
-    assert appended == "keywords,release_dates,translations,images,external_ids"
+    assert appended == "keywords,release_dates,translations,images,external_ids,credits"
+    # the cast in billing order, with their photos (#45)
+    assert [(c.name, c.photo) for c in details.cast] == [
+        ("Tom Hanks", "/tom.jpg"),
+        ("Tim Allen", "/tim.jpg"),
+        ("Don Rickles", None),
+    ]
+    assert details.cast[0].character == "Woody (voice)"
     assert request.url.params["include_image_language"] == "en,null"
     assert details.wikidata_id == "Q171048"
     assert request.url.params["api_key"] == "v3key"

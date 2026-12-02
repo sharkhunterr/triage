@@ -149,18 +149,6 @@ export type Candidate = Schemas['CandidateOut']
 export type CorrectionRow = Schemas['CorrectionRow']
 export type CorrectionsPage = Schemas['CorrectionsPage']
 
-export type Frame = Schemas['FrameOut']
-
-/** Still images of the file (#44): taken on the first visit, which takes a few seconds. */
-export const useFrames = (id: number, enabled: boolean) =>
-  useQuery({
-    queryKey: ['plex-frames', id],
-    queryFn: () => api<{ frames: Frame[] }>(`/plex/checks/${id}/frames`).then((r) => r.frames),
-    enabled,
-    retry: false,
-    staleTime: 10 * 60_000,
-  })
-
 export const useCandidates = (id: number | null, enabled: boolean) =>
   useQuery({
     queryKey: ['plex-candidates', id],
@@ -195,6 +183,16 @@ export function useSplit() {
   const after = useAfterWork()
   return useMutation({
     mutationFn: (id: number) => api<{ queued: boolean }>(`/plex/checks/${id}/split`, { method: 'POST' }),
+    onSuccess: () => after(),
+  })
+}
+
+/** Both apps hold a wrong title (#46): Plex takes the one found on TMDB, Radarr is left to fix. */
+export function useDefine() {
+  const after = useAfterWork()
+  return useMutation({
+    mutationFn: ({ id, tmdbId }: { id: number; tmdbId: number }) =>
+      api<{ queued: boolean }>(`/plex/checks/${id}/define`, { method: 'POST', body: { tmdb_id: tmdbId } }),
     onSuccess: () => after(),
   })
 }

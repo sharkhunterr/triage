@@ -36,6 +36,8 @@ test('the Plex tab lists a wrong match and opens its page', async ({ page }) => 
   await expect(page.getByText('Plex picked the wrong title')).toBeVisible()
   // why, like a movie's scores: each piece of evidence a chip on the side it speaks against
   await expect(page.getByText(/Radarr's length \(2 h 50\)/)).toBeVisible()
+  // under the decision, the media sheet of the title the line points at (#45)
+  await expect(page.getByRole('heading', { name: 'Media sheet' })).toBeVisible()
   // what Seerr says: the household asked for Radarr's title, and Seerr has no Plex link for it
   await expect(page.getByText('Requested in Seerr', { exact: false }).first()).toBeVisible()
   await expect(page.getByText(/Available, no Plex link/)).toBeVisible()
@@ -133,6 +135,11 @@ test('a wrong match is fixed in one tap, shows in the history, and is undone', a
   const line = page.getByRole('slider', { name: 'What to fix', exact: true })
   await expect(line).toHaveAttribute('aria-valuetext', 'Heat (1995)')
   await expectAccessible(page)
+  // neither app right: define another title from TMDB (#46)
+  await page.getByRole('button', { name: 'Define another title…' }).click()
+  await expect(page.getByRole('dialog', { name: 'Define the right title' })).toBeVisible()
+  await expectAccessible(page)
+  await page.getByRole('button', { name: 'Close' }).click()
   await line.press('ArrowLeft') // back on the pin: nothing changes
   await expect(line).toHaveAttribute('aria-valuetext', 'Do nothing')
   await expect(page.getByRole('button', { name: 'Leave as is' })).toBeVisible()

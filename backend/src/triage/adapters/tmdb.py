@@ -10,7 +10,7 @@ from typing import Any
 import httpx
 
 from triage.adapters.http import request_json, timed_check
-from triage.adapters.types import ServiceCheck, TmdbDetails
+from triage.adapters.types import CastMember, ServiceCheck, TmdbDetails, TmdbHit
 
 SERVICE = "TMDB"
 BASE = "https://api.themoviedb.org/3"
@@ -46,6 +46,23 @@ def _translated(data: dict[str, Any], language: str, country: str, key: str) -> 
 
 
 IMAGES = 8
+CAST = 12
+
+
+def _cast(data: dict[str, Any]) -> tuple[CastMember, ...]:
+    """The first-billed actors, with their photo when TMDB has one."""
+    people = sorted(
+        (c for c in (data.get("credits") or {}).get("cast") or [] if c.get("name")),
+        key=lambda c: c.get("order") if isinstance(c.get("order"), int) else 999,
+    )
+    return tuple(
+        CastMember(
+            name=str(c["name"]),
+            character=str(c["character"]) if c.get("character") else None,
+            photo=str(c["profile_path"]) if c.get("profile_path") else None,
+        )
+        for c in people[:CAST]
+    )
 
 
 def _images(data: dict[str, Any]) -> tuple[str, ...]:
@@ -77,7 +94,26 @@ def parse_details(data: dict[str, Any], language: str = "en-US") -> TmdbDetails:
         runtime=data["runtime"] if isinstance(data.get("runtime"), int) and data["runtime"] > 0 else None,
         poster_url=f"{POSTER_BASE}{data['poster_path']}" if data.get("poster_path") else None,
         year=_year(data.get("release_date")),
+        cast=_cast(data),
+        imdb_id=(data.get("external_ids") or {}).get("imdb_id") or data.get("imdb_id") or None,
     )
+
+
+SEARCH_HITS = 12
+
+
+def parse_hits(data: dict[str, Any]) -> list[TmdbHit]:
+    return [
+        TmdbHit(
+            tmdb_id=int(r["id"]),
+            title=str(r.get("title") or r.get("original_title") or "?"),
+            year=_year(r.get("release_date")),
+            poster_url=f"{POSTER_BASE}{r['poster_path']}" if r.get("poster_path") else None,
+            overview=str(r["overview"]) if r.get("overview") else None,
+        )
+        for r in (data.get("results") or [])[:SEARCH_HITS]
+        if isinstance(r.get("id"), int)
+    ]
 
 
 def _year(date: Any) -> int | None:
@@ -141,9 +177,16 @@ class TmdbClient:
         data = await self._get(
             f"/movie/{tmdb_id}",
             {
-                "append_to_response": "keywords,release_dates,translations,images,external_ids",
+                "append_to_response": "keywords,release_dates,translations,images,external_ids,credits",
                 # images of the language, else English ones, and those without text ("null")
                 "include_image_language": ",".join(dict.fromkeys([lang, "en", "null"])),
             },
         )
         return parse_details(data, self._language)
+
+    async def search(self, query: str, year: int | None = None) -> list[TmdbHit]:
+        """Movies by title, in the configured language (#46)."""
+        params = {"query": query[:200], "language": self._language, "include_adult": "false"}
+        if year:
+            params["year"] = str(year)
+        return parse_hits(await self._get("/search/movie", params))

@@ -9,7 +9,15 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from triage.adapters.types import Adapters, AiVerdict, RadarrMovie, ServiceError, TmdbDetails, WikiFacts
+from triage.adapters.types import (
+    Adapters,
+    AiVerdict,
+    CastMember,
+    RadarrMovie,
+    ServiceError,
+    TmdbDetails,
+    WikiFacts,
+)
 from triage.core import clock
 from triage.core.activity import FAILED, note, skip, step
 from triage.core.settings import AppSettings
@@ -20,7 +28,9 @@ from triage.domain.signals import gather_facts
 from triage.models import MetadataCache, MovieRef
 
 CACHE_TTL = timedelta(days=7)
-CACHE_VERSION = 4  # 2: translated titles, the country's own translation first; 3: images; 4: Wikidata id
+CACHE_VERSION = (
+    5  # 2: translated titles, the country's own translation first; 3: images; 4: Wikidata id; 5: cast
+)
 
 
 @dataclass
@@ -66,9 +76,19 @@ async def tmdb_details(
             title=payload.get("title"),
             images=tuple(payload.get("images") or ()),
             wikidata_id=payload.get("wikidata_id"),
+            runtime=payload.get("runtime"),
+            poster_url=payload.get("poster_url"),
+            year=payload.get("year"),
+            imdb_id=payload.get("imdb_id"),
+            cast=tuple(
+                CastMember(name=str(c["name"]), character=c.get("character"), photo=c.get("photo"))
+                for c in payload.get("cast") or ()
+                if isinstance(c, dict) and c.get("name")
+            ),
         )
     details = await adapters.tmdb.details(tmdb_id)
     payload = {k: list(v) if isinstance(v, tuple) else v for k, v in details.__dict__.items()}
+    payload["cast"] = [c.__dict__ for c in details.cast]
     payload["language"] = language
     payload["v"] = CACHE_VERSION
     if cached is None:

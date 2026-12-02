@@ -6,7 +6,6 @@ import {
   Bot,
   Database,
   ExternalLink,
-  Film,
   FolderOpen,
   Gavel,
   History,
@@ -23,9 +22,9 @@ import { type DecisionDetail, useDecision } from '../../api/decisions'
 import { Badge, Button, Card, cx, ErrorState, Spinner, useToast } from '../../design-system'
 import { useT } from '../../i18n'
 import { CategoryDot, categoryColor, tint } from '../categories/colors'
+import { MediaSheet, useMovieSheet } from '../media/TitleMedia'
 import { AnalyzeButton } from './AnalyzeButton'
 import { DecisionActions } from './DecisionActions'
-import { MatchCheck } from './MatchCheck'
 import {
   backFrom,
   ConfidenceMeter,
@@ -84,6 +83,7 @@ export function DecisionPage() {
       <Header decision={decision} />
       <DecisionActions decision={decision} />
       <Why decision={decision} name={name} cats={cats} />
+      <MovieMedia decision={decision} />
       <MovieSheet decision={decision} cats={cats} />
       <Trail decision={decision} />
     </article>
@@ -442,6 +442,20 @@ function AiOpinion({ decision, name }: { decision: DecisionDetail; name: (key: u
 
 const LANGUAGES = typeof Intl.DisplayNames === 'function' ? Intl.DisplayNames : undefined
 
+/** The movie's media sheet (#45), the same block as on a Plex problem's page: TMDB's sheet, the
+ * frames of its file when Plex has it, the stills, the cast. */
+function MovieMedia({ decision }: { decision: DecisionDetail }) {
+  const sheet = useMovieSheet(decision.movie.radarr_id)
+  return (
+    <MediaSheet
+      sheet={sheet.data}
+      loading={sheet.isPending}
+      fallbackTitle={decision.movie.title}
+      framesPath={`/movies/${decision.movie.radarr_id}/frames`}
+    />
+  )
+}
+
 function MovieSheet({ decision, cats }: { decision: DecisionDetail; cats: Cats }) {
   const t = useT()
   const facts = decision.facts
@@ -504,14 +518,10 @@ function MovieSheet({ decision, cats }: { decision: DecisionDetail; cats: Cats }
   )
   return (
     <Card className="flex flex-col gap-4">
-      <h2 className="flex items-center gap-2 text-lg font-semibold">
-        <Film className="size-5" aria-hidden /> {t('sheet.title')}
-      </h2>
-      <MatchCheck radarrId={decision.movie.radarr_id} />
       <div>
-        <h3 className="flex items-center gap-2 font-semibold">
-          <Database className="size-4" aria-hidden /> {t('decision.metadata')}
-        </h3>
+        <h2 className="flex items-center gap-2 text-lg font-semibold">
+          <Database className="size-5" aria-hidden /> {t('decision.metadata')}
+        </h2>
         <p className="text-xs text-muted">{t('decision.metadataHint')}</p>
       </div>
       {used.length > 0 && (
@@ -540,11 +550,6 @@ function MovieSheet({ decision, cats }: { decision: DecisionDetail; cats: Cats }
             : undefined
         }
       >
-        {decision.overview ? (
-          <p className="text-sm leading-relaxed">{decision.overview}</p>
-        ) : (
-          <p className="text-sm text-muted">{t('sheet.noOverview')}</p>
-        )}
         {filled.length ? (
           <dl className="grid gap-3 sm:grid-cols-2">
             {filled.map(([field, values, display]) => (

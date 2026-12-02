@@ -269,6 +269,41 @@
         "title": "CandidateOut",
         "type": "object"
       },
+      "CastOut": {
+        "properties": {
+          "character": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Character"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "photo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Url"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "CastOut",
+        "type": "object"
+      },
       "CategoryIn": {
         "properties": {
           "description": {
@@ -1934,6 +1969,21 @@
         "title": "DecisionSummary",
         "type": "object"
       },
+      "DefineBody": {
+        "properties": {
+          "tmdb_id": {
+            "maximum": 99999999.0,
+            "minimum": 1.0,
+            "title": "Tmdb Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tmdb_id"
+        ],
+        "title": "DefineBody",
+        "type": "object"
+      },
       "EntryOut": {
         "properties": {
           "decision_id": {
@@ -2537,20 +2587,6 @@
           "folder"
         ],
         "title": "MergedWithOut",
-        "type": "object"
-      },
-      "MovieMedia": {
-        "properties": {
-          "images": {
-            "default": [],
-            "items": {
-              "type": "string"
-            },
-            "title": "Images",
-            "type": "array"
-          }
-        },
-        "title": "MovieMedia",
         "type": "object"
       },
       "MovieOut": {
@@ -4416,6 +4452,163 @@
         "title": "TipOut",
         "type": "object"
       },
+      "TitleSheet": {
+        "properties": {
+          "cast": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CastOut"
+            },
+            "title": "Cast",
+            "type": "array"
+          },
+          "genres": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Genres",
+            "type": "array"
+          },
+          "images": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Images",
+            "type": "array"
+          },
+          "overview": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overview"
+          },
+          "poster_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poster Url"
+          },
+          "runtime": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runtime"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "tmdb_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tmdb Id"
+          },
+          "wiki": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WikiOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "title": "TitleSheet",
+        "type": "object"
+      },
+      "TmdbHitOut": {
+        "properties": {
+          "overview": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overview"
+          },
+          "poster_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poster Url"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "tmdb_id": {
+            "title": "Tmdb Id",
+            "type": "integer"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "tmdb_id",
+          "title"
+        ],
+        "title": "TmdbHitOut",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -4467,6 +4660,42 @@
           "secret"
         ],
         "title": "WebhookSecret",
+        "type": "object"
+      },
+      "WikiOut": {
+        "properties": {
+          "extract": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extract"
+          },
+          "types": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Types",
+            "type": "array"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "title": "WikiOut",
         "type": "object"
       },
       "WikipediaOut": {
@@ -5469,6 +5698,49 @@
         ]
       }
     },
+    "/api/v1/movies/{radarr_id}/frames": {
+      "get": {
+        "description": "Still images of a Radarr movie's file, when Plex has it; none otherwise (not downloaded yet,\nnot in Plex, Plex not connected).",
+        "operationId": "movie_frames_api_v1_movies__radarr_id__frames_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "radarr_id",
+            "required": true,
+            "schema": {
+              "title": "Radarr Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FramesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Movie Frames",
+        "tags": [
+          "media"
+        ]
+      }
+    },
     "/api/v1/movies/{radarr_id}/lock": {
       "delete": {
         "description": "Free a movie from its lock: checks may propose to move it again.",
@@ -5507,7 +5779,7 @@
     },
     "/api/v1/movies/{radarr_id}/media": {
       "get": {
-        "description": "A few TMDB stills, to see at a glance whether Radarr matched the right movie. Best effort:\nwithout TMDB there are none.",
+        "description": "The TMDB sheet of a Radarr movie, to see at a glance whether Radarr matched the right one.",
         "operationId": "movie_media_api_v1_movies__radarr_id__media_get",
         "parameters": [
           {
@@ -5525,7 +5797,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MovieMedia"
+                  "$ref": "#/components/schemas/TitleSheet"
                 }
               }
             },
@@ -5544,7 +5816,7 @@
         },
         "summary": "Movie Media",
         "tags": [
-          "decisions"
+          "media"
         ]
       }
     },
@@ -5846,6 +6118,59 @@
         ]
       }
     },
+    "/api/v1/plex/checks/{check_id}/define": {
+      "post": {
+        "description": "Both Plex and Radarr hold a wrong title (#46): Plex takes the one the owner found on TMDB\n(queued, checked, undoable like any correction); Radarr is left to fix there, marked so.",
+        "operationId": "define_api_v1_plex_checks__check_id__define_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "check_id",
+            "required": true,
+            "schema": {
+              "title": "Check Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DefineBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Queued"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Define",
+        "tags": [
+          "plex"
+        ]
+      }
+    },
     "/api/v1/plex/checks/{check_id}/fix": {
       "post": {
         "description": "Correct the match in Plex (FR-017): queued, applied by the worker, checked, undoable.",
@@ -5901,7 +6226,7 @@
     },
     "/api/v1/plex/checks/{check_id}/frames": {
       "get": {
-        "description": "Still images of the file of a Plex problem (#44), to see which title it really is. Taken\non the first visit (a few seconds), kept on disk; none when turned off in the settings.",
+        "description": "Still images of the file of a Plex problem (#44), to see which title it really is.",
         "operationId": "check_frames_api_v1_plex_checks__check_id__frames_get",
         "parameters": [
           {
@@ -6281,7 +6606,7 @@
     },
     "/api/v1/plex/frames/{part_id}/{count}/{index}": {
       "get": {
-        "description": "One frame already taken (``check_frames``): read from Triage's disk only.",
+        "description": "One frame already taken: read from Triage's disk only.",
         "operationId": "plex_frame_api_v1_plex_frames__part_id___count___index__get",
         "parameters": [
           {
@@ -6335,7 +6660,7 @@
         },
         "summary": "Plex Frame",
         "tags": [
-          "plex"
+          "media"
         ]
       }
     },
@@ -7567,6 +7892,118 @@
         "summary": "Status",
         "tags": [
           "status"
+        ]
+      }
+    },
+    "/api/v1/titles/movie/{tmdb_id}": {
+      "get": {
+        "description": "A movie's TMDB sheet: overview, stills, the first-billed actors with their photos.",
+        "operationId": "movie_title_api_v1_titles_movie__tmdb_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tmdb_id",
+            "required": true,
+            "schema": {
+              "maximum": 99999999,
+              "minimum": 1,
+              "title": "Tmdb Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TitleSheet"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Movie Title",
+        "tags": [
+          "media"
+        ]
+      }
+    },
+    "/api/v1/titles/search": {
+      "get": {
+        "description": "Movies on TMDB by title (#46): to define the title a file really is.",
+        "operationId": "search_titles_api_v1_titles_search_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "year",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2100,
+                  "minimum": 1870,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TmdbHitOut"
+                  },
+                  "title": "Response Search Titles Api V1 Titles Search Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search Titles",
+        "tags": [
+          "media"
         ]
       }
     },
