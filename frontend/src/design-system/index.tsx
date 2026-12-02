@@ -67,7 +67,7 @@ export function Card({ className, children }: { className?: string; children: Re
 export type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger' | 'info'
 const TONES: Record<Tone, string> = {
   neutral: 'bg-surface-2 text-muted',
-  accent: 'bg-accent/15 text-accent',
+  accent: 'bg-accent/10 text-accent', // 10 %: still 4.5:1 on a hovered row
   success: 'bg-success/15 text-success',
   warning: 'bg-warning/15 text-warning',
   danger: 'bg-danger/15 text-danger',

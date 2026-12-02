@@ -165,7 +165,7 @@ export function SonarrSection({ view, saving, persist }: Props) {
 }
 
 /** Waits until the owner stops typing before asking for a preview. */
-function useSettled<T>(value: T, ms = 500): T {
+export function useSettled<T>(value: T, ms = 500): T {
   const [settled, setSettled] = useState(value)
   useEffect(() => {
     const timer = setTimeout(() => setSettled(value), ms)
@@ -174,7 +174,7 @@ function useSettled<T>(value: T, ms = 500): T {
   return settled
 }
 
-function Preview({
+export function PathPreview({
   manager,
   mappings,
   ready,
@@ -315,12 +315,12 @@ export function PathMappingsSection({ view, saving, persist }: Props) {
       </div>
       {plexReady ? (
         <div className="grid gap-3 sm:grid-cols-2">
-          <Preview
+          <PathPreview
             manager="radarr"
             mappings={settled}
             ready={Boolean(view.radarr.url && view.radarr.api_key.set)}
           />
-          <Preview
+          <PathPreview
             manager="sonarr"
             mappings={settled}
             ready={Boolean(view.sonarr.url && view.sonarr.api_key.set)}
@@ -345,11 +345,7 @@ export function MatchCheckSection({ view, saving, persist }: Props) {
     'frames',
     'poster_mode',
   ])
-  const webhook = useRegenerateMatchWebhookSecret()
   const mode = String(check.values.correction_mode ?? 'fix_on_click')
-  const urls = webhook.data
-    ? { radarr: webhook.data.radarr_url, sonarr: webhook.data.sonarr_url }
-    : view.match_webhook_urls
   return (
     <Section
       title={t('settings.matchCheck')}
@@ -424,34 +420,46 @@ export function MatchCheckSection({ view, saving, persist }: Props) {
           />
         )}
       </Field>
-      <div className="rounded-lg border border-border p-3 text-sm">
-        <p className="font-medium">{t('settings.matchWebhooks')}</p>
-        <p className="mt-1 text-xs text-muted">{t('settings.matchWebhooksHint')}</p>
-        {(['radarr', 'sonarr'] as const).map((app) => (
-          <div key={app} className="mt-2">
-            <p className="text-xs font-medium text-muted">{t(`service.${app}`)}</p>
-            <p className="flex items-center gap-2 break-all">
-              <code className="text-xs">{absolute(urls[app])}</code>
-              <CopyButton value={absolute(urls[app])} />
-            </p>
-          </div>
-        ))}
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <Button
-            size="sm"
-            icon={<KeyRound className="size-4" aria-hidden />}
-            loading={webhook.isPending}
-            onClick={() => webhook.mutate()}
-          >
-            {view.match_check.webhook_secret.set
-              ? t('settings.webhookRegenerate')
-              : t('settings.webhookGenerate')}
-          </Button>
-          <p className="text-xs text-muted">
-            {webhook.data ? t('settings.matchWebhookOnce') : t('settings.matchWebhookSecretHint')}
+      <MatchWebhooks view={view} />
+    </Section>
+  )
+}
+
+/** The addresses Radarr and Sonarr call on each import, and the secret they carry. */
+export function MatchWebhooks({ view }: { view: SettingsView }) {
+  const t = useT()
+  const webhook = useRegenerateMatchWebhookSecret()
+  const urls = webhook.data
+    ? { radarr: webhook.data.radarr_url, sonarr: webhook.data.sonarr_url }
+    : view.match_webhook_urls
+  return (
+    <div className="rounded-lg border border-border p-3 text-sm">
+      <p className="font-medium">{t('settings.matchWebhooks')}</p>
+      <p className="mt-1 text-xs text-muted">{t('settings.matchWebhooksHint')}</p>
+      {(['radarr', 'sonarr'] as const).map((app) => (
+        <div key={app} className="mt-2">
+          <p className="text-xs font-medium text-muted">{t(`service.${app}`)}</p>
+          <p className="flex items-center gap-2 break-all">
+            <code className="text-xs">{absolute(urls[app])}</code>
+            <CopyButton value={absolute(urls[app])} />
           </p>
         </div>
+      ))}
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <Button
+          size="sm"
+          icon={<KeyRound className="size-4" aria-hidden />}
+          loading={webhook.isPending}
+          onClick={() => webhook.mutate()}
+        >
+          {view.match_check.webhook_secret.set
+            ? t('settings.webhookRegenerate')
+            : t('settings.webhookGenerate')}
+        </Button>
+        <p className="text-xs text-muted">
+          {webhook.data ? t('settings.matchWebhookOnce') : t('settings.matchWebhookSecretHint')}
+        </p>
       </div>
-    </Section>
+    </div>
   )
 }

@@ -29,14 +29,39 @@ test('the setup wizard: test Radarr, pick the intake folder and the libraries, f
   await expectAccessible(page)
   await page.getByRole('button', { name: 'Save and continue' }).click()
 
-  for (const optional of ['TMDB', 'Local AI', 'Email', 'Overseerr / Jellyseerr']) {
+  for (const optional of ['TMDB', 'Local AI']) {
+    await expect(page.getByRole('heading', { name: optional })).toBeVisible()
+    await page.getByRole('button', { name: 'Skip', exact: true }).click()
+  }
+
+  // the Plex matching part: Plex, Sonarr, the folder paths, what to do when Plex is wrong
+  await expect(page.getByRole('heading', { name: 'Plex', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Test' }).click()
+  await expect(page.getByText('Plex (demo)')).toBeVisible()
+  await expect(page.getByRole('checkbox', { name: /Films/ })).toBeChecked()
+  await expectAccessible(page)
+  await page.getByRole('button', { name: 'Save and continue' }).click()
+  await expect(page.getByRole('heading', { name: 'Sonarr' })).toBeVisible()
+  await page.getByRole('button', { name: 'Skip', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Folder paths' })).toBeVisible()
+  await expect(page.getByText(/Plex item found/).first()).toBeVisible()
+  await expectAccessible(page)
+  await page.getByRole('button', { name: 'Skip', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Corrections' })).toBeVisible()
+  await page.getByRole('radio', { name: /Fix on click/ }).check()
+  await expectAccessible(page)
+  await page.getByRole('button', { name: 'Save and continue' }).click()
+
+  for (const optional of ['Overseerr / Jellyseerr', 'Email']) {
     await expect(page.getByRole('heading', { name: optional })).toBeVisible()
     await page.getByRole('button', { name: 'Skip', exact: true }).click()
   }
 
   await expect(page.getByRole('heading', { name: 'Ready' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Plex matching' })).toContainText('Corrections')
   await expectAccessible(page)
   await page.getByLabel(/Scan \/movies\/Nouveaux now/).uncheck()
+  await page.getByLabel('Check the library in Plex now').uncheck()
   await page.getByRole('button', { name: 'Finish' }).click()
   await expect(page.getByRole('heading', { name: 'Latest decisions' })).toBeVisible()
   await expectAccessible(page)
