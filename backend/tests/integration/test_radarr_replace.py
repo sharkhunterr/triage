@@ -122,3 +122,14 @@ async def test_nothing_is_removed_when_the_right_title_is_already_in_radarr(owne
     assert all(c != "remove_keeping_files" for c, _ in radarr.calls)
     assert radarr.library[12].tmdb_id == 693327
     assert (await replacements(env))[0].error == "add_refused"
+
+
+async def test_a_problem_put_aside_as_radarr_s_mistake_can_still_be_replaced(owner: AsyncClient, env: Env):
+    check_id = await proposition(env)
+    assert (await owner.post(f"/api/v1/plex/checks/{check_id}/manager-wrong")).status_code == 200
+    detail = (await owner.get(f"/api/v1/plex/checks/{check_id}")).json()
+    assert detail["state"] == "ignored" and "replace" in detail["actions"]
+    await owner.post(f"/api/v1/plex/checks/{check_id}/replace-in-radarr", json={})
+    await run(env)
+    (movie,) = env.fakes.radarr.library.values()  # type: ignore[union-attr]
+    assert movie.tmdb_id == 18240

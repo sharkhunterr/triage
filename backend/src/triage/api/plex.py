@@ -416,7 +416,8 @@ def _actions(check: MatchCheck, settings: Settings, web_url: str | None) -> list
     if (
         settings.match_check.correction_mode != "report"
         and check.kind == mc.MOVIE
-        and check.state == OPEN
+        # open, or put aside by the owner as Radarr's mistake (#49)
+        and (check.state == OPEN or (check.facts or {}).get("owner_verdict") == MANAGER_WRONG)
         and check.outcome in mc.JUDGED
         and check.superseded_by is None
     ):

@@ -23,6 +23,7 @@ import {
   useIgnore,
   usePlexCheck,
   useRecheck,
+  useReplaceInRadarr,
   useUndoCorrection,
   useUndoReplacement,
 } from '../../api/plex'
@@ -328,6 +329,32 @@ function Corrections({ check }: { check: CheckDetail }) {
   )
 }
 
+/** Radarr's mistake, put aside: replaced in Radarr by Plex's title (#49). */
+function ReplaceButton({ check }: { check: CheckDetail }) {
+  const t = useT()
+  const toast = useToast()
+  const replace = useReplaceInRadarr()
+  return (
+    <Button
+      size="sm"
+      variant="ghost"
+      className="border border-warning/50 bg-warning/15 text-warning hover:bg-warning/25"
+      loading={replace.isPending}
+      onClick={() =>
+        replace.mutate(
+          { id: check.id },
+          {
+            onSuccess: () => toast(t('plex.replaceQueued'), 'success'),
+            onError: (error) => toast(error.message, 'danger'),
+          },
+        )
+      }
+    >
+      {t('plex.slider.toManager', { manager: managerName(check.kind, t) })}
+    </Button>
+  )
+}
+
 /** The header, like a movie's sheet: poster, title, badges, the verdict in one coloured line, then
  * how sure Triage is, the file, and what Seerr says. */
 function Header({
@@ -381,7 +408,10 @@ function Header({
             <p className="text-sm text-danger">{t('plex.explain.request_mismatch', { manager })}</p>
           )}
           {check.owner_verdict === 'manager_wrong' && (
-            <p className="text-sm text-warning">{t('plex.ownerSaidManager', { manager })}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-sm text-warning">{t('plex.ownerSaidManager', { manager })}</p>
+              {check.actions.includes('replace') && <ReplaceButton check={check} />}
+            </div>
           )}
           {(check.facts.artwork as { shows?: string } | undefined)?.shows === 'manager' && (
             <p className="flex items-start gap-1.5 text-sm text-warning">
