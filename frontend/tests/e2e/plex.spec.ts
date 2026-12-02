@@ -66,6 +66,16 @@ test('the dashboard counts the Plex problems, one tap from the tab', async ({ pa
   await signIn(page)
   const card = page.getByRole('link', { name: /Plex problems to settle/ })
   await expect(card.first()).toBeVisible()
+  // the matching part: how the library stands, what is left by kind, the corrections
+  const matching = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'Matching', level: 2 }) })
+  await expect(matching.getByText('Correctly matched')).toBeVisible()
+  await expect(matching.getByRole('link', { name: /Wrong match/ })).toHaveAttribute(
+    'href',
+    /outcome=wrong_match/,
+  )
+  await expect(matching.getByRole('heading', { name: 'Latest corrections' })).toBeVisible()
   await expectAccessible(page)
 })
 

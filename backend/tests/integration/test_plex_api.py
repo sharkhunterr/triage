@@ -246,6 +246,7 @@ async def test_the_plex_api_needs_the_owner_and_the_csrf_header(owner: AsyncClie
         ("GET", "/api/v1/plex/checks"),
         ("GET", f"/api/v1/plex/checks/{check_id}"),
         ("GET", "/api/v1/plex/summary"),
+        ("GET", "/api/v1/plex/stats"),
         ("POST", f"/api/v1/plex/checks/{check_id}/recheck"),
         ("POST", f"/api/v1/plex/checks/{check_id}/ignore"),
     ):

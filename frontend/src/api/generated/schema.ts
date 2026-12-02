@@ -934,6 +934,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plex/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stats */
+        get: operations["stats_api_v1_plex_stats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plex/summary": {
         parameters: {
             query?: never;
@@ -2344,6 +2361,13 @@ export interface components {
             /** Service */
             service: string;
         };
+        /** OutcomeCount */
+        OutcomeCount: {
+            /** Count */
+            count: number;
+            /** Outcome */
+            outcome: string;
+        };
         /**
          * PathMapping
          * @description One prefix Plex sees ↔ the prefix Radarr/Sonarr see for the same folder (research R5).
@@ -2353,6 +2377,29 @@ export interface components {
             manager_prefix: string;
             /** Plex Prefix */
             plex_prefix: string;
+        };
+        /** PlexDay */
+        PlexDay: {
+            /**
+             * Auto
+             * @default 0
+             */
+            auto: number;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Plex
+             * @default 0
+             */
+            plex: number;
+            /**
+             * Radarr
+             * @default 0
+             */
+            radarr: number;
         };
         /** PlexItemOut */
         PlexItemOut: {
@@ -2406,6 +2453,30 @@ export interface components {
             title?: string | null;
             /** Year */
             year?: number | null;
+        };
+        /**
+         * PlexStats
+         * @description The dashboard's matching section: how the library stands, what was corrected (#41).
+         */
+        PlexStats: {
+            /** Checked */
+            checked: number;
+            /** Correct */
+            correct: number;
+            /** Corrected */
+            corrected: number;
+            /** Corrected By Triage */
+            corrected_by_triage: number;
+            /** Corrected Last 30 Days */
+            corrected_last_30_days: number;
+            /** Days */
+            days: components["schemas"]["PlexDay"][];
+            /** Latest */
+            latest: components["schemas"]["RecentCorrection"][];
+            /** Open By Outcome */
+            open_by_outcome: components["schemas"]["OutcomeCount"][];
+            /** Verifiable */
+            verifiable: number;
         };
         /** PlexSummary */
         PlexSummary: {
@@ -2536,6 +2607,35 @@ export interface components {
             new: number;
             /** Waiting */
             waiting: number;
+        };
+        /** RecentCorrection */
+        RecentCorrection: {
+            /** Action */
+            action: string;
+            /** Actor */
+            actor: string;
+            /** After Title */
+            after_title: string | null;
+            /** After Year */
+            after_year: number | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Before Title */
+            before_title: string;
+            /** Before Year */
+            before_year: number | null;
+            /** Check Id */
+            check_id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "plex" | "radarr";
+            /** State */
+            state: string;
         };
         /** ReorderBody */
         ReorderBody: {
@@ -4624,6 +4724,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stats_api_v1_plex_stats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlexStats"];
                 };
             };
         };

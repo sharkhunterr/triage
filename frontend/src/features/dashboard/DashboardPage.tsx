@@ -5,17 +5,16 @@ import {
   CircleCheck,
   CircleDashed,
   CircleX,
-  Clock,
+  Inbox,
   Library,
-  MonitorPlay,
   PartyPopper,
+  ScanSearch,
   Server,
   TrendingDown,
   TrendingUp,
   TriangleAlert,
 } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
-import { useIntl } from 'react-intl'
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { api, type Schemas } from '../../api/client'
 import { useDashboard } from '../../api/decisions'
@@ -25,6 +24,8 @@ import { useT } from '../../i18n'
 import { categoryColor } from '../categories/colors'
 import { Poster, StatusBadge, useFromHere } from '../decisions/parts'
 import { ApplyConfident } from '../review/ReviewPage'
+import { MatchingHero, MatchingSection } from './Matching'
+import { DayBars, type DaySeries, Kpi, Section, ShareBar } from './parts'
 
 type Dashboard = Schemas['Dashboard']
 type Status = Schemas['StatusOut']
@@ -114,40 +115,6 @@ function Waiting({ data }: { data: Dashboard }) {
   )
 }
 
-function Kpi({
-  label,
-  value,
-  icon,
-  to,
-  hint,
-  tone,
-}: {
-  label: string
-  value: number
-  icon: ReactNode
-  to: string
-  hint?: ReactNode
-  tone?: 'danger'
-}) {
-  return (
-    <Link to={to} className="rounded-card focus-visible:outline-2">
-      <Card
-        className={cx(
-          'flex h-full flex-col gap-2 transition-colors hover:bg-surface-2',
-          tone === 'danger' && value > 0 && 'border-danger/40 bg-danger/5',
-        )}
-      >
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-xs font-medium text-muted">{label}</p>
-          {icon}
-        </div>
-        <p className="text-3xl font-semibold tabular-nums">{value}</p>
-        {hint ? <p className="text-xs text-muted">{hint}</p> : null}
-      </Card>
-    </Link>
-  )
-}
-
 /** The week against the one before: up, down or steady. */
 function Trend({ now, before }: { now: number; before: number }) {
   const t = useT()
@@ -171,15 +138,22 @@ const VIEWS: View[] = ['sorted', 'categories', 'analyzed']
 const VIEW_KEY = 'triage.dashboard.month'
 
 type Day = Dashboard['days'][number]
-type Series = { key: string; label: string; color: string; value: (day: Day) => number }
+type Series = DaySeries<Day>
 
-function savedView(): View {
+function savedView(): View | null {
   try {
     const saved = localStorage.getItem(VIEW_KEY)
-    return VIEWS.includes(saved as View) ? (saved as View) : 'sorted'
+    return VIEWS.includes(saved as View) ? (saved as View) : null
   } catch {
-    return 'sorted'
+    return null
   }
+}
+
+/** Nothing sorted these 30 days but movies analysed (observing, or proposals waiting): those. */
+function firstView(data: Dashboard): View {
+  const sorted = data.days.some((day) => day.moved > 0)
+  const analyzed = data.days.some((day) => (day.analyzed ?? 0) > 0)
+  return !sorted && analyzed ? 'analyzed' : 'sorted'
 }
 
 /** The stacks a view draws, bottom first, and its line of summary. */
@@ -245,8 +219,7 @@ function useSeries(view: View, data: Dashboard): { series: Series[]; summary: st
  * category, or what was analysed (sure or in doubt): one chart, the view picked above it. */
 function Month({ data }: { data: Dashboard }) {
   const t = useT()
-  const intl = useIntl()
-  const [view, setView] = useState<View>(savedView)
+  const [view, setView] = useState<View>(() => savedView() ?? firstView(data))
   const pick = (next: View) => {
     setView(next)
     try {
@@ -255,21 +228,11 @@ function Month({ data }: { data: Dashboard }) {
       // a private window: the view is simply not remembered
     }
   }
-  const { days } = data
   const { series, summary } = useSeries(view, data)
-  const totals = days.map((day) => series.reduce((sum, s) => sum + s.value(day), 0))
-  const peak = Math.max(1, ...totals)
-  const label = (day: string) =>
-    day ? intl.formatDate(`${day}T12:00:00Z`, { day: 'numeric', month: 'short', timeZone: 'UTC' }) : ''
-  const tip = (day: Day) =>
-    [
-      label(day.day),
-      ...series.map((s) => t('dashboard.seriesValue', { label: s.label, count: s.value(day) })),
-    ].join(' · ')
   return (
     <Card className="flex flex-col gap-4 lg:col-span-2">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-semibold">{t('dashboard.month')}</h2>
+        <h3 className="font-semibold">{t('dashboard.month')}</h3>
         <p className="text-sm text-muted">{summary}</p>
       </div>
       <fieldset className="flex w-full gap-1 rounded-lg bg-surface-2 p-1 sm:w-auto sm:self-start">
@@ -289,135 +252,46 @@ function Month({ data }: { data: Dashboard }) {
           </button>
         ))}
       </fieldset>
-      {totals.every((total) => total === 0) ? (
-        <p className="py-8 text-center text-sm text-muted">
-          {t(view === 'analyzed' ? 'dashboard.analyzedEmpty' : 'dashboard.monthEmpty')}
-        </p>
-      ) : (
-        <>
-          <ol className="flex h-36 items-end gap-[3px]" aria-label={t('dashboard.month')}>
-            {days.map((day, index) => (
-              <li
-                key={day.day}
-                className="group relative flex h-full flex-1 flex-col justify-end"
-                title={tip(day)}
-              >
-                <span className="sr-only">{tip(day)}</span>
-                {totals[index] ? (
-                  <span
-                    aria-hidden
-                    className="flex w-full flex-col-reverse overflow-hidden rounded-t-[3px] transition group-hover:brightness-110"
-                    style={{ height: `${((totals[index] ?? 0) / peak) * 100}%` }}
-                  >
-                    {series.map((s) => (
-                      <span key={s.key} style={{ flexGrow: s.value(day), background: s.color }} />
-                    ))}
-                  </span>
-                ) : (
-                  <span aria-hidden className="h-[2px] w-full rounded-full bg-border" />
-                )}
-              </li>
-            ))}
-          </ol>
-          <div className="-mt-2 flex justify-between text-xs text-muted" aria-hidden>
-            <span>{label(days[0]?.day ?? '')}</span>
-            <span>{label(days[days.length - 1]?.day ?? '')}</span>
-          </div>
-          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
-            {series.map((s) => (
-              <li key={s.key} className="flex items-center gap-1.5">
-                <span className="size-2.5 rounded-sm" style={{ background: s.color }} aria-hidden /> {s.label}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+      <DayBars
+        days={data.days}
+        series={series}
+        label={t('dashboard.month')}
+        empty={t(view === 'analyzed' ? 'dashboard.analyzedEmpty' : 'dashboard.monthEmpty')}
+      />
     </Card>
   )
 }
 
 /** Each library and how many movies were sorted into it, in its category's colour. */
-function Libraries({ libraries }: { libraries: Dashboard['libraries'] }) {
+function Libraries({ libraries, moved }: { libraries: Dashboard['libraries']; moved: number }) {
   const t = useT()
   const total = libraries.reduce((sum, lib) => sum + lib.count, 0)
   return (
     <Card className="flex flex-col gap-3">
-      <h2 className="flex items-center gap-2 font-semibold">
-        <Library className="size-4 text-muted" aria-hidden /> {t('dashboard.libraries')}
-      </h2>
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="flex items-center gap-2 font-semibold">
+          <Library className="size-4 text-muted" aria-hidden /> {t('dashboard.libraries')}
+        </h3>
+        <span className="text-xs text-muted">{t('dashboard.librariesTotal', { count: moved })}</span>
+      </div>
       {libraries.length === 0 ? (
         <p className="text-sm text-muted">{t('dashboard.librariesEmpty')}</p>
       ) : (
         <ul className="flex flex-col gap-3">
-          {libraries.map((lib) => {
-            const share = total ? lib.count / total : 0
-            return (
-              <li key={lib.id}>
-                <Link
-                  to={`/history?category=${lib.id}&status=moved`}
-                  className="group block focus-visible:outline-2"
-                >
-                  <div className="mb-1 flex items-baseline justify-between gap-2 text-sm">
-                    <span className="truncate font-medium group-hover:underline">{lib.name}</span>
-                    <span className="tabular-nums text-muted">
-                      {lib.count} · {Math.round(share * 100)} %
-                    </span>
-                  </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-surface-2">
-                    <div
-                      className="h-full rounded-full"
-                      style={{
-                        width: `${Math.max(share * 100, lib.count ? 2 : 0)}%`,
-                        background: categoryColor(lib.id),
-                      }}
-                    />
-                  </div>
-                </Link>
-              </li>
-            )
-          })}
+          {libraries.map((lib) => (
+            <li key={lib.id}>
+              <ShareBar
+                label={lib.name}
+                count={lib.count}
+                total={total}
+                color={categoryColor(lib.id)}
+                to={`/history?category=${lib.id}&status=moved`}
+              />
+            </li>
+          ))}
         </ul>
       )}
     </Card>
-  )
-}
-
-/** The open Plex problems (FR-015), one tap from the Plex tab — once Plex is connected. */
-function PlexProblems() {
-  const t = useT()
-  const summary = usePlexSummary().data
-  if (!summary?.plex_configured) return null
-  const problems = summary.open_problems
-  return (
-    <Link to="/plex" className="rounded-card focus-visible:outline-2">
-      <Card
-        className={cx(
-          'flex items-center gap-4 transition-colors hover:bg-surface-2',
-          problems > 0 && 'border-danger/40 bg-danger/5',
-        )}
-      >
-        <div className={cx('rounded-full p-3', problems > 0 ? 'bg-danger/15' : 'bg-success/15')}>
-          <MonitorPlay className={cx('size-5', problems > 0 ? 'text-danger' : 'text-success')} aria-hidden />
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-medium text-muted">{t('dashboard.plexTitle')}</p>
-          <p className="font-semibold">
-            {problems > 0 ? t('dashboard.plexProblems', { count: problems }) : t('dashboard.plexNone')}
-          </p>
-          <p className="text-xs text-muted">
-            {summary.enabled
-              ? t('dashboard.plexWaiting', { count: summary.waiting })
-              : t('dashboard.plexOff')}
-          </p>
-          {summary.auto_fixed > 0 && (
-            <p className="text-xs text-success">
-              {t('dashboard.plexAutoFixed', { count: summary.auto_fixed })}
-            </p>
-          )}
-        </div>
-        <ArrowRight className="size-4 shrink-0 text-muted" aria-hidden />
-      </Card>
-    </Link>
   )
 }
 
@@ -434,9 +308,9 @@ function Services() {
   return (
     <Card className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 font-semibold">
+        <h3 className="flex items-center gap-2 font-semibold">
           <Server className="size-4 text-muted" aria-hidden /> {t('dashboard.services')}
-        </h2>
+        </h3>
         <Link to="/status" className="text-xs font-medium text-accent hover:underline">
           {t('dashboard.details')}
         </Link>
@@ -471,7 +345,7 @@ function Latest({ latest }: { latest: Dashboard['latest'] }) {
   return (
     <Card className="flex flex-col gap-2 lg:col-span-2">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-semibold">{t('dashboard.latest')}</h2>
+        <h3 className="font-semibold">{t('dashboard.latest')}</h3>
         <Link to="/history" className="text-xs font-medium text-accent hover:underline">
           {t('dashboard.seeHistory')}
         </Link>
@@ -522,6 +396,7 @@ function Latest({ latest }: { latest: Dashboard['latest'] }) {
 export function DashboardPage() {
   const t = useT()
   const dashboard = useDashboard()
+  const plex = usePlexSummary()
   if (dashboard.isPending) return <Spinner label={t('common.loading')} />
   if (dashboard.isError)
     return (
@@ -534,6 +409,8 @@ export function DashboardPage() {
   const data = dashboard.data
   const { counts, mode } = data
   const automatic = mode === 'automatic'
+  const analyzed = data.days.reduce((sum, day) => sum + (day.analyzed ?? 0), 0)
+  const unsure = data.days.reduce((sum, day) => sum + (day.unsure ?? 0), 0)
 
   return (
     <>
@@ -557,45 +434,60 @@ export function DashboardPage() {
       />
       <div className="flex flex-col gap-4">
         <SetupChecklist radarr={data.radarr_configured} categories={data.categories} />
-        <Waiting data={data} />
-        <PlexProblems />
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Kpi
-            label={t('dashboard.thisWeek')}
-            value={counts.moved_last_7_days}
-            icon={<CheckCircle2 className="size-4 text-success" aria-hidden />}
-            to="/history?status=moved"
-            hint={<Trend now={counts.moved_last_7_days} before={data.previous_week} />}
-          />
-          <Kpi
-            label={t('dashboard.moved')}
-            value={counts.moved}
-            icon={<Library className="size-4 text-accent" aria-hidden />}
-            to="/history?status=moved"
-            hint={t('dashboard.sinceStart')}
-          />
-          <Kpi
-            label={t('dashboard.inProgress')}
-            value={counts.moving}
-            icon={<Clock className="size-4 text-info" aria-hidden />}
-            to="/activity"
-            hint={t('dashboard.inProgressHint')}
-          />
-          <Kpi
-            label={t('dashboard.failed')}
-            value={counts.failed}
-            icon={<TriangleAlert className="size-4 text-danger" aria-hidden />}
-            to="/history?status=failed"
-            tone="danger"
-            hint={counts.failed ? t('dashboard.failedHint') : t('dashboard.failedNone')}
-          />
+        <div className={cx('grid grid-cols-1 gap-4', plex.data?.plex_configured && 'lg:grid-cols-2')}>
+          <Waiting data={data} />
+          <MatchingHero />
         </div>
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          <Month data={data} />
-          <Libraries libraries={data.libraries} />
-          <Latest latest={data.latest} />
-          <Services />
-        </div>
+        <Section
+          id="dashboard-sorting"
+          title={t('dashboard.sorting.title')}
+          icon={<Inbox className="size-5 text-muted" aria-hidden />}
+        >
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Kpi
+              label={t('dashboard.analyzed')}
+              value={analyzed}
+              icon={<ScanSearch className="size-4 text-info" aria-hidden />}
+              to="/history"
+              hint={t('dashboard.analyzedHint', {
+                share: analyzed ? Math.round(((analyzed - unsure) / analyzed) * 100) : 0,
+              })}
+            />
+            <Kpi
+              label={t('dashboard.thisWeek')}
+              value={counts.moved_last_7_days}
+              icon={<CheckCircle2 className="size-4 text-success" aria-hidden />}
+              to="/history?status=moved"
+              hint={<Trend now={counts.moved_last_7_days} before={data.previous_week} />}
+            />
+            <Kpi
+              label={t('dashboard.moved')}
+              value={counts.moved}
+              icon={<Library className="size-4 text-accent" aria-hidden />}
+              to={counts.moving ? '/activity' : '/history?status=moved'}
+              hint={
+                counts.moving
+                  ? t('dashboard.movingHint', { count: counts.moving })
+                  : t('dashboard.sinceStart')
+              }
+            />
+            <Kpi
+              label={t('dashboard.failed')}
+              value={counts.failed}
+              icon={<TriangleAlert className="size-4 text-danger" aria-hidden />}
+              to="/history?status=failed"
+              tone={counts.failed > 0 ? 'danger' : undefined}
+              hint={counts.failed ? t('dashboard.failedHint') : t('dashboard.failedNone')}
+            />
+          </div>
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <Month data={data} />
+            <Libraries libraries={data.libraries} moved={counts.moved} />
+            <Latest latest={data.latest} />
+            <Services />
+          </div>
+        </Section>
+        <MatchingSection />
       </div>
     </>
   )

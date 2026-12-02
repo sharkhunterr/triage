@@ -3,7 +3,7 @@
 import logging
 from collections.abc import Callable
 from dataclasses import replace
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Path, Query, Response
@@ -30,6 +30,7 @@ from triage.worker.match_fix import (
     APPLIED,
     OWNER,
     TRIAGE,
+    UNDONE,
     block_auto_fix,
     candidates,
     enqueue_fix,
@@ -850,6 +851,153 @@ async def summary(db: Db, settings: Settings, adapters: AdaptersDep) -> PlexSumm
             or 0
         ),
         last_check_at=await db.scalar(select(func.max(MatchCheck.checked_at, type_=UTCDateTime()))),
+    )
+
+
+class OutcomeCount(BaseModel):
+    outcome: str  # a problem outcome, or "request_mismatch"
+    count: int
+
+
+class PlexDay(BaseModel):
+    day: date
+    plex: int = 0  # corrections applied in Plex (match, split, poster)
+    radarr: int = 0  # titles replaced in Radarr
+    auto: int = 0  # of those, made by Triage alone
+
+
+class RecentCorrection(BaseModel):
+    kind: Literal["plex", "radarr"]
+    action: str  # match | split | poster | define | replace
+    check_id: int
+    actor: str
+    state: str
+    before_title: str
+    before_year: int | None
+    after_title: str | None
+    after_year: int | None
+    at: datetime
+
+
+class PlexStats(BaseModel):
+    """The dashboard's matching section: how the library stands, what was corrected (#41)."""
+
+    checked: int  # the items checked, each counted once (its latest check)
+    verifiable: int  # of those, the ones Plex holds and Triage could judge
+    correct: int
+    open_by_outcome: list[OutcomeCount]  # what is left to settle, the most first
+    corrected: int  # corrections in force (Plex and Radarr), undone ones left out
+    corrected_by_triage: int
+    corrected_last_30_days: int
+    days: list[PlexDay]  # the last 30 days, oldest first
+    latest: list[RecentCorrection]
+
+
+UNJUDGED = (*mc.PENDING, mc.CANNOT_VERIFY, mc.FOLDER_NOT_FOUND)
+
+
+@router.get("/plex/stats", response_model=PlexStats)
+async def stats(db: Db) -> PlexStats:
+    outcomes = dict(
+        (
+            await db.execute(
+                select(MatchCheck.outcome, func.count()).where(CURRENT).group_by(MatchCheck.outcome)
+            )
+        )
+        .tuples()
+        .all()
+    )
+    checked = sum(int(n) for n in outcomes.values())
+    unjudged = sum(int(outcomes.get(o, 0)) for o in UNJUDGED)
+    open_now = [CURRENT, MatchCheck.state == OPEN]
+    problems = dict(
+        (
+            await db.execute(
+                select(MatchCheck.outcome, func.count())
+                .where(*open_now, MatchCheck.outcome.in_(mc.PROBLEMS))
+                .group_by(MatchCheck.outcome)
+            )
+        )
+        .tuples()
+        .all()
+    )
+    mismatched = await db.scalar(
+        select(func.count()).where(
+            *open_now, MatchCheck.request_mismatch.is_(True), MatchCheck.outcome.not_in(mc.PROBLEMS)
+        )
+    )
+    open_by_outcome = [OutcomeCount(outcome=o, count=int(n)) for o, n in problems.items() if n]
+    if mismatched:
+        open_by_outcome.append(OutcomeCount(outcome="request_mismatch", count=int(mismatched)))
+    open_by_outcome.sort(key=lambda o: -o.count)
+
+    plex_rows = list(await db.scalars(select(PlexCorrection).order_by(PlexCorrection.id.desc())))
+    radarr_rows = list(await db.scalars(select(RadarrReplacement).order_by(RadarrReplacement.id.desc())))
+    in_force = [c.actor for c in plex_rows if c.state == APPLIED] + [
+        r.actor for r in radarr_rows if r.state == APPLIED
+    ]
+    now = clock.now()
+    today = now.date()
+    per_day = {day: PlexDay(day=day) for day in (today - timedelta(days=n) for n in range(29, -1, -1))}
+    applied: list[tuple[str, datetime, str]] = [
+        *(("plex", c.created_at, c.actor) for c in plex_rows if c.state in (APPLIED, UNDONE)),
+        *(("radarr", r.created_at, r.actor) for r in radarr_rows if r.state in (APPLIED, UNDONE)),
+    ]  # what was applied, even if undone since; failures are no corrections
+    for where, at, actor in applied:
+        bucket = per_day.get(at.date())
+        if bucket is None:
+            continue
+        if where == "plex":
+            bucket.plex += 1
+        else:
+            bucket.radarr += 1
+        bucket.auto += int(actor == TRIAGE)
+    latest = sorted(
+        [
+            *(
+                RecentCorrection(
+                    kind="plex",
+                    action=c.action or "match",
+                    check_id=c.match_check_id,
+                    actor=c.actor,
+                    state=c.state,
+                    before_title=c.previous_title,
+                    before_year=c.previous_year,
+                    after_title=c.new_title,
+                    after_year=c.new_year,
+                    at=c.created_at,
+                )
+                for c in plex_rows[:8]
+            ),
+            *(
+                RecentCorrection(
+                    kind="radarr",
+                    action="replace",
+                    check_id=r.match_check_id,
+                    actor=r.actor,
+                    state=r.state,
+                    before_title=r.old_title,
+                    before_year=r.old_year,
+                    after_title=r.new_title,
+                    after_year=r.new_year,
+                    at=r.created_at,
+                )
+                for r in radarr_rows[:8]
+            ),
+        ],
+        key=lambda c: c.at,
+        reverse=True,
+    )[:8]
+    return PlexStats(
+        checked=checked,
+        verifiable=checked - unjudged,
+        correct=int(outcomes.get(mc.CORRECT, 0)),
+        open_by_outcome=open_by_outcome,
+        corrected=len(in_force),
+        corrected_by_triage=in_force.count(TRIAGE),
+        corrected_last_30_days=sum(d.plex + d.radarr for d in per_day.values()),
+        days=list(per_day.values()),
+        latest=latest,
     )
 
 

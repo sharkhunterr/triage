@@ -2736,6 +2736,24 @@
         "title": "NamingTipOut",
         "type": "object"
       },
+      "OutcomeCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome",
+          "count"
+        ],
+        "title": "OutcomeCount",
+        "type": "object"
+      },
       "PathMapping": {
         "description": "One prefix Plex sees \u2194 the prefix Radarr/Sonarr see for the same folder (research R5).",
         "properties": {
@@ -2755,6 +2773,35 @@
           "manager_prefix"
         ],
         "title": "PathMapping",
+        "type": "object"
+      },
+      "PlexDay": {
+        "properties": {
+          "auto": {
+            "default": 0,
+            "title": "Auto",
+            "type": "integer"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "plex": {
+            "default": 0,
+            "title": "Plex",
+            "type": "integer"
+          },
+          "radarr": {
+            "default": 0,
+            "title": "Radarr",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day"
+        ],
+        "title": "PlexDay",
         "type": "object"
       },
       "PlexItemOut": {
@@ -2942,6 +2989,69 @@
           "rating_key"
         ],
         "title": "PlexSideOut",
+        "type": "object"
+      },
+      "PlexStats": {
+        "description": "The dashboard's matching section: how the library stands, what was corrected (#41).",
+        "properties": {
+          "checked": {
+            "title": "Checked",
+            "type": "integer"
+          },
+          "correct": {
+            "title": "Correct",
+            "type": "integer"
+          },
+          "corrected": {
+            "title": "Corrected",
+            "type": "integer"
+          },
+          "corrected_by_triage": {
+            "title": "Corrected By Triage",
+            "type": "integer"
+          },
+          "corrected_last_30_days": {
+            "title": "Corrected Last 30 Days",
+            "type": "integer"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/PlexDay"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "latest": {
+            "items": {
+              "$ref": "#/components/schemas/RecentCorrection"
+            },
+            "title": "Latest",
+            "type": "array"
+          },
+          "open_by_outcome": {
+            "items": {
+              "$ref": "#/components/schemas/OutcomeCount"
+            },
+            "title": "Open By Outcome",
+            "type": "array"
+          },
+          "verifiable": {
+            "title": "Verifiable",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "checked",
+          "verifiable",
+          "correct",
+          "open_by_outcome",
+          "corrected",
+          "corrected_by_triage",
+          "corrected_last_30_days",
+          "days",
+          "latest"
+        ],
+        "title": "PlexStats",
         "type": "object"
       },
       "PlexSummary": {
@@ -3334,6 +3444,90 @@
           "new"
         ],
         "title": "Reanalyzed",
+        "type": "object"
+      },
+      "RecentCorrection": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "actor": {
+            "title": "Actor",
+            "type": "string"
+          },
+          "after_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Title"
+          },
+          "after_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Year"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "before_title": {
+            "title": "Before Title",
+            "type": "string"
+          },
+          "before_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before Year"
+          },
+          "check_id": {
+            "title": "Check Id",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "plex",
+              "radarr"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "action",
+          "check_id",
+          "actor",
+          "state",
+          "before_title",
+          "before_year",
+          "after_title",
+          "after_year",
+          "at"
+        ],
+        "title": "RecentCorrection",
         "type": "object"
       },
       "ReorderBody": {
@@ -7170,6 +7364,27 @@
           }
         },
         "summary": "Fix Certain",
+        "tags": [
+          "plex"
+        ]
+      }
+    },
+    "/api/v1/plex/stats": {
+      "get": {
+        "operationId": "stats_api_v1_plex_stats_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlexStats"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Stats",
         "tags": [
           "plex"
         ]

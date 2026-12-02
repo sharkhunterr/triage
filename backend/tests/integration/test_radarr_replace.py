@@ -146,3 +146,27 @@ async def test_nothing_is_removed_when_the_wrong_title_left_tmdb(owner: AsyncCli
     assert all(c not in ("remove_keeping_files", "add_at") for c, _ in radarr.calls)
     assert radarr.library[12].tmdb_id == 693327
     assert (await replacements(env))[0].error == "previous_gone"
+
+
+async def test_the_dashboard_counts_the_matching_and_the_corrections(owner: AsyncClient, env: Env):
+    check_id = await proposition(env)
+    before = (await owner.get("/api/v1/plex/stats")).json()
+    assert before["checked"] == 1 and before["correct"] == 0 and before["corrected"] == 0
+    assert before["open_by_outcome"] == [{"outcome": "wrong_match", "count": 1}]
+    assert len(before["days"]) == 30 and before["latest"] == []
+
+    await owner.post(f"/api/v1/plex/checks/{check_id}/replace-in-radarr", json={})
+    await run(env)
+    after = (await owner.get("/api/v1/plex/stats")).json()
+    # the new Radarr movie's check is correct; the old one's is superseded
+    assert after["open_by_outcome"] == []
+    assert (after["corrected"], after["corrected_by_triage"], after["corrected_last_30_days"]) == (1, 0, 1)
+    assert after["days"][-1]["radarr"] == 1
+    (latest,) = after["latest"]
+    assert (latest["kind"], latest["action"], latest["before_title"], latest["after_title"]) == (
+        "radarr",
+        "replace",
+        "Une proposition",
+        "La Proposition",
+    )
+    assert latest["check_id"] == check_id

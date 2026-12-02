@@ -60,6 +60,7 @@ export type CheckSide = Schemas['SideOut']
 export type CheckRequestSide = Schemas['RequestSideOut']
 export type ChecksPage = Schemas['ChecksPage']
 export type PlexSummary = Schemas['PlexSummary']
+export type PlexStats = Schemas['PlexStats']
 export type Outcome = (typeof OUTCOMES)[number]
 
 /** Every outcome, problems first — the order of the list and of the filter. */
@@ -80,6 +81,14 @@ export const usePlexSummary = () =>
     queryKey: ['plex-summary'],
     queryFn: () => api<PlexSummary>('/plex/summary'),
     refetchInterval: 30_000,
+  })
+
+export const usePlexStats = (enabled = true) =>
+  useQuery({
+    queryKey: ['plex-stats'],
+    queryFn: () => api<PlexStats>('/plex/stats'),
+    refetchInterval: 60_000,
+    enabled,
   })
 
 export const usePlexChecks = (filters: CheckFilters, page: number, size: number) =>
@@ -108,8 +117,8 @@ function useRefreshChecks() {
   const client = useQueryClient()
   return () =>
     Promise.all(
-      ['plex-checks', 'plex-check', 'plex-summary', 'plex-corrections', 'plex-scans'].map((key) =>
-        client.invalidateQueries({ queryKey: [key] }),
+      ['plex-checks', 'plex-check', 'plex-summary', 'plex-stats', 'plex-corrections', 'plex-scans'].map(
+        (key) => client.invalidateQueries({ queryKey: [key] }),
       ),
     )
 }
