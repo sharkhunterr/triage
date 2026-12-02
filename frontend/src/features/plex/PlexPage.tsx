@@ -16,7 +16,7 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 import { useIntl } from 'react-intl'
-import { Link, Navigate, useSearchParams } from 'react-router'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 import { type CheckSummary, OUTCOMES, useMatchScans, usePlexChecks, usePlexSummary } from '../../api/plex'
 import { Card, cx, EmptyState, ErrorState, Field, PageHeader, Select, Spinner } from '../../design-system'
 import { useT } from '../../i18n'
@@ -79,6 +79,7 @@ function CheckRow({ check, canFix }: { check: CheckSummary; canFix: boolean }) {
   const t = useT()
   const intl = useIntl()
   const here = useFromHere()
+  const navigate = useNavigate()
   const manager = managerName(check.kind, t)
   const verdict = verdictOf(check)
   const key = check.outcome === 'correct' && check.request_mismatch ? 'request_mismatch' : check.outcome
@@ -184,6 +185,11 @@ function CheckRow({ check, canFix }: { check: CheckSummary; canFix: boolean }) {
             verdict={verdict}
             confidence={check.confidence}
             canFix={canFix}
+            onSearch={
+              canFix && check.kind === 'movie' && ['wrong_match', 'unmatched'].includes(check.outcome)
+                ? () => navigate(`/plex/checks/${check.id}?search=1`, { state: here })
+                : undefined
+            }
             aside={<p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted">{when}</p>}
           />
         </div>

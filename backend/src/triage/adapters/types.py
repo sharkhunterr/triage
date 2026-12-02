@@ -136,6 +136,23 @@ class PlexPart:
 
 
 @dataclass(frozen=True)
+class PlexPoster:
+    """A poster Plex offers for an item (#48): from its agent, a local file, an upload…"""
+
+    rating_key: str  # what selecting it sends back to Plex
+    provider: str | None
+    selected: bool
+
+    @property
+    def local(self) -> bool:
+        """A file next to the media (Radarr's poster.jpg, for one)."""
+        return (self.provider or "") in (
+            "local",
+            "com.plexapp.agents.localmedia",
+        ) or self.rating_key.startswith("file://")
+
+
+@dataclass(frozen=True)
 class PlexCandidate:
     """A title Plex proposes for a correction (Fix Match search)."""
 
@@ -274,6 +291,8 @@ class Plex(Protocol):
     async def poster(self, rating_key: str) -> tuple[bytes, str] | None: ...
     async def part(self, rating_key: str, folder: str | None = None) -> PlexPart | None: ...
     async def frame(self, part: PlexPart, at_s: int, width: int) -> bytes | None: ...
+    async def poster_choices(self, rating_key: str) -> list[PlexPoster]: ...
+    async def select_poster(self, rating_key: str, poster: str) -> None: ...
     def web_url(self, rating_key: str, server_id: str) -> str: ...
 
 
@@ -281,6 +300,7 @@ class Tmdb(Protocol):
     async def check(self) -> ServiceCheck: ...
     async def details(self, tmdb_id: int) -> TmdbDetails: ...
     async def search(self, query: str, year: int | None = None) -> list[TmdbHit]: ...
+    async def image(self, url: str) -> bytes | None: ...
 
 
 class Wiki(Protocol):

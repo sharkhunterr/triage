@@ -9,6 +9,7 @@ class FakeTmdb:
         self.gone: set[int] = set()  # ids TMDB no longer knows (HTTP 404)
         self.hits: dict[str, list[TmdbHit]] = {}  # what a search finds, by its lower-cased query
         self.searches: list[tuple[str, int | None]] = []
+        self.images: dict[str, bytes] = {}  # url -> the image TMDB serves
 
     def set(self, tmdb_id: int, **fields: object) -> None:
         self.details_by_id[tmdb_id] = TmdbDetails(
@@ -23,6 +24,9 @@ class FakeTmdb:
         if self.down:
             raise ServiceError("TMDB", "timed out")
         return list(self.hits.get(query.casefold(), []))
+
+    async def image(self, url: str) -> bytes | None:
+        return self.images.get(url)
 
     async def details(self, tmdb_id: int) -> TmdbDetails:
         self.calls.append(tmdb_id)

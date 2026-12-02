@@ -320,6 +320,11 @@ async def match_undo_job(ctx: JobContext, item: WorkItem) -> None:
     assert check is not None
     note(title=check.manager_title, radarr_id=check.manager_id if check.kind == mc.MOVIE else None)
     actor = str(item.ref.get("actor") or OWNER)
+    if correction.action == "poster":  # the poster shown before is selected again (#48)
+        from triage.worker.match_poster import undo_poster  # a cycle otherwise
+
+        await undo_poster(ctx, correction, check, actor)
+        return
     if correction.action == "split":  # a split is undone by merging its parts back (#43)
         from triage.worker.match_split import undo_split  # a cycle otherwise
 

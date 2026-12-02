@@ -7,6 +7,7 @@ from triage.adapters.types import (
     PlexItem,
     PlexLibrary,
     PlexPart,
+    PlexPoster,
     ServiceCheck,
     ServiceError,
 )
@@ -35,6 +36,7 @@ class FakePlex:
         self.posters: dict[str, tuple[bytes, str]] = {}
         self.parts: dict[str, PlexPart] = {}  # rating key -> the file frames are taken from
         self.no_ffmpeg = False
+        self.poster_lists: dict[str, list[PlexPoster]] = {}  # rating key -> the posters offered
 
     # ------------------------------------------------------------------ seeding
     def add_movie(
@@ -91,7 +93,11 @@ class FakePlex:
 
     @property
     def writes(self) -> list[tuple[str, Any]]:
-        return [(call, arg) for call, arg in self.calls if call in ("match", "unmatch", "split", "merge")]
+        return [
+            (call, arg)
+            for call, arg in self.calls
+            if call in ("match", "unmatch", "split", "merge", "select_poster")
+        ]
 
     # ------------------------------------------------------------------ reads
     async def check(self) -> ServiceCheck:
@@ -118,6 +124,19 @@ class FakePlex:
     async def matches(self, rating_key: str, title: str, agent: str) -> list[PlexCandidate]:
         self._guard("matches", {"rating_key": rating_key, "title": title, "agent": agent})
         return list(self.candidates.get(title, []))
+
+    async def poster_choices(self, rating_key: str) -> list[PlexPoster]:
+        self._guard("poster_choices", rating_key)
+        return list(self.poster_lists.get(rating_key, []))
+
+    async def select_poster(self, rating_key: str, poster: str) -> None:
+        self._guard("select_poster", {"rating_key": rating_key, "poster": poster})
+        offered = self.poster_lists.get(rating_key, [])
+        if not any(p.rating_key == poster for p in offered):
+            raise ServiceError("Plex", "answered HTTP 404", retryable=False, missing=True)
+        self.poster_lists[rating_key] = [replace(p, selected=p.rating_key == poster) for p in offered]
+        if rating_key in self.posters:  # what Plex now shows
+            self.posters[rating_key] = (poster.encode(), "image/jpeg")
 
     async def part(self, rating_key: str, folder: str | None = None) -> PlexPart | None:
         self._guard("part", {"rating_key": rating_key, "folder": folder})

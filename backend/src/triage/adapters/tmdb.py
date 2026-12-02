@@ -10,7 +10,7 @@ from typing import Any
 import httpx
 
 from triage.adapters.http import request_json, timed_check
-from triage.adapters.types import CastMember, ServiceCheck, TmdbDetails, TmdbHit
+from triage.adapters.types import CastMember, ServiceCheck, ServiceError, TmdbDetails, TmdbHit
 
 SERVICE = "TMDB"
 BASE = "https://api.themoviedb.org/3"
@@ -183,6 +183,19 @@ class TmdbClient:
             },
         )
         return parse_details(data, self._language)
+
+    async def image(self, url: str) -> bytes | None:
+        """A TMDB image (a poster, to compare with Plex's, #48): only from TMDB's image host."""
+        if not url.startswith("https://image.tmdb.org/t/p/"):
+            return None
+        try:
+            response = await self._client.get(url)
+        except httpx.HTTPError as exc:
+            raise ServiceError(SERVICE, "did not answer") from exc
+        kind = response.headers.get("content-type", "")
+        if response.status_code != 200 or not kind.startswith("image/") or len(response.content) > 5_000_000:
+            return None
+        return response.content
 
     async def search(self, query: str, year: int | None = None) -> list[TmdbHit]:
         """Movies by title, in the configured language (#46)."""

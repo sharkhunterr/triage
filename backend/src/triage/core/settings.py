@@ -151,6 +151,8 @@ class MatchCheckSettings(BaseModel):
     correction_mode: Literal["report", "fix_on_click", "fix_auto"] = "fix_on_click"
     wait_window_min: int = Field(120, ge=10, le=1440)  # how long Plex has to pick an import up
     frames: int = Field(10, ge=0, le=30)  # still images of a disputed file on its page; 0: none (#44)
+    # Plex showing another title's poster (#48): report it, or select the right one in Plex
+    poster_mode: Literal["report", "fix"] = "report"
     webhook_secret: str = ""
 
 

@@ -7,6 +7,7 @@ from triage.worker.classify import classify_job
 from triage.worker.email import notify_held, send_email_job
 from triage.worker.match import match_check_job
 from triage.worker.match_fix import match_fix_job, match_undo_job
+from triage.worker.match_poster import match_poster_job
 from triage.worker.match_scan import match_scan_item_job, match_scan_start_job
 from triage.worker.match_split import match_split_job
 from triage.worker.move import move_given_up, move_job
@@ -31,6 +32,7 @@ HANDLERS: dict[str, Handler] = {
     "match_fix": match_fix_job,
     "match_undo": match_undo_job,
     "match_split": match_split_job,
+    "match_poster": match_poster_job,
     "match_scan_start": match_scan_start_job,
     "match_scan_item": match_scan_item_job,
 }

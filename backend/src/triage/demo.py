@@ -20,6 +20,7 @@ from triage.adapters.types import (
     PlexItem,
     PlexLibrary,
     PlexPart,
+    PlexPoster,
     RadarrMovie,
     RootFolder,
     SeerrMedia,
@@ -233,6 +234,9 @@ class DemoTmdb:
     async def search(self, query: str, year: int | None = None) -> list[TmdbHit]:
         return []  # no search in the demo
 
+    async def image(self, url: str) -> bytes | None:
+        return None
+
     async def details(self, tmdb_id: int) -> TmdbDetails:
         sample = next((s for s in SAMPLES if s.id * 100 == tmdb_id), None)
         if sample is None:
@@ -428,6 +432,12 @@ class DemoPlex:
 
     async def poster(self, rating_key: str) -> tuple[bytes, str] | None:
         return None  # no artwork here: the interface shows its placeholder
+
+    async def poster_choices(self, rating_key: str) -> list[PlexPoster]:
+        return []
+
+    async def select_poster(self, rating_key: str, poster: str) -> None:
+        return None
 
     async def part(self, rating_key: str, folder: str | None = None) -> PlexPart | None:
         return None  # no files here: no frames to show

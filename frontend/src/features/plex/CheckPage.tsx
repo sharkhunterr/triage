@@ -7,13 +7,14 @@ import {
   EyeOff,
   FolderOpen,
   History,
+  ImageOff,
   Merge,
   RefreshCw,
   Undo2,
   X,
 } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
-import { Link, useLocation, useParams } from 'react-router'
+import { type ReactNode, useCallback, useState } from 'react'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import {
   type CheckDetail,
   type CheckSides,
@@ -28,7 +29,7 @@ import { Badge, Button, Card, cx, ErrorState, Spinner, useToast } from '../../de
 import { useT } from '../../i18n'
 import { backFrom, ConfidenceMeter, Poster, useFromHere } from '../decisions/parts'
 import { MediaSheet, useTitleSheet } from '../media/TitleMedia'
-import { DefineTitle } from './DefineTitle'
+import { type Hit, SearchTitle } from './DefineTitle'
 import {
   ActionBadge,
   folderName,
@@ -162,24 +163,37 @@ function Facts({ check }: { check: CheckDetail }) {
   )
 }
 
-/** "Your decision", like a movie's (#43): the line from "Radarr/Sonarr is wrong" through "Do
- * nothing" to the titles Plex's Fix Match finds for the Radarr/Sonarr ids. */
+/** "Your decision" (#43): the line from the wrong side toward the title it should take, Search…
+ * (another title from TMDB, #46) and Do nothing. */
 function Decision({
   check,
   verdict,
   confidence,
   canFix,
   onChoose,
+  plexTmdb,
+  searched,
+  onSearched,
 }: {
   check: CheckDetail
   verdict: Verdict | null
   confidence?: number | null
   canFix: boolean
   onChoose: (side: Side) => void
+  plexTmdb?: number | null
+  searched: Hit | null
+  onSearched: (hit: Hit) => void
 }) {
   const t = useT()
+  const [params, setParams] = useSearchParams()
+  const [searching, setSearching] = useState(params.get('search') === '1')
   const searchable = canFix && check.outcome !== 'merged'
   const found = useCandidates(check.id, searchable)
+  const canSearch = check.actions.includes('define')
+  const openSearch = (open: boolean) => {
+    setSearching(open)
+    if (!open && params.has('search')) setParams({}, { replace: true })
+  }
   return (
     <Card className="flex flex-col gap-3">
       <h2 className="font-semibold">{t('plex.decisionTitle')}</h2>
@@ -196,9 +210,23 @@ function Decision({
             candidates={searchable ? (found.data ?? []) : undefined}
             full
             onChoose={onChoose}
+            onSearch={canSearch ? () => openSearch(true) : undefined}
+            searched={searched}
+            plexTmdb={plexTmdb}
+            aside={
+              canSearch && searched ? (
+                <button
+                  type="button"
+                  className="text-sm text-accent hover:underline"
+                  onClick={() => openSearch(true)}
+                >
+                  {t('plex.define.again')}
+                </button>
+              ) : undefined
+            }
           />
-          {check.actions.includes('define') && (
-            <DefineTitle check={check} guess={check.title} />
+          {canSearch && (
+            <SearchTitle guess={check.title} open={searching} onOpenChange={openSearch} onPick={onSearched} />
           )}
         </>
       )}
@@ -227,6 +255,8 @@ function Corrections({ check }: { check: CheckDetail }) {
             <span className="min-w-0 flex-1">
               {c.action === 'split' ? (
                 t('plex.splitChange', { before: titled(c.previous_title, c.previous_year) })
+              ) : c.action === 'poster' ? (
+                t('plex.posterChange', { title: titled(c.previous_title, c.previous_year) })
               ) : (
                 <>
                   {titled(c.previous_title, c.previous_year)} →{' '}
@@ -315,6 +345,14 @@ function Header({
           )}
           {check.owner_verdict === 'manager_wrong' && (
             <p className="text-sm text-warning">{t('plex.ownerSaidManager', { manager })}</p>
+          )}
+          {(check.facts.artwork as { shows?: string } | undefined)?.shows === 'manager' && (
+            <p className="flex items-start gap-1.5 text-sm text-warning">
+              <ImageOff className="mt-0.5 size-4 shrink-0" aria-hidden />
+              {(check.facts.artwork as { fixed?: boolean }).fixed
+                ? t('plex.poster.fixed')
+                : t('plex.poster.other', { title: titled(check.title, check.year), manager })}
+            </p>
           )}
         </div>
       </div>
@@ -510,12 +548,29 @@ function CheckView({
   back: ReturnType<typeof backFrom>
 }) {
   const t = useT()
-  // the title the file would be: Plex's when Radarr/Sonarr is wrong, Radarr/Sonarr's otherwise
-  const [fileIs, setFileIs] = useState<'manager' | 'plex'>(verdict === 'manager_wrong' ? 'plex' : 'manager')
-  const choose = (side: Side) => {
-    if (side === 'manager') setFileIs('plex')
-    else if (side === 'plex') setFileIs('manager')
+  // the media sheet shows the title the line points at: the wrong side's own on the middle, the
+  // title it would take on the right, the searched one on Search…
+  const judged = check.outcome === 'wrong_match' || check.outcome === 'merged'
+  const managerWrong = judged && verdict === 'manager_wrong' && check.merge_cause !== 'plex_merged'
+  const [view, setView] = useState<View>(managerWrong ? 'plex' : 'manager')
+  const [searched, setSearched] = useState<Hit | null>(null)
+  const choose = useCallback(
+    (side: Side) => {
+      if (side === 'origin') setView(managerWrong ? 'manager' : 'plex')
+      else if (side === 'manager') setView('plex')
+      else if (side === 'plex') setView('manager')
+      else if (side === 'search') setView((now) => (searched ? 'searched' : now))
+    },
+    [managerWrong, searched],
+  )
+  const pickSearched = (hit: Hit) => {
+    setSearched(hit)
+    setView('searched')
   }
+  const plexTmdb =
+    (check.plex_items[0] as { ids?: { tmdb?: number | null } } | undefined)?.ids?.tmdb ??
+    sides.data?.plex?.ids.tmdb ??
+    null
   return (
     <article className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -527,9 +582,25 @@ function CheckView({
       <Header check={check} sides={sides.data} verdict={verdict} confidence={confidence} />
       <MergeAdvice check={check} />
       {decides && (
-        <Decision check={check} verdict={verdict} confidence={confidence} canFix={canFix} onChoose={choose} />
+        <Decision
+          check={check}
+          verdict={verdict}
+          confidence={confidence}
+          canFix={canFix}
+          onChoose={choose}
+          plexTmdb={plexTmdb}
+          searched={searched}
+          onSearched={pickSearched}
+        />
       )}
-      <CheckMedia check={check} sides={sides.data} fileIs={fileIs} onPick={setFileIs} />
+      <CheckMedia
+        check={check}
+        sides={sides.data}
+        view={view}
+        onPick={setView}
+        plexTmdb={plexTmdb}
+        searched={searched}
+      />
       {verdict && sides.data && <Why check={check} sides={sides.data} verdict={verdict} />}
       <Card className="flex flex-col gap-3">
         <h2 className="flex items-center gap-2 text-lg font-semibold">
@@ -549,30 +620,56 @@ function CheckView({
   )
 }
 
+type View = 'manager' | 'plex' | 'searched'
+
 /** The media sheet (#45), the same block as a movie's: the TMDB sheet of the title the line points
  * at (or the one picked here), with the frames of the file right above its stills. */
 function CheckMedia({
   check,
   sides,
-  fileIs,
+  view,
   onPick,
+  plexTmdb,
+  searched,
 }: {
   check: CheckDetail
   sides?: CheckSides
-  fileIs: 'manager' | 'plex'
-  onPick: (side: 'manager' | 'plex') => void
+  view: View
+  onPick: (view: View) => void
+  plexTmdb: number | null
+  searched: Hit | null
 }) {
   const t = useT()
   const movie = check.kind === 'movie'
-  const ids = { manager: check.expected.ids.tmdb, plex: sides?.plex?.ids.tmdb ?? null }
-  const titles = {
+  const ids: Record<View, number | null> = {
+    manager: check.expected.ids.tmdb ?? null,
+    plex: plexTmdb,
+    searched: searched?.tmdb_id ?? null,
+  }
+  const titles: Record<View, string> = {
     manager: titled(check.expected.title, check.expected.year),
     plex: titled(check.plex?.title ?? sides?.plex?.title, check.plex?.year ?? sides?.plex?.year),
+    searched: searched ? titled(searched.title, searched.year) : '',
   }
-  const pick = ids[fileIs] ? fileIs : ids.manager ? 'manager' : 'plex'
+  const app: Record<View, string> = {
+    manager: managerName(check.kind, t),
+    plex: t('service.plex'),
+    searched: t('plex.define.found'),
+  }
+  const views = (['manager', 'plex', 'searched'] as const).filter(
+    (v) =>
+      ids[v] &&
+      (v !== 'plex' || ids.plex !== ids.manager) &&
+      (v !== 'searched' || ![ids.manager, ids.plex].includes(ids.searched)),
+  )
+  const pick: View = ids[view] ? view : (views[0] ?? 'manager')
   const sheet = useTitleSheet(movie ? ids[pick] : null)
-  const app = { manager: managerName(check.kind, t), plex: t('service.plex') }
   const framed = check.plex_items.length === 1
+  const tone: Record<View, string> = {
+    manager: 'border-info/50 bg-info/15 font-medium text-info',
+    plex: 'border-warning/50 bg-warning/15 font-medium text-warning',
+    searched: 'border-accent/50 bg-accent/15 font-medium text-accent',
+  }
   return (
     <MediaSheet
       sheet={sheet.data}
@@ -580,10 +677,10 @@ function CheckMedia({
       fallbackTitle={titles[pick]}
       framesPath={framed ? `/plex/checks/${check.id}/frames` : undefined}
       above={
-        movie && ids.manager && ids.plex && ids.plex !== ids.manager ? (
+        movie && views.length > 1 ? (
           <fieldset className="flex flex-wrap gap-2">
             <legend className="sr-only">{t('media.whichTitle')}</legend>
-            {(['manager', 'plex'] as const).map((side) => (
+            {views.map((side) => (
               <button
                 key={side}
                 type="button"
@@ -591,11 +688,7 @@ function CheckMedia({
                 onClick={() => onPick(side)}
                 className={cx(
                   'min-w-0 rounded-full border px-3 py-1 text-sm',
-                  pick === side
-                    ? side === 'manager'
-                      ? 'border-info/50 bg-info/15 font-medium text-info'
-                      : 'border-warning/50 bg-warning/15 font-medium text-warning'
-                    : 'border-border text-muted hover:bg-surface-2',
+                  pick === side ? tone[side] : 'border-border text-muted hover:bg-surface-2',
                 )}
               >
                 <span className="font-medium">{app[side]}</span> ·{' '}

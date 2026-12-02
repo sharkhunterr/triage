@@ -15,7 +15,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from triage.adapters.types import Adapters, ExternalIds, Plex, PlexItem, SeerrMedia, ServiceError, Tmdb
-from triage.core import clock
+from triage.core import clock, imagehash
 from triage.core.activity import note, step
 from triage.core.settings import AppSettings
 from triage.domain import match_check as mc
@@ -408,10 +408,60 @@ async def judged(
         tmdb = await tmdb_facts(adapters.tmdb, chain.item, plex)
     opinion = await ai_opinion(adapters, settings, chain, plex, tmdb, previous)
     pick = opinion.get("pick") if opinion and opinion.get("pick") in match_prompt.CHOICES else None
+    art = await artwork(adapters, chain.item, plex, previous) if outcome.kind == mc.WRONG_MATCH else None
     if tmdb is None and pick is None:
-        return outcome if opinion is None else _with_ai(outcome, opinion)
-    again = mc.compare(replace(chain, tmdb=tmdb, ai_pick=pick))
-    return again if opinion is None else _with_ai(again, opinion)
+        result = outcome if opinion is None else _with_ai(outcome, opinion)
+    else:
+        again = mc.compare(replace(chain, tmdb=tmdb, ai_pick=pick))
+        result = again if opinion is None else _with_ai(again, opinion)
+    if art is not None:
+        result = mc.Outcome(result.kind, result.request_mismatch, {**result.facts, "artwork": art})
+    return result
+
+
+async def artwork(
+    adapters: Adapters, target: mc.ManagerItem, plex: PlexItem, previous: MatchCheck | None
+) -> dict[str, Any] | None:
+    """Whose poster Plex shows (#48): its own title's, or the other one's — typically the poster
+    file Radarr wrote in the folder for the title it holds. Compared by image fingerprint with both
+    titles' TMDB posters; kept while Plex's poster and both titles stay the same."""
+    if adapters.tmdb is None or adapters.plex is None or not plex.thumb or target.kind != mc.MOVIE:
+        return None
+    key = f"{plex.thumb}|{target.ids.tmdb}|{plex.ids.tmdb}"
+    known = (previous.facts or {}).get("artwork") if previous is not None else None
+    if isinstance(known, dict) and known.get("key") == key:
+        return known
+    try:
+        shown = await adapters.plex.poster(plex.rating_key)
+        ours = await _tmdb_poster(adapters.tmdb, target.ids.tmdb)
+        theirs = await _tmdb_poster(adapters.tmdb, plex.ids.tmdb)
+    except ServiceError:
+        return None  # tried again on the next check
+    seen = await imagehash.dhash(shown[0]) if shown else None
+    if seen is None:
+        return None
+    to_manager = imagehash.distance(seen, ours) if ours is not None else None
+    to_plex = imagehash.distance(seen, theirs) if theirs is not None else None
+    side = imagehash.closer(to_manager, to_plex)
+    return {
+        "key": key,
+        "shows": {"a": "manager", "b": "plex"}.get(side or ""),
+        "manager": to_manager,
+        "plex": to_plex,
+    }
+
+
+async def _tmdb_poster(tmdb: Tmdb, tmdb_id: int | None) -> int | None:
+    if not tmdb_id:
+        return None
+    try:
+        details = await tmdb.details(tmdb_id)
+    except ServiceError as exc:
+        if exc.missing:
+            return None
+        raise
+    image = await tmdb.image(details.poster_url) if details.poster_url else None
+    return await imagehash.dhash(image) if image else None
 
 
 def _with_ai(outcome: mc.Outcome, opinion: dict[str, Any]) -> mc.Outcome:
@@ -562,6 +612,9 @@ async def match_check_job(ctx: JobContext, item: WorkItem) -> None:
 
     if trigger != "after_fix" and auto_fix_allowed(check, settings):
         await enqueue_fix(ctx.db, check, TRIAGE)  # automatic mode: corrected if the target is certain
+    from triage.worker.match_poster import maybe_fix_poster
+
+    await maybe_fix_poster(ctx.db, check, settings)  # another title's poster, in the "fix" mode
     note(outcome=check.outcome)
 
 

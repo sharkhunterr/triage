@@ -30,6 +30,8 @@ PLEX_ALLOWED = (
     "/library/metadata/{key}/match",
     "/library/metadata/{key}/unmatch",
     "/library/metadata/{key}/allLeaves",  # a show's first episode, for its frames (#44)
+    "/library/metadata/{key}/posters",  # the posters Plex offers (#48)
+    "/library/metadata/{key}/poster",  # write: the one to show (#48)
 )
 
 
@@ -475,3 +477,60 @@ async def test_without_ffmpeg_frames_are_reported_unavailable(monkeypatch: pytes
         await PlexClient("http://plex:32400", "t", httpx.AsyncClient()).frame(
             PlexPart("1", "/library/parts/1/9/file.mkv", None), 10, 480
         )
+
+
+# ------------------------------------------------------------------------------ posters (#48)
+async def test_plex_posters_offered_and_the_choice_sent_back():
+    offered = {
+        "MediaContainer": {
+            "Metadata": [
+                {"ratingKey": "file:///movies/X/poster.jpg", "provider": "local", "selected": True},
+                {
+                    "ratingKey": "metadata://posters/tv.plex.agents.movie_abc",
+                    "provider": "tv.plex.agents.movie",
+                },
+            ]
+        }
+    }
+    rec = Recorder(
+        {
+            ("GET", "/library/metadata/102/posters"): offered,
+            ("PUT", "/library/metadata/102/poster"): {},
+        }
+    )
+    posters = await plex(rec).poster_choices("102")
+    assert [(p.local, p.selected) for p in posters] == [(True, True), (False, False)]
+    await plex(rec).select_poster("102", posters[1].rating_key)
+    put = rec.requests[-1]
+    assert (put.method, put.url.path) == ("PUT", "/library/metadata/102/poster")
+    assert query(put)["url"] == "metadata://posters/tv.plex.agents.movie_abc"
+    assert put.headers["X-Plex-Token"] == "plex-token"
+
+
+async def test_tmdb_images_only_from_tmdb_s_image_host():
+    from triage.adapters.tmdb import TmdbClient
+
+    client = TmdbClient("k", httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(500))))
+    assert await client.image("http://evil.example/x.jpg") is None
+    assert await client.image("https://image.tmdb.org.evil.example/t/p/x.jpg") is None
+
+
+@pytest.mark.skipif(plex_module.shutil.which("ffmpeg") is None, reason="ffmpeg not installed")
+async def test_the_same_picture_resized_has_nearly_the_same_fingerprint():
+    import asyncio
+
+    from triage.core import imagehash
+
+    async def picture(source: str, size: str) -> bytes:
+        process = await asyncio.create_subprocess_exec(
+            "ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", f"{source}=size={size}", "-frames:v", "1",
+            "-f", "image2", "-c:v", "mjpeg", "pipe:1", stdout=asyncio.subprocess.PIPE,
+        )  # fmt: skip
+        out, _ = await process.communicate()
+        return out
+
+    big = await imagehash.dhash(await picture("testsrc", "342x513"))
+    small = await imagehash.dhash(await picture("testsrc", "171x256"))
+    other = await imagehash.dhash(await picture("mandelbrot", "342x513"))
+    assert big is not None and small is not None and other is not None
+    assert imagehash.distance(big, small) <= imagehash.SAME < imagehash.distance(big, other)

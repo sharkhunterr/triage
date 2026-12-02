@@ -21,6 +21,7 @@ from triage.adapters.types import (
     PlexItem,
     PlexLibrary,
     PlexPart,
+    PlexPoster,
     ServiceCheck,
     ServiceError,
 )
@@ -319,6 +320,23 @@ class PlexClient:
         if process.returncode != 0 or not out.startswith(b"\xff\xd8") or len(out) > MAX_FRAME_BYTES:
             return None
         return out
+
+    async def poster_choices(self, rating_key: str) -> list[PlexPoster]:
+        """The posters Plex offers for the item, the selected one marked (#48)."""
+        body = await self._call("GET", f"/library/metadata/{quote(rating_key, safe='')}/posters")
+        return [
+            PlexPoster(
+                rating_key=str(p["ratingKey"]),
+                provider=str(p["provider"]) if p.get("provider") else None,
+                selected=bool(p.get("selected")),
+            )
+            for p in _container(body).get("Metadata") or []
+            if p.get("ratingKey")
+        ]
+
+    async def select_poster(self, rating_key: str, poster: str) -> None:
+        """Write: show one of the posters Plex offers (#48) — Plex's own poster choice."""
+        await self._call("PUT", f"/library/metadata/{quote(rating_key, safe='')}/poster", {"url": poster})
 
     async def unmatch(self, rating_key: str) -> None:
         """Write: put an item back to unmatched (undo of a correction of an unmatched item)."""

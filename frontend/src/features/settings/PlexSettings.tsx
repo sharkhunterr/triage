@@ -338,7 +338,13 @@ const MODES: CorrectionMode[] = ['report', 'fix_on_click', 'fix_auto']
 /** The Plex match check: on/off, the correction mode, the waiting window, the webhooks. */
 export function MatchCheckSection({ view, saving, persist }: Props) {
   const t = useT()
-  const check = useSection(view, 'match_check', ['enabled', 'correction_mode', 'wait_window_min', 'frames'])
+  const check = useSection(view, 'match_check', [
+    'enabled',
+    'correction_mode',
+    'wait_window_min',
+    'frames',
+    'poster_mode',
+  ])
   const webhook = useRegenerateMatchWebhookSecret()
   const mode = String(check.values.correction_mode ?? 'fix_on_click')
   const urls = webhook.data
@@ -384,6 +390,25 @@ export function MatchCheckSection({ view, saving, persist }: Props) {
             value={Number(check.values.wait_window_min ?? 120)}
             onChange={(e) => check.set('wait_window_min', Number(e.target.value))}
           />
+        )}
+      </Field>
+      <Field
+        label={t('settings.posterMode')}
+        hint={t(`settings.posterMode.${String(check.values.poster_mode ?? 'report')}Hint`)}
+      >
+        {(id, desc) => (
+          <Select
+            id={id}
+            aria-describedby={desc}
+            value={String(check.values.poster_mode ?? 'report')}
+            onChange={(e) => check.set('poster_mode', e.target.value)}
+          >
+            {(['report', 'fix'] as const).map((value) => (
+              <option key={value} value={value}>
+                {t(`settings.posterMode.${value}`)}
+              </option>
+            ))}
+          </Select>
         )}
       </Field>
       <Field label={t('settings.frames')} hint={t('settings.framesHint')}>

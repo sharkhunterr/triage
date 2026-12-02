@@ -1,6 +1,26 @@
 <!--
 SYNC IMPACT REPORT
 ==================
+Version change: 1.2.0 → 1.3.0 (2026-12-02)
+Bump rationale: MINOR — guidance materially expanded (GitLab #48). Besides an item's match and a
+split, Triage MAY select which poster Plex shows, among the posters Plex itself offers, when Plex
+shows another title's poster (typically the poster file Radarr wrote for a wrong title). Same
+guarantees: traceable, reversible (the previous poster selected again), automatic only in the
+poster "fix" mode, when the detection is clear and Plex's match is the right one; never by scans,
+never again automatically after an undo; never a file (the poster file stays).
+
+Modified principles:
+  I.    Human Authority & Safe Automation — allowed Plex changes now also include "the poster
+        Plex shows, chosen among its own".
+Added sections: none. Removed sections: none.
+
+Templates requiring updates:
+  ✅ .specify/templates/plan-template.md, spec-template.md, tasks-template.md, CLAUDE.md —
+     reviewed; the gate I wording ("Plex changes") covers it; no change required.
+
+Deferred items / TODOs: None.
+
+Previous report (1.2.0, 2026-12-02):
 Version change: 1.1.0 → 1.2.0 (2026-12-02)
 Bump rationale: MINOR — guidance materially expanded (GitLab #43). Besides an item's match, Triage
 MAY split a Plex item that wrongly merged two titles, each in its own Radarr/Sonarr folder, under
@@ -113,13 +133,17 @@ Triage automates the obvious and leaves the doubtful to a human.
 - Triage MUST NEVER delete, move, rename, or re-import media files itself, and MUST NEVER
   remove an item from Radarr or Sonarr. It MAY change exactly two things: a movie's root folder
   in Radarr (and the file move Radarr performs for it), and how Plex presents the files — the
-  match of an item (which title Plex associates with the files) and the split of an item that
-  wrongly merged two titles each in its own Radarr/Sonarr folder. It MUST NOT change anything in
-  Sonarr or in the request portal.
+  match of an item (which title Plex associates with the files), the split of an item that
+  wrongly merged two titles each in its own Radarr/Sonarr folder, and which poster Plex shows,
+  chosen among the posters Plex itself offers, when it shows another title's. It MUST NOT change
+  anything in Sonarr or in the request portal.
 - Every move and every Plex change MUST be traceable (previous state, new state, actor, date)
   and MUST be reversible from the interface (move back or to another category; put back the
-  previous Plex match; merge the parts of a split back).
+  previous Plex match; merge the parts of a split back; select the previous poster again).
 - A Plex split MUST only ever follow the user's explicit action, never an automatic mode.
+- A Plex poster MAY be selected automatically only if the user chose the poster "fix" mode, the
+  poster shown is clearly another title's, and Plex's match is the right one; otherwise it is
+  only reported.
 - A Plex match MAY be changed automatically only when the target is certain — the same external
   identifier on both sides — and only if the user chose the automatic correction mode; otherwise
   only on the user's explicit action. Scans MUST NEVER change anything by themselves.
@@ -316,4 +340,4 @@ governs specifications, plans, tasks, and implementations.
 - Every specification and plan review MUST verify compliance with the applicable principles.
 - Complexity or deviation MUST be justified in writing, or the change MUST be simplified.
 
-**Version**: 1.2.0 | **Ratified**: 2026-11-08 | **Last Amended**: 2026-12-02
+**Version**: 1.3.0 | **Ratified**: 2026-11-08 | **Last Amended**: 2026-12-02
